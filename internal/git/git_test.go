@@ -36,6 +36,27 @@ func TestParseURL(t *testing.T) {
 	}
 }
 
+func TestRenameRepoURL(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"https://git.example.com/org/project.git", "https://git.example.com/org/renamed.git"},
+		{"https://git.example.com:3000/forgejo/org/Project", "https://git.example.com:3000/forgejo/org/renamed"},
+		{"ssh://git@git.example.com:2222/org/project.git/", "ssh://git@git.example.com:2222/org/renamed.git"},
+		{"git@git.example.com:org/project.git", "git@git.example.com:org/renamed.git"},
+		{"git@git.example.com:project", "git@git.example.com:renamed"},
+	}
+	for _, c := range cases {
+		got, ok := RenameRepoURL(c.in, "project", "renamed")
+		if !ok || got != c.want {
+			t.Errorf("RenameRepoURL(%q) = %q, %v; want %q", c.in, got, ok, c.want)
+		}
+	}
+	for _, in := range []string{"https://git.example.com/org/other.git", "https://git.example.com/org/myproject", "project"} {
+		if got, ok := RenameRepoURL(in, "project", "renamed"); ok {
+			t.Errorf("RenameRepoURL(%q) = %q, want no match", in, got)
+		}
+	}
+}
+
 func TestParseURLRejects(t *testing.T) {
 	for _, in := range []string{
 		"",

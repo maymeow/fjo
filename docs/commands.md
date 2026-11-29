@@ -267,6 +267,11 @@ Rename a repository. With one argument the repository is resolved normally
 selects it explicitly. This is a destructive operation and asks for
 confirmation; `--yes` skips the prompt (required without a terminal).
 
+Inside a clone, every git remote that points to the renamed repository gets
+the new name in its fetch and push URLs; the URL form (HTTPS, SSH, scp-like,
+`.git` suffix) is kept. A remote that cannot be updated is reported as a
+warning; the rename itself has already succeeded.
+
 ### fjo repo delete [<repository>]
 
 Delete a repository and everything in it. On a terminal you must type the

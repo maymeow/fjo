@@ -8,6 +8,10 @@ Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
 
 ## [Unreleased]
 
+### Changed
+
+- `fjo repo rename` run inside a clone now updates the git remotes that point to the renamed repository, keeping their URL form (HTTPS or SSH).
+
 ## [0.2.0] - 2026-11-20
 
 Release management. Supports Forgejo 15 and 17.
