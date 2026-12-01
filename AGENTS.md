@@ -8,6 +8,14 @@ Instructions for AI coding agents working on `fjo`.
 - All application code lives under `internal/` (`api`, `cli/...`, `config`, `git`, `iostreams`, `output`, ...).
 - `tools/fmtwrite` is a separate Go module holding a custom golangci-lint plugin. It is not part of the `fjo` build.
 
+## GitHub
+
+- Na všetky GitHub operácie (PR, issues, API, repo) používaj výhradne `gh-app` namiesto `gh`.
+  Príklad: `gh-app pr create`, `gh-app issue list -R owner/repo`.
+- `gh-app` beží ako GitHub App, nie ako používateľ. Nikdy nepoužívaj `gh` priamo ani `gh auth`.
+- Git push funguje cez credential helper aplikácie, nič nenastavuj ručne.
+
+
 ## Commands
 
 | Task | Command |
