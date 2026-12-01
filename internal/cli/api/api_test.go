@@ -328,6 +328,12 @@ func TestUsageErrors(t *testing.T) {
 		{"api", "/x", "--input", "-", "-F", "a=@-"},
 		{"api", "/x", "--input", filepath.Join(t.TempDir(), "missing")},
 		{"api", "/repos/{owner}/{repo}"}, // not in a repository and no FJO_REPO
+		{"api", "/x", "--jq", ".", "--template", "{{.}}"},
+		{"api", "/x", "--silent", "--jq", "."},
+		{"api", "/x", "--silent", "--template", "{{.}}"},
+		{"api", "/x", "--jq", ".["},
+		{"api", "/x", "--jq", ""},
+		{"api", "/x", "--template", "{{.bad"},
 	}
 	for _, args := range tests {
 		r := run(t, srv, nil, "", false, args...)
@@ -373,5 +379,145 @@ func TestPlaceholderBranch(t *testing.T) {
 	}
 	if got := (*reqs)[0].path; got != "/api/v1/repos/o/r/branches/feature/x" {
 		t.Errorf("path = %q", got)
+	}
+}
+
+func TestJQ(t *testing.T) {
+	srv, _ := server(t, jsonHandler(200, `{"login":"alice","id":42,"bio":"hi\u001b[31mred\u001b[0m"}`))
+
+	r := run(t, srv, nil, "", false, "api", "/user", "-q", ".login")
+	if r.code != fjoerr.ExitOK || r.stdout != "alice\n" {
+		t.Fatalf("-q .login: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", false, "api", "/user", "--jq", "{login,id}")
+	if r.code != fjoerr.ExitOK || r.stdout != "{\"id\":42,\"login\":\"alice\"}\n" {
+		t.Fatalf("--jq object: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", true, "api", "/user", "--jq", "{id}")
+	if r.code != fjoerr.ExitOK || r.stdout != "{\n  \"id\": 42\n}\n" {
+		t.Fatalf("--jq TTY object: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", true, "api", "/user", "--jq", ".bio")
+	if r.code != fjoerr.ExitOK || r.stdout != "hi^[[31mred^[[0m\n" {
+		t.Fatalf("--jq TTY sanitize: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", false, "api", "/user", "--jq", ".bio")
+	if r.code != fjoerr.ExitOK || r.stdout != "hi\x1b[31mred\x1b[0m\n" {
+		t.Fatalf("--jq piped raw: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", false, "api", "/user", "--jq", ".id | .foo")
+	if r.code != fjoerr.ExitUsage {
+		t.Fatalf("--jq runtime error: exit %d stderr %q", r.code, r.stderr)
+	}
+}
+
+func TestTemplate(t *testing.T) {
+	srv, _ := server(t, jsonHandler(200, `{"login":"alice","id":1234567890,"labels":[{"name":"bug"},{"name":"cli"}]}`))
+
+	r := run(t, srv, nil, "", false, "api", "/user", "-t", `{{.login}} ({{.id}}): {{join "," (pluck "name" .labels)}}`)
+	if r.code != fjoerr.ExitOK || r.stdout != "alice (1234567890): bug,cli" {
+		t.Fatalf("-t: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", false, "api", "/user", "--template", `{{tablerow .id .login}}`)
+	if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, "tablerender") {
+		t.Fatalf("missing tablerender: exit %d stderr %q", r.code, r.stderr)
+	}
+}
+
+func TestJQAndTemplateEmptyAndNonJSON(t *testing.T) {
+	emptySrv, _ := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	for _, flag := range [][]string{{"--jq", "."}, {"--template", "{{.}}"}} {
+		args := append([]string{"api", "-X", "DELETE", "/items/1"}, flag...)
+		r := run(t, emptySrv, nil, "", false, args...)
+		if r.code != fjoerr.ExitOK || r.stdout != "" {
+			t.Errorf("204 with %v: exit %d stdout %q stderr %q", flag, r.code, r.stdout, r.stderr)
+		}
+	}
+
+	textSrv, _ := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, "plain text response")
+	})
+	for _, flag := range [][]string{{"--jq", "."}, {"--template", "{{.}}"}} {
+		args := append([]string{"api", "/raw"}, flag...)
+		r := run(t, textSrv, nil, "", false, args...)
+		if r.code != fjoerr.ExitError {
+			t.Errorf("non-JSON with %v: exit %d, want %d (stderr %q)", flag, r.code, fjoerr.ExitError, r.stderr)
+		}
+	}
+}
+
+func TestPaginateWithJQAndTemplate(t *testing.T) {
+	var srvURL string
+	srv, _ := server(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Query().Get("page") {
+		case "":
+			w.Header().Set("Link", fmt.Sprintf(`<%s/api/v1/items?page=2>; rel="next"`, srvURL))
+			_, _ = io.WriteString(w, `[{"n":1,"name":"one"},{"n":2,"name":"two"}]`)
+		case "2":
+			_, _ = io.WriteString(w, `[{"n":3,"name":"three"}]`)
+		default:
+			_, _ = io.WriteString(w, `[]`)
+		}
+	})
+	srvURL = srv.URL
+
+	r := run(t, srv, nil, "", false, "api", "/items", "--paginate", "--jq", ".[].name")
+	if r.code != fjoerr.ExitOK || r.stdout != "one\ntwo\nthree\n" {
+		t.Fatalf("--paginate --jq: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", false, "api", "/items", "--paginate", "--template", `{{range .}}{{tablerow .n .name}}{{end}}{{tablerender}}`)
+	if r.code != fjoerr.ExitOK || r.stdout != "1\tone\n2\ttwo\n3\tthree\n" {
+		t.Fatalf("--paginate --template: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	singleSrv, _ := server(t, jsonHandler(200, `{"login":"alice"}`))
+	r = run(t, singleSrv, nil, "", false, "api", "/user", "--paginate", "--jq", ".login")
+	if r.code != fjoerr.ExitOK || r.stdout != "alice\n" {
+		t.Fatalf("--paginate non-array --jq: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+	r = run(t, singleSrv, nil, "", false, "api", "/user", "--paginate", "--template", "{{.login}}")
+	if r.code != fjoerr.ExitOK || r.stdout != "alice" {
+		t.Fatalf("--paginate non-array --template: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestIncludeWithJQAndTemplate(t *testing.T) {
+	srv, _ := server(t, jsonHandler(200, `{"login":"alice"}`))
+	r := run(t, srv, nil, "", false, "api", "/user", "-i", "--jq", ".login")
+	if r.code != fjoerr.ExitOK || !strings.HasPrefix(r.stdout, "HTTP/1.1 200 OK\n") || !strings.HasSuffix(r.stdout, "\n\nalice\n") {
+		t.Fatalf("-i --jq: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+	r = run(t, srv, nil, "", false, "api", "/user", "-i", "--template", "{{.login}}")
+	if r.code != fjoerr.ExitOK || !strings.HasPrefix(r.stdout, "HTTP/1.1 200 OK\n") || !strings.HasSuffix(r.stdout, "\n\nalice") {
+		t.Fatalf("-i --template: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestErrorStatusSkipsJQAndTemplate(t *testing.T) {
+	notFoundSrv, _ := server(t, jsonHandler(404, `{"message":"not found"}`))
+	r := run(t, notFoundSrv, nil, "", false, "api", "/missing", "--jq", ".login")
+	if r.code != fjoerr.ExitNotFound || r.stdout != `{"message":"not found"}` {
+		t.Fatalf("404 --jq: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	serverErrSrv, _ := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, "upstream failure")
+	})
+	r = run(t, serverErrSrv, nil, "", false, "api", "/boom", "--template", "{{.login}}")
+	if r.code != fjoerr.ExitUnavailable || r.stdout != "upstream failure" {
+		t.Fatalf("500 --template: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
 	}
 }

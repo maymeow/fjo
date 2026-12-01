@@ -379,14 +379,21 @@ fjo api <endpoint> [flags]
 | `--paginate` | Follow `Link: rel="next"` within the instance and merge JSON arrays |
 | `-i, --include` | Print the status line and response headers |
 | `--silent` | Do not print the response body |
+| `-q, --jq EXPR` | Filter JSON output using a jq expression |
+| `-t, --template TPL` | Format JSON output using a Go template |
 
 - `<endpoint>` is relative to the API root (`/user` → `https://host/api/v1/user`)
   or an absolute URL inside the same instance.
 - For GET (and HEAD) fields become query parameters; otherwise a JSON object.
   Nested keys: `labels[]=1` (array), `meta[key]=v` (object).
 - JSON is indented when stdout is a terminal, printed verbatim otherwise.
-- On HTTP status >= 400 the body is printed to stdout, the error to stderr,
-  exit code 4/11/12/13/14 (see compatibility.md).
+- `--jq` and `--template` cannot be combined with each other or with `--silent`.
+  They use the same jq rules (raw string lines, sanitized on a terminal) and
+  Go template helpers as `--json` commands, and apply to the merged array when
+  `--paginate` is set.
+- On HTTP status >= 400 the raw body is printed to stdout (without applying
+  `--jq` or `--template`), the error to stderr, exit code 4/11/12/13/14 (see
+  compatibility.md).
 - Authentication is required (exit 4 without a login or `FJO_TOKEN`).
 - `{owner}`, `{repo}` and `{branch}` in the endpoint are filled from the
   current repository (see `fjo repo`) and the checked-out branch; the request
@@ -394,7 +401,9 @@ fjo api <endpoint> [flags]
 
 ```text
 fjo api /user
-fjo api /repos/owner/repo/issues --paginate
+fjo api /user --jq '.login'
+fjo api /repos/owner/repo/issues --paginate --jq '.[].title'
+fjo api /repos/owner/repo/issues --template '{{range .}}{{tablerow .number .title}}{{end}}{{tablerender}}'
 fjo api /user/repos -F name=demo -F private=true
 fjo api -X PATCH /repos/owner/repo -f description="New description"
 ```

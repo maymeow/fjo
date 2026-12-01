@@ -16,12 +16,12 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
                     pending)
 - Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
                     B-57 to verify
-- Last updated:     2026-11-20
+- Last updated:     2026-12-01
 - Repo:             https://github.com/maymeow/fjo (public), branch main
 - Phase 0 open:     self-hosted Forgejo runners; race tests (B-35);
                     GitHub Actions CI added (first run on PR)
 - Phase 3 open:     none; deferred after Phase 3: B-38, B-39, B-45, B-47,
-                    B-49, B-50
+                    B-50
 - Blockers:         none (B-33 license and B-34 module path decided)
 
 Update this block whenever an entry below changes the status.
@@ -53,6 +53,37 @@ Newest entries on top. One entry per working session / merged change set.
 
 Omit empty sections. Tick the matching task checkbox in IMPLEMENTATION.txt §16
 when a task is done and verified.
+
+---
+
+## 2026-12-01 — `fjo api --jq` and `--template` (B-49)
+Phase: post-Phase 4 / backlog
+Spec:  §5.9, §10.2; BACKLOG B-49
+
+Added:
+- internal/output: exported `JQFilter` (`CompileJQ`, `WriteJSON`, `WriteValue`)
+  and `Template` (`ParseTemplate`, `WriteJSON`, `WriteValue`) so `JSONFlags`
+  and `fjo api` share the same jq and Go template engine. Template JSON
+  decoding preserves integer numbers without scientific notation.
+- `fjo api`: `-q/--jq` and `-t/--template` flags. Expressions and templates
+  are validated before sending any request; `--jq` and `--template` cannot
+  be combined with each other or with `--silent`; `--paginate` applies them
+  to the merged response; empty (204) responses print nothing; HTTP >= 400
+  error responses bypass formatting so the raw body and API exit code stay
+  intact.
+- `output.JSONFlags`: rejects combining `--jq` with `--template` as a usage
+  error.
+Changed:
+- docs/commands.md, docs/compatibility.md, docs/BACKLOG.txt (B-49 done),
+  CHANGELOG.md.
+Tests:
+- internal/output: `TestCompileJQWriteJSON`, `TestParseTemplateWriteJSON`,
+  `--jq`/`--template` conflict test.
+- internal/cli/api: `TestJQ`, `TestTemplate`,
+  `TestJQAndTemplateEmptyAndNonJSON`, `TestPaginateWithJQAndTemplate`,
+  `TestIncludeWithJQAndTemplate`, `TestErrorStatusSkipsJQAndTemplate`,
+  plus usage-error cases verifying zero HTTP requests.
+- make fmt, make test, make race, make lint.
 
 ---
 

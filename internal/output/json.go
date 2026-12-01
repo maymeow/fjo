@@ -1,8 +1,10 @@
 package output
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"reflect"
@@ -82,6 +84,9 @@ func (j *JSONFlags) validate() error {
 	if web := fl.Lookup("web"); web != nil && web.Changed {
 		return fjoerr.Usage("--json cannot be used with --web")
 	}
+	if fl.Changed("jq") && fl.Changed("template") {
+		return fjoerr.Usage("--jq cannot be used with --template")
+	}
 
 	fields := make([]string, 0, len(j.fields))
 	for _, f := range j.fields {
@@ -143,29 +148,42 @@ func (j *JSONFlags) Write(ctx context.Context, w io.Writer, v any, o WriteOption
 	return nil
 }
 
-func (j *JSONFlags) writeJQ(ctx context.Context, w io.Writer, data any, o WriteOptions) error {
-	raw, err := json.Marshal(data)
+// JQFilter is a compiled jq expression.
+type JQFilter struct {
+	code *gojq.Code
+}
+
+// CompileJQ parses and compiles a jq expression.
+func CompileJQ(expr string) (*JQFilter, error) {
+	query, err := gojq.Parse(expr)
 	if err != nil {
-		return fjoerr.Wrap(fjoerr.KindGeneral, err, "encode JSON")
-	}
-	var input any
-	if err := json.Unmarshal(raw, &input); err != nil {
-		return fjoerr.Wrap(fjoerr.KindGeneral, err, "decode JSON for jq")
-	}
-	query, err := gojq.Parse(j.jq)
-	if err != nil {
-		return fjoerr.Usage("invalid --jq expression: %v", err)
+		return nil, fjoerr.Usage("invalid --jq expression: %v", err)
 	}
 	code, err := gojq.Compile(query)
 	if err != nil {
-		return fjoerr.Usage("invalid --jq expression: %v", err)
+		return nil, fjoerr.Usage("invalid --jq expression: %v", err)
 	}
+	return &JQFilter{code: code}, nil
+}
+
+// WriteJSON decodes raw JSON and evaluates the jq filter against it.
+func (q *JQFilter) WriteJSON(ctx context.Context, w io.Writer, raw []byte, o WriteOptions) error {
+	var input any
+	if err := json.Unmarshal(raw, &input); err != nil {
+		return fjoerr.Wrap(fjoerr.KindGeneral, err, "decode JSON for --jq")
+	}
+	return q.WriteValue(ctx, w, input, o)
+}
+
+// WriteValue evaluates the jq filter against a decoded JSON value and writes
+// the results to w.
+func (q *JQFilter) WriteValue(ctx context.Context, w io.Writer, input any, o WriteOptions) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	if o.TTY {
 		enc.SetIndent("", "  ")
 	}
-	iter := code.RunWithContext(ctx, input)
+	iter := q.code.RunWithContext(ctx, input)
 	for {
 		v, ok := iter.Next()
 		if !ok {
@@ -196,10 +214,52 @@ func (j *JSONFlags) writeJQ(ctx context.Context, w io.Writer, data any, o WriteO
 	return nil
 }
 
-func (j *JSONFlags) writeTemplate(w io.Writer, data any, o WriteOptions) error {
+// Template is a parsed Go template with fjo's formatting helpers.
+type Template struct {
+	tmpl *template.Template
+}
+
+// ParseTemplate parses a Go template with fjo's helper functions.
+func ParseTemplate(src string) (*Template, error) {
 	var table Table
 	rendered := false
-	funcs := template.FuncMap{
+	t, err := template.New("fjo").Funcs(templateFuncs(io.Discard, WriteOptions{}, &table, &rendered)).Parse(src)
+	if err != nil {
+		return nil, fjoerr.Usage("invalid --template: %v", err)
+	}
+	return &Template{tmpl: t}, nil
+}
+
+// WriteJSON decodes raw JSON and renders it with the template.
+func (t *Template) WriteJSON(w io.Writer, raw []byte, o WriteOptions) error {
+	data, err := decodeTemplateJSON(raw)
+	if err != nil {
+		return err
+	}
+	return t.WriteValue(w, data, o)
+}
+
+// WriteValue renders data with the template and writes the result to w.
+func (t *Template) WriteValue(w io.Writer, data any, o WriteOptions) error {
+	clone, err := t.tmpl.Clone()
+	if err != nil {
+		return fjoerr.Wrap(fjoerr.KindGeneral, err, "prepare --template")
+	}
+	var table Table
+	rendered := false
+	clone.Funcs(templateFuncs(w, o, &table, &rendered))
+	if err := clone.Execute(w, data); err != nil {
+		return fjoerr.Usage("execute --template: %v", err)
+	}
+	if len(table.Rows) > 0 && !rendered {
+		// gh requires an explicit tablerender; don't silently swallow rows.
+		return fjoerr.Usage("--template: tablerow used without tablerender")
+	}
+	return nil
+}
+
+func templateFuncs(w io.Writer, o WriteOptions, table *Table, rendered *bool) template.FuncMap {
+	return template.FuncMap{
 		"tablerow": func(values ...any) string {
 			row := make([]Cell, len(values))
 			for i, v := range values {
@@ -212,7 +272,7 @@ func (j *JSONFlags) writeTemplate(w io.Writer, data any, o WriteOptions) error {
 			if len(table.Rows) == 0 {
 				return "", nil
 			}
-			rendered = true
+			*rendered = true
 			err := table.Print(w, TableOptions{TTY: o.TTY, Width: o.Width, Color: o.Color})
 			return "", err
 		},
@@ -222,18 +282,65 @@ func (j *JSONFlags) writeTemplate(w io.Writer, data any, o WriteOptions) error {
 		"pluck":    pluckField,
 		"truncate": func(n int, s string) string { return truncateDisplay(s, n) },
 	}
-	t, err := template.New("fjo").Funcs(funcs).Parse(j.template)
+}
+
+func decodeTemplateJSON(raw []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var data any
+	if err := dec.Decode(&data); err != nil {
+		return nil, fjoerr.Wrap(fjoerr.KindGeneral, err, "decode JSON for --template")
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return nil, fjoerr.New(fjoerr.KindGeneral, "decode JSON for --template: unexpected trailing data")
+	}
+	return normalizeJSONNumbers(data), nil
+}
+
+func normalizeJSONNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if i, err := x.Int64(); err == nil {
+			return i
+		}
+		if f, err := x.Float64(); err == nil {
+			return f
+		}
+		return string(x)
+	case []any:
+		for i, item := range x {
+			x[i] = normalizeJSONNumbers(item)
+		}
+		return x
+	case map[string]any:
+		for k, item := range x {
+			x[k] = normalizeJSONNumbers(item)
+		}
+		return x
+	default:
+		return v
+	}
+}
+
+func (j *JSONFlags) writeJQ(ctx context.Context, w io.Writer, data any, o WriteOptions) error {
+	raw, err := json.Marshal(data)
 	if err != nil {
-		return fjoerr.Usage("invalid --template: %v", err)
+		return fjoerr.Wrap(fjoerr.KindGeneral, err, "encode JSON")
 	}
-	if err := t.Execute(w, data); err != nil {
-		return fjoerr.Usage("execute --template: %v", err)
+	filter, err := CompileJQ(j.jq)
+	if err != nil {
+		return err
 	}
-	if len(table.Rows) > 0 && !rendered {
-		// gh requires an explicit tablerender; don't silently swallow rows.
-		return fjoerr.Usage("--template: tablerow used without tablerender")
+	return filter.WriteJSON(ctx, w, raw, o)
+}
+
+func (j *JSONFlags) writeTemplate(w io.Writer, data any, o WriteOptions) error {
+	tmpl, err := ParseTemplate(j.template)
+	if err != nil {
+		return err
 	}
-	return nil
+	return tmpl.WriteValue(w, data, o)
 }
 
 func timeAgoValue(v any) string {

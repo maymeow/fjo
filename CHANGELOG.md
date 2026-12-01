@@ -8,6 +8,10 @@ Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
 
 ## [Unreleased]
 
+### Added
+
+- `fjo api` now supports `-q, --jq` and `-t, --template` to filter and format JSON responses, including paginated responses with `--paginate`.
+
 ## [0.2.0] - 2026-11-20
 
 Release management. Supports Forgejo 15 and 17.

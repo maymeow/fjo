@@ -20,7 +20,9 @@ import (
 
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
+	"github.com/maymeow/fjo/internal/output"
 )
 
 type options struct {
@@ -33,8 +35,17 @@ type options struct {
 	paginate  bool
 	include   bool
 	silent    bool
+	jq        string
+	template  string
 
-	methodSet bool
+	methodSet   bool
+	jqSet       bool
+	templateSet bool
+}
+
+type responseFormatter struct {
+	jq   *output.JQFilter
+	tmpl *output.Template
 }
 
 // NewCmd returns the `api` command.
@@ -63,11 +74,16 @@ of an object.
 --paginate follows the server's Link headers (only within the instance) and
 merges JSON array pages into one array.
 
+-q/--jq filters JSON responses with a jq expression and -t/--template formats
+JSON responses with a Go template (using the same helpers as --json commands).
+
 On an HTTP error status the response body is printed to stdout and the error
 to stderr; the exit code reflects the error class (4 auth, 11 forbidden,
 12 not found, 13 conflict, 14 unavailable; see docs/compatibility.md).`,
 		Example: `  fjo api /user
-  fjo api /repos/owner/repo/issues --paginate
+  fjo api /user --jq '.login'
+  fjo api /repos/owner/repo/issues --paginate --jq '.[].title'
+  fjo api /repos/owner/repo/issues --template '{{range .}}{{tablerow .number .title}}{{end}}{{tablerender}}'
   fjo api /user/repos -F name=demo -F private=true
   fjo api -X PATCH /repos/owner/repo -f description="New description"
   fjo api /repos/owner/repo/labels --input labels.json
@@ -75,6 +91,8 @@ to stderr; the exit code reflects the error class (4 auth, 11 forbidden,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			o.methodSet = cmd.Flags().Changed("method")
+			o.jqSet = cmd.Flags().Changed("jq")
+			o.templateSet = cmd.Flags().Changed("template")
 			return run(cmd.Context(), f, o, args[0])
 		},
 	}
@@ -89,6 +107,8 @@ to stderr; the exit code reflects the error class (4 auth, 11 forbidden,
 	fl.BoolVar(&o.paginate, "paginate", false, "Fetch all pages and merge JSON arrays")
 	fl.BoolVarP(&o.include, "include", "i", false, "Include the HTTP status line and response headers in the output")
 	fl.BoolVar(&o.silent, "silent", false, "Do not print the response body")
+	fl.StringVarP(&o.jq, "jq", "q", "", "Filter JSON output using a jq `expression`")
+	fl.StringVarP(&o.template, "template", "t", "", "Format JSON output using a Go template")
 	return cmd
 }
 
@@ -96,6 +116,10 @@ func run(ctx context.Context, f *app.Factory, o options, endpoint string) error 
 	method := strings.ToUpper(strings.TrimSpace(o.method))
 	if method == "" || strings.ContainsAny(method, " \t\r\n") {
 		return fjoerr.Usage("invalid --method %q", o.method)
+	}
+	formatter, err := prepareFormatter(o)
+	if err != nil {
+		return err
 	}
 	endpoint, repoHost, err := fillPlaceholders(ctx, f, endpoint)
 	if err != nil {
@@ -170,7 +194,7 @@ func run(ctx context.Context, f *app.Factory, o options, endpoint string) error 
 	}
 
 	if o.paginate {
-		return runPaginated(ctx, f, client, o, path, headers)
+		return runPaginated(ctx, f, client, o, path, headers, formatter)
 	}
 
 	var reader io.Reader
@@ -196,15 +220,45 @@ func run(ctx context.Context, f *app.Factory, o options, endpoint string) error 
 	if o.include {
 		printHead(w, resp)
 	}
+	if resp.StatusCode >= 400 {
+		if !o.silent {
+			if err := writeBody(f, w, resp.Header, data); err != nil {
+				return err
+			}
+		}
+		return api.ErrorFromBody(resp, data)
+	}
 	if !o.silent {
-		if err := writeBody(f, w, resp.Header, data); err != nil {
+		if err := writeResponse(ctx, f, w, resp.Header, data, formatter); err != nil {
 			return err
 		}
 	}
-	if resp.StatusCode >= 400 {
-		return api.ErrorFromBody(resp, data)
-	}
 	return nil
+}
+
+func prepareFormatter(o options) (responseFormatter, error) {
+	if o.jqSet && o.templateSet {
+		return responseFormatter{}, fjoerr.Usage("--jq cannot be used with --template")
+	}
+	if o.silent && o.jqSet {
+		return responseFormatter{}, fjoerr.Usage("--silent cannot be used with --jq")
+	}
+	if o.silent && o.templateSet {
+		return responseFormatter{}, fjoerr.Usage("--silent cannot be used with --template")
+	}
+	var rf responseFormatter
+	var err error
+	if o.jqSet {
+		if rf.jq, err = output.CompileJQ(o.jq); err != nil {
+			return responseFormatter{}, err
+		}
+	}
+	if o.templateSet {
+		if rf.tmpl, err = output.ParseTemplate(o.template); err != nil {
+			return responseFormatter{}, err
+		}
+	}
+	return rf, nil
 }
 
 // fillPlaceholders replaces {owner}, {repo} and {branch} like gh: the
@@ -240,7 +294,7 @@ func fillPlaceholders(ctx context.Context, f *app.Factory, endpoint string) (str
 	return endpoint, host, nil
 }
 
-func runPaginated(ctx context.Context, f *app.Factory, client *api.Client, o options, path string, headers http.Header) error {
+func runPaginated(ctx context.Context, f *app.Factory, client *api.Client, o options, path string, headers http.Header, formatter responseFormatter) error {
 	w := f.IO.Out
 	var (
 		items    []json.RawMessage
@@ -277,6 +331,9 @@ func runPaginated(ctx context.Context, f *app.Factory, client *api.Client, o opt
 	}
 	if !o.silent && pageNum > 0 {
 		if !array {
+			if pageErrs == nil {
+				return writeResponse(ctx, f, w, lastHdr, single, formatter)
+			}
 			return fjoerr.JoinCleanup(pageErrs, writeBody(f, w, lastHdr, single))
 		}
 		if pageErrs == nil {
@@ -288,10 +345,24 @@ func runPaginated(ctx context.Context, f *app.Factory, client *api.Client, o opt
 				return fmt.Errorf("encode merged pages: %w", merr)
 			}
 			hdr := http.Header{"Content-Type": {"application/json"}}
-			return writeBody(f, w, hdr, merged)
+			return writeResponse(ctx, f, w, hdr, merged, formatter)
 		}
 	}
 	return pageErrs
+}
+
+func writeResponse(ctx context.Context, f *app.Factory, w io.Writer, h http.Header, data []byte, rf responseFormatter) error {
+	if rf.jq != nil || rf.tmpl != nil {
+		if len(bytes.TrimSpace(data)) == 0 {
+			return nil
+		}
+		opts := cmdutil.JSONOptions(f)
+		if rf.jq != nil {
+			return rf.jq.WriteJSON(ctx, w, data, opts)
+		}
+		return rf.tmpl.WriteJSON(w, data, opts)
+	}
+	return writeBody(f, w, h, data)
 }
 
 // writeBody prints a response body. JSON is indented when stdout is a
