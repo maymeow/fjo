@@ -417,11 +417,26 @@ func TestJQ(t *testing.T) {
 }
 
 func TestTemplate(t *testing.T) {
-	srv, _ := server(t, jsonHandler(200, `{"login":"alice","id":1234567890,"labels":[{"name":"bug"},{"name":"cli"}]}`))
+	srv, _ := server(t, jsonHandler(200, `{"login":"alice","id":1234567890,"bio":"hi\u001b[31mred\u001b[0m","labels":[{"name":"bug"},{"name":"cli"}]}`))
 
 	r := run(t, srv, nil, "", false, "api", "/user", "-t", `{{.login}} ({{.id}}): {{join "," (pluck "name" .labels)}}`)
 	if r.code != fjoerr.ExitOK || r.stdout != "alice (1234567890): bug,cli" {
 		t.Fatalf("-t: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", true, "api", "/user", "--template", "{{.bio}}")
+	if r.code != fjoerr.ExitOK || r.stdout != "hi^[[31mred^[[0m" {
+		t.Fatalf("--template TTY sanitize: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", true, "api", "/user", "--color=always", "--template", `{{color "green" .bio}}`)
+	if r.code != fjoerr.ExitOK || r.stdout != "\x1b[32mhi^[[31mred^[[0m\x1b[0m" {
+		t.Fatalf("--template TTY color + sanitize: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+
+	r = run(t, srv, nil, "", false, "api", "/user", "--template", "{{.bio}}")
+	if r.code != fjoerr.ExitOK || r.stdout != "hi\x1b[31mred\x1b[0m" {
+		t.Fatalf("--template piped raw: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
 	}
 
 	r = run(t, srv, nil, "", false, "api", "/user", "--template", `{{tablerow .id .login}}`)

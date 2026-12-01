@@ -31,11 +31,12 @@ stdout is a terminal and compact otherwise; `--json` is never sent through the
 pager. As in gh, a `--jq` result that is a string is printed raw, without JSON
 quotes (`--jq '.[].title'` prints one title per line); other results are JSON.
 
-Text from the server (descriptions, titles, `--jq` strings) is sanitized
-before it is written to a terminal: control characters are shown in caret
-notation (`^[` for ESC), so they cannot inject terminal escape sequences.
-Tables are sanitized in TSV mode as well; raw `--json` and piped `--jq` output
-keep the exact values.
+Text from the server (descriptions, titles, `--jq` strings and `--template`
+string values) is sanitized before it is written to a terminal: control
+characters are shown in caret notation (`^[` for ESC), so they cannot inject
+terminal escape sequences (intentional ANSI sequences from the template `color`
+helper are preserved). Tables are sanitized in TSV mode as well; raw `--json`,
+piped `--jq` and piped `--template` output keep the exact values.
 
 The pager is chosen from `FJO_PAGER`, the `defaults.pager` config value,
 `PAGER`, then `less -FRX`. It is not started when stdout is not a terminal,

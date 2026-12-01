@@ -245,6 +245,11 @@ func (t *Template) WriteValue(w io.Writer, data any, o WriteOptions) error {
 	if err != nil {
 		return fjoerr.Wrap(fjoerr.KindGeneral, err, "prepare --template")
 	}
+	if o.TTY {
+		// Sanitize server-provided string leaves before execution so intentional
+		// ANSI escapes from the color helper remain intact.
+		data = sanitizeTemplateData(data)
+	}
 	var table Table
 	rendered := false
 	clone.Funcs(templateFuncs(w, o, &table, &rendered))
@@ -256,6 +261,91 @@ func (t *Template) WriteValue(w io.Writer, data any, o WriteOptions) error {
 		return fjoerr.Usage("--template: tablerow used without tablerender")
 	}
 	return nil
+}
+
+func sanitizeTemplateData(v any) any {
+	if v == nil {
+		return nil
+	}
+	return sanitizeValue(reflect.ValueOf(v)).Interface()
+}
+
+func sanitizeValue(rv reflect.Value) reflect.Value {
+	if !rv.IsValid() {
+		return rv
+	}
+	switch rv.Kind() {
+	case reflect.Interface:
+		if rv.IsNil() {
+			return rv
+		}
+		return sanitizeValue(rv.Elem())
+	case reflect.String:
+		return reflect.ValueOf(Sanitize(rv.String())).Convert(rv.Type())
+	case reflect.Pointer:
+		if rv.IsNil() {
+			return rv
+		}
+		if _, ok := rv.Interface().(*time.Time); ok {
+			return rv
+		}
+		elem := sanitizeValue(rv.Elem())
+		ptr := reflect.New(rv.Type().Elem())
+		ptr.Elem().Set(elem)
+		return ptr
+	case reflect.Slice:
+		if rv.IsNil() {
+			return rv
+		}
+		out := reflect.MakeSlice(rv.Type(), rv.Len(), rv.Len())
+		for i := 0; i < rv.Len(); i++ {
+			if elem := sanitizeValue(rv.Index(i)); elem.IsValid() {
+				out.Index(i).Set(elem)
+			}
+		}
+		return out
+	case reflect.Array:
+		out := reflect.New(rv.Type()).Elem()
+		for i := 0; i < rv.Len(); i++ {
+			if elem := sanitizeValue(rv.Index(i)); elem.IsValid() {
+				out.Index(i).Set(elem)
+			}
+		}
+		return out
+	case reflect.Map:
+		if rv.IsNil() {
+			return rv
+		}
+		out := reflect.MakeMapWithSize(rv.Type(), rv.Len())
+		iter := rv.MapRange()
+		for iter.Next() {
+			k := sanitizeValue(iter.Key())
+			val := sanitizeValue(iter.Value())
+			if val.IsValid() {
+				out.SetMapIndex(k, val)
+			} else {
+				out.SetMapIndex(k, reflect.Zero(rv.Type().Elem()))
+			}
+		}
+		return out
+	case reflect.Struct:
+		if _, ok := rv.Interface().(time.Time); ok {
+			return rv
+		}
+		out := reflect.New(rv.Type()).Elem()
+		out.Set(rv)
+		for i := 0; i < rv.NumField(); i++ {
+			if !rv.Type().Field(i).IsExported() {
+				continue
+			}
+			if elem := sanitizeValue(rv.Field(i)); elem.IsValid() {
+				out.Field(i).Set(elem)
+			}
+		}
+		return out
+	default:
+		return rv
+	}
 }
 
 func templateFuncs(w io.Writer, o WriteOptions, table *Table, rendered *bool) template.FuncMap {

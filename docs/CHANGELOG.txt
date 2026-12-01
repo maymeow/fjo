@@ -64,7 +64,9 @@ Added:
 - internal/output: exported `JQFilter` (`CompileJQ`, `WriteJSON`, `WriteValue`)
   and `Template` (`ParseTemplate`, `WriteJSON`, `WriteValue`) so `JSONFlags`
   and `fjo api` share the same jq and Go template engine. Template JSON
-  decoding preserves integer numbers without scientific notation.
+  decoding preserves integer numbers without scientific notation, and
+  `Template.WriteValue` sanitizes string leaves on a TTY while keeping
+  intentional escapes from the `color` helper.
 - `fjo api`: `-q/--jq` and `-t/--template` flags. Expressions and templates
   are validated before sending any request; `--jq` and `--template` cannot
   be combined with each other or with `--silent`; `--paginate` applies them
