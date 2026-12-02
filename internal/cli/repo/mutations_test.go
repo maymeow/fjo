@@ -322,6 +322,39 @@ func TestRenameRepositoryCommand(t *testing.T) {
 	}
 }
 
+func TestRenameUpdatesLocalRemotes(t *testing.T) {
+	h := newHarness(t, mutationHandler(""))
+	c := h.initGit(
+		"origin=git@HOSTNAME:org/project.git",
+		"upstream=https://HOST/up/project.git",
+	)
+	if _, err := c.Run(context.Background(), "remote", "set-url", "--push", "origin", "https://"+h.host()+"/org/project"); err != nil {
+		t.Fatal(err)
+	}
+
+	r := h.run(nil, true, "", "repo", "rename", "org/project", "new-name", "--yes")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stderr, `Updated the "origin" remote`) || strings.Contains(r.stderr, "upstream") {
+		t.Errorf("stderr = %q", r.stderr)
+	}
+	hostname, _, _ := strings.Cut(h.host(), ":")
+	remotes, err := c.Remotes(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{
+		"origin":   {"git@" + hostname + ":org/new-name.git", "https://" + h.host() + "/org/new-name"},
+		"upstream": {"https://" + h.host() + "/up/project.git", "https://" + h.host() + "/up/project.git"},
+	}
+	for _, rm := range remotes {
+		if got := [2]string{rm.FetchURL, rm.PushURL}; got != want[rm.Name] {
+			t.Errorf("remote %s = %v, want %v", rm.Name, got, want[rm.Name])
+		}
+	}
+}
+
 func TestRenameNeedsConfirmation(t *testing.T) {
 	h := newHarness(t, mutationHandler(""))
 	r := h.run(nil, false, "", "repo", "rename", "org/project", "new-name")

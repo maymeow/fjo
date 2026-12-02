@@ -209,6 +209,17 @@ func (c *Client) Remotes(ctx context.Context) ([]Remote, error) {
 	return list, nil
 }
 
+// SetRemoteURL changes the fetch URL of remote name, or its push URL when
+// push is true.
+func (c *Client) SetRemoteURL(ctx context.Context, name, url string, push bool) error {
+	args := []string{"remote", "set-url"}
+	if push {
+		args = append(args, "--push")
+	}
+	_, err := c.Run(ctx, append(args, "--", name, url)...)
+	return err
+}
+
 // SetResolved records the default repository on remote name.
 func (c *Client) SetResolved(ctx context.Context, name, value string) error {
 	_, err := c.Run(ctx, "config", "--local", "remote."+name+"."+ResolvedKey, value)
