@@ -882,7 +882,7 @@ Source of B-49 .. B-50: Phase 3 closing review, 2026-11-18.
 ### B-49 — `fjo api --jq` and `--template`
 
 Type:     compatibility
-Status:   open
+Status:   done
 Added:    2026-11-18
 Phase:    after Phase 3
 
@@ -890,7 +890,12 @@ Phase:    after Phase 3
   pull request and repository output (gojq, B-40), but not for `fjo api`.
   docs/compatibility.md used to promise them for Phase 3.
 Decision:
--
+- 2026-12-01: Implemented `-q/--jq` and `-t/--template` on `fjo api` using
+  shared `output.CompileJQ` and `output.ParseTemplate` helpers. Expressions
+  and templates are validated before sending requests, `--jq`, `--template`
+  and `--silent` are mutually exclusive, `--paginate` applies them to the
+  merged response, and HTTP >= 400 error responses bypass formatting so the
+  raw error body and API exit code are preserved.
 
 ### B-50 — Markdown rendering for `repo view` README and bodies
 
