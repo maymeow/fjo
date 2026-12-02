@@ -15,8 +15,9 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 - Phase:            Phase 4 - Release management (COMPLETE, tag v0.2.0
                     pending)
 - Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
-                    B-57 to verify
-- Last updated:     2026-11-20
+                    B-57 size limit resolved (no preflight), allowed
+                    types still unverified
+- Last updated:     2026-12-02
 - Repo:             https://github.com/maymeow/fjo (public), branch main
 - Phase 0 open:     self-hosted Forgejo runners; race tests (B-35);
                     GitHub Actions CI added (first run on PR)
@@ -53,6 +54,30 @@ Newest entries on top. One entry per working session / merged change set.
 
 Omit empty sections. Tick the matching task checkbox in IMPLEMENTATION.txt §16
 when a task is done and verified.
+
+---
+
+## 2026-12-02 — B-57 release asset size limit resolved (documentation only)
+Phase: 4 follow-up
+Spec:  §16 Phase 4; PHASE4.txt milestone 4c
+
+Changed:
+- docs/BACKLOG.txt B-57 and the B-52 cross-reference record the decision;
+  docs/compatibility.md notes the behaviour. No code changed.
+Deviations from spec:
+- Still no client check of max_size from /settings/attachment before
+  upload (see the 2026-11-20 4c entry). With [attachment] MAX_SIZE=1,
+  GET /settings/attachment returned max_size=1 on Forgejo 15.0.11 and
+  17.0.1, but octet-stream release asset uploads of 1048575, 1048576 and
+  1048577 bytes all returned HTTP 201 with matching sizes. Observed on
+  these versions only; not proof of unlimited uploads, as server storage
+  quotas and reverse proxy limits can still apply.
+Tests:
+- Manual local API compatibility check on Forgejo 15.0.11 and 17.0.1,
+  results above; not part of the automated suite.
+Notes / next steps:
+- B-57 allowed-types behaviour ([repository.release] ALLOWED_TYPES) is
+  still unverified.
 
 ---
 

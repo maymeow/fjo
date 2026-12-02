@@ -246,6 +246,12 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 - `release upload --clobber` uploads the new file under a temporary name,
   deletes the old asset and renames the new one, so a failed upload keeps
   the old asset. gh deletes the old asset first.
+- `release upload` does not check `max_size` from `/settings/attachment`
+  first. On Forgejo 15.0.11 and 17.0.1 with `[attachment] MAX_SIZE=1`,
+  release asset uploads of 1048575, 1048576 and 1048577 bytes all
+  succeeded, so that setting does not limit release assets. A server
+  storage quota or a reverse proxy can still reject large uploads; fjo
+  reports HTTP 413 as exit 13.
 - `release create` with files creates a draft, uploads the files and then
   publishes the release, so a failed upload leaves a draft instead of a
   published release with missing assets.
