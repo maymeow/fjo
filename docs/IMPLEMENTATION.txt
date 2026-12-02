@@ -1056,6 +1056,18 @@ Capabilities must be derived from documented version behavior, safe probing or a
 
 Do not infer that an endpoint exists merely because the server reports a high version number.
 
+Implementation (`internal/api/capabilities.go`, BACKLOG B-9):
+
+- Each capability is a tri-state `Support` (`SupportYes`, `SupportNo`, `SupportUnknown`) instead of a bool. `Unknown` means there is no evidence and the command must probe the real request.
+- `Client.Capabilities(ctx)` calls `GET /version` and looks up the result in an in-memory cache keyed by instance URL and server version. TTL is 24 hours; a changed version is a cache miss.
+- The cache lives in the process only. It serves repeated calls within one process (clients created one after another, tests, long-running use). A new `fjo` invocation starts with an empty cache. A cross-process cache is an open follow-up in BACKLOG B-9.
+- On a miss it reads the instance's own `GET /swagger.v1.json` and marks a capability `Yes` only if every endpoint behind it is in the spec, otherwise `No` (source `swagger`). The endpoints are the ones registered in `internal/api/endpoints.go`.
+- Swagger safeguards: no `Authorization` header (also not on redirect hops); 15 s timeout for the whole fetch, including retries; at most 8 MiB read (the pinned specs are about 0.9 MB); the document must declare `swagger` or `openapi` and contain `paths`.
+- If the spec cannot be used (HTTP error, timeout, too large, invalid), the version table applies: Forgejo major versions 15 and 17, verified against the pinned specs, give `Yes` (source `version-table`).
+- Any other version (not verified, not parsable, Gitea) gives `Unknown` for every capability (source `none`). A version table never produces `No`.
+- Only a failing `GET /version` or a cancelled context returns an error.
+- Forgejo Actions capabilities (`ActionsRuns`, `ActionsLogs`, `ActionsRerun`) are added with B-10.
+
 ---
 
 ## 10. Output and automation contract

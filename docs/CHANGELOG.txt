@@ -16,7 +16,9 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
                     pending)
 - Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
                     B-57 to verify
-- Last updated:     2026-12-01
+- Last updated:     2026-12-02
+- B-9 (capabilities): Client.Capabilities implemented with a process-local
+                    cache; B-9 stays open (disk cache / command use pending)
 - Repo:             https://github.com/maymeow/fjo (public), branch main
 - Phase 0 open:     self-hosted Forgejo runners; race tests (B-35);
                     GitHub Actions CI added (first run on PR)
@@ -53,6 +55,42 @@ Newest entries on top. One entry per working session / merged change set.
 
 Omit empty sections. Tick the matching task checkbox in IMPLEMENTATION.txt §16
 when a task is done and verified.
+
+---
+
+## 2026-12-02 — Capability detection (B-9)
+Phase: post-Phase 4 / backlog
+Spec:  §9.5; BACKLOG B-9
+
+Added:
+- internal/api/capabilities.go: `Client.Capabilities(ctx)` returns
+  `Capabilities{Version, Source, PullRequestReview, ReleaseAssets}`. Each
+  capability is a tri-state `Support` (yes / no / unknown).
+- Detection order: GET /version, in-memory cache (key: instance URL + server
+  version, TTL 24 h), the instance's own /swagger.v1.json, then a table of
+  verified Forgejo majors (15, 17). A version that is not in the table gives
+  Unknown, never No; the command then probes the real request.
+- Swagger safeguards: no Authorization header, also not on redirects
+  (`withoutAuth` in transport.go); 15 s timeout; 8 MiB limit; the document
+  must declare `swagger`/`openapi` and contain `paths`. Any failure falls back
+  to the version table.
+- `api.Options.CapabilityCache` (tests); by default all clients of a process
+  share one cache.
+Deviations from spec:
+- §9.5 example uses bool fields; implemented as tri-state `Support`.
+- B-9 stays open. The in-memory cache serves same-process reuse only: fjo is a
+  one-shot process, so every run starts with an empty cache and a command that
+  called `Client.Capabilities` would download about 0.9 MB of swagger spec each
+  time. No command calls it yet; `pr review` still probes per request.
+  Remaining: either a disk cache per instance and version (TTL 24 h) plus use
+  in `pr review` and the release asset commands, or keep the probes and use
+  capabilities only where no probe exists. Actions capabilities wait for B-10.
+Tests:
+- internal/api: capabilities from swagger (no Authorization on the spec
+  request), cache per version and TTL, fallbacks (404, HTML, no paths, not
+  swagger, over the size limit), unknown versions, cancelled context, failing
+  /version, anonymous redirects, version table vs. pinned specs,
+  `majorVersion`, `Support.String`.
 
 ---
 

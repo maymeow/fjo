@@ -38,6 +38,9 @@ type Options struct {
 	// MaxRetries for safe requests on 429/502/503/504 and network errors.
 	// Zero means the default (2); negative disables retries.
 	MaxRetries int
+	// CapabilityCache stores detected capabilities; nil uses a cache shared
+	// by all clients of the process.
+	CapabilityCache *CapabilityCache
 }
 
 // Client talks to one Forgejo instance.
@@ -49,6 +52,8 @@ type Client struct {
 	log     *slog.Logger
 	retries int
 	backoff func(attempt int) time.Duration
+
+	capCache *CapabilityCache
 }
 
 // New creates a client. The token is attached only to requests inside the
@@ -95,6 +100,11 @@ func New(opts Options) (*Client, error) {
 		log = slog.New(slog.DiscardHandler)
 	}
 
+	capCache := opts.CapabilityCache
+	if capCache == nil {
+		capCache = sharedCapabilityCache
+	}
+
 	return &Client{
 		base:  base,
 		scope: &scope,
@@ -102,10 +112,11 @@ func New(opts Options) (*Client, error) {
 			Transport:     &authTransport{base: transport, token: opts.Token, scope: &scope},
 			CheckRedirect: checkRedirect,
 		},
-		ua:      opts.UserAgent,
-		log:     log,
-		retries: retries,
-		backoff: func(attempt int) time.Duration { return time.Duration(500<<attempt) * time.Millisecond },
+		ua:       opts.UserAgent,
+		log:      log,
+		retries:  retries,
+		capCache: capCache,
+		backoff:  func(attempt int) time.Duration { return time.Duration(500<<attempt) * time.Millisecond },
 	}, nil
 }
 
