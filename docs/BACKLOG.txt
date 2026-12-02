@@ -496,7 +496,7 @@ Decision:
 
 ### B-39 — `repo rename` should update the local remote
 Type:     idea
-Status:   deferred
+Status:   implemented (2026-11-29)
 Added:    2026-11-13
 Phase:    after Phase 3
 
@@ -510,6 +510,10 @@ Proposal / options:
   `git remote set-url -- <name> <url>`; report it on stderr.
 Decision:
 - 2026-11-18 (Phase 3 closing): deferred; documented in docs/compatibility.md, Forgejo redirects the old URL.
+- 2026-11-29: implemented as proposed. Remotes resolving to the old
+  repository get the new name in fetch and (separate) push URLs; a failed
+  update is a warning, not an error. The fjo-resolved default
+  ("HOST/OWNER/REPO" form) is not rewritten.
 
 ---
 

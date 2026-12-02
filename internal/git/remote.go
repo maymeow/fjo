@@ -98,3 +98,21 @@ func cleanPath(p string) string {
 
 // TrimGitSuffix removes a trailing ".git" from a repository name.
 func TrimGitSuffix(name string) string { return strings.TrimSuffix(name, ".git") }
+
+// RenameRepoURL returns raw with its final path segment oldName replaced by
+// newName, keeping the URL form, user, port and any ".git" suffix. ok is
+// false when raw does not end in oldName (compared case-insensitively, like
+// Forgejo repository names).
+func RenameRepoURL(raw, oldName, newName string) (renamed string, ok bool) {
+	base := strings.TrimRight(strings.TrimSpace(raw), "/")
+	suffix := ""
+	if strings.HasSuffix(strings.ToLower(base), ".git") {
+		suffix = base[len(base)-len(".git"):]
+		base = base[:len(base)-len(".git")]
+	}
+	sep := strings.LastIndexAny(base, "/:")
+	if sep < 0 || !strings.EqualFold(base[sep+1:], oldName) {
+		return "", false
+	}
+	return base[:sep+1] + newName + suffix, true
+}
