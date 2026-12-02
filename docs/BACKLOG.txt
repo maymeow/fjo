@@ -217,7 +217,7 @@ Proposal / options:
   capabilities, cache per host ID + version with TTL; fallback to
   version table.
 Decision:
-- 2026-12-02: Implement capability detection from /swagger.v1.json with a 24-hour in-memory cache keyed by instance URL and server version; defer Actions capabilities until B-10. The Swagger request is anonymous, limited to 8 MiB and 15 seconds. If Swagger is unavailable, only pinned Forgejo majors 15 and 17 use the version table; unknown versions remain Unknown and callers probe the real request. The cache only helps repeated calls within one process; because fjo is one-shot and no command uses this API yet, B-9 remains open pending a cross-process cache or a narrower integration plan.
+- 2026-12-02: Implement capability detection from /swagger.v1.json; defer Actions capabilities until B-10. The Swagger request is anonymous, limited to 8 MiB and 15 seconds. If Swagger is unavailable, only pinned Forgejo majors 15 and 17 use the version table; unknown versions remain Unknown and callers probe the real request. A process-local cache (24 h per instance and server version) was first implemented and then removed on review: fjo is one-shot, so it never gets a hit. B-9 remains open: add a persistent cache or a narrower command integration (or keep per-request probes), and add the cache together with that decision.
 
 ### B-10 — Forgejo Actions API spike
 Type:     question

@@ -10,16 +10,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
 const (
-	// CapabilityTTL is how long detected capabilities stay cached.
-	CapabilityTTL = 24 * time.Hour
-
 	swaggerPath     = "swagger.v1.json"
 	swaggerTimeout  = 15 * time.Second
 	maxSwaggerBytes = 8 << 20
@@ -89,72 +85,18 @@ var capabilityEndpoints = []struct {
 	{func(c *Capabilities, s Support) { c.ReleaseAssets = s }, []Endpoint{epUploadReleaseAsset, epEditReleaseAsset, epDeleteReleaseAsset}},
 }
 
-type capabilityKey struct {
-	instance string
-	version  string
-}
-
-type capabilityEntry struct {
-	caps    Capabilities
-	expires time.Time
-}
-
-// CapabilityCache keeps detected capabilities in memory per instance and
-// server version, so an upgraded server is detected again at once.
-type CapabilityCache struct {
-	mu      sync.Mutex
-	ttl     time.Duration
-	now     func() time.Time
-	entries map[capabilityKey]capabilityEntry
-}
-
-// NewCapabilityCache returns an empty cache with the default TTL.
-func NewCapabilityCache() *CapabilityCache {
-	return &CapabilityCache{ttl: CapabilityTTL, now: time.Now, entries: map[capabilityKey]capabilityEntry{}}
-}
-
-// sharedCapabilityCache lets clients created one after another in the same
-// process reuse detection results.
-var sharedCapabilityCache = NewCapabilityCache()
-
-func (cc *CapabilityCache) get(key capabilityKey) (Capabilities, bool) {
-	cc.mu.Lock()
-	defer cc.mu.Unlock()
-	e, ok := cc.entries[key]
-	if !ok || !cc.now().Before(e.expires) {
-		delete(cc.entries, key)
-		return Capabilities{}, false
-	}
-	return e.caps, true
-}
-
-func (cc *CapabilityCache) put(key capabilityKey, caps Capabilities) {
-	cc.mu.Lock()
-	defer cc.mu.Unlock()
-	cc.entries[key] = capabilityEntry{caps: caps, expires: cc.now().Add(cc.ttl)}
-}
-
-// Capabilities reports what the instance supports. It asks GET /version,
-// serves a cached answer for that instance and version while it is fresh,
-// and otherwise derives the answer from the instance's own swagger spec.
-// When the spec cannot be used it falls back to the table of verified
-// versions; an unverified version yields Unknown, never No. Only a failing
-// GET /version or a cancelled context returns an error.
+// Capabilities reports what the instance supports. It asks GET /version and
+// derives the answer from the instance's own swagger spec. When the spec
+// cannot be used it falls back to the table of verified versions; an
+// unverified version yields Unknown, never No. Every call fetches the spec;
+// there is no cache (BACKLOG B-9). Only a failing GET /version or a
+// cancelled context returns an error.
 func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	version, err := c.ServerVersion(ctx)
 	if err != nil {
 		return Capabilities{}, err
 	}
-	key := capabilityKey{instance: c.scope.String(), version: version}
-	if caps, ok := c.capCache.get(key); ok {
-		return caps, nil
-	}
-	caps, err := c.detectCapabilities(ctx, version)
-	if err != nil {
-		return Capabilities{}, err
-	}
-	c.capCache.put(key, caps)
-	return caps, nil
+	return c.detectCapabilities(ctx, version)
 }
 
 func (c *Client) detectCapabilities(ctx context.Context, version string) (Capabilities, error) {

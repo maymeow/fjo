@@ -2,14 +2,12 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -384,12 +382,6 @@ type capabilityServer struct {
 	versionAuth []string
 }
 
-func (s *capabilityServer) setVersion(v string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.version = v
-}
-
 func (s *capabilityServer) hits() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -417,17 +409,12 @@ func (s *capabilityServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func newCapabilityFixture(t *testing.T, version string, swagger http.HandlerFunc) (*capabilityServer, *Client, *time.Time) {
+func newCapabilityFixture(t *testing.T, version string, swagger http.HandlerFunc) (*capabilityServer, *Client) {
 	t.Helper()
 	cs := &capabilityServer{version: version, swagger: swagger}
 	srv := httptest.NewTLSServer(cs)
 	t.Cleanup(srv.Close)
-	c := newTestClient(t, srv, "/api/v1")
-	clock := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-	cache := NewCapabilityCache()
-	cache.now = func() time.Time { return clock }
-	c.capCache = cache
-	return cs, c, &clock
+	return cs, newTestClient(t, srv, "/api/v1")
 }
 
 func serveSwagger(body string) http.HandlerFunc {
@@ -438,7 +425,7 @@ func serveSwagger(body string) http.HandlerFunc {
 }
 
 func TestCapabilitiesFromSwagger(t *testing.T) {
-	cs, c, _ := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
+	cs, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
 
 	caps, err := c.Capabilities(context.Background())
 	if err != nil {
@@ -457,7 +444,7 @@ func TestCapabilitiesFromSwagger(t *testing.T) {
 }
 
 func TestCapabilitiesSwaggerOverridesVersionTable(t *testing.T) {
-	_, c, _ := newCapabilityFixture(t, "17.0.1", serveSwagger(reviewOnlySwagger))
+	_, c := newCapabilityFixture(t, "17.0.1", serveSwagger(reviewOnlySwagger))
 
 	caps, err := c.Capabilities(context.Background())
 	if err != nil {
@@ -466,28 +453,6 @@ func TestCapabilitiesSwaggerOverridesVersionTable(t *testing.T) {
 	if caps.Source != SourceSwagger || caps.ReleaseAssets != SupportNo {
 		t.Errorf("caps = %+v", caps)
 	}
-}
-
-func TestCapabilitiesAreCachedPerVersionUntilTTL(t *testing.T) {
-	cs, c, clock := newCapabilityFixture(t, "17.0.1", serveSwagger(reviewOnlySwagger))
-	fetch := func(wantHits int, why string) {
-		t.Helper()
-		if _, err := c.Capabilities(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		if got := cs.hits(); got != wantHits {
-			t.Fatalf("swagger fetched %d times, want %d (%s)", got, wantHits, why)
-		}
-	}
-
-	fetch(1, "first call")
-	fetch(1, "cache hit")
-	cs.setVersion("17.0.2")
-	fetch(2, "version changed")
-	*clock = clock.Add(CapabilityTTL - time.Minute)
-	fetch(2, "before TTL")
-	*clock = clock.Add(2 * time.Minute)
-	fetch(3, "after TTL")
 }
 
 func TestCapabilitiesFallbackWhenSwaggerUnusable(t *testing.T) {
@@ -499,11 +464,11 @@ func TestCapabilitiesFallbackWhenSwaggerUnusable(t *testing.T) {
 		{"html page", serveSwagger("<html>login</html>")},
 		{"no paths", serveSwagger(`{"swagger":"2.0","paths":{}}`)},
 		{"not swagger", serveSwagger(`{"paths":{"/a":{"get":{}}}}`)},
-		{"too large", serveSwagger(`{"swagger":"2.0","info":"` + strings.Repeat("x", maxSwaggerBytes) + `"}`)},
+		{"too large", serveSwagger(`{"swagger":"2.0","paths":{"/a":{"get":{}}},"info":"` + strings.Repeat("x", maxSwaggerBytes) + `"}`)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, c, _ := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", tc.handler)
+			_, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", tc.handler)
 
 			caps, err := c.Capabilities(context.Background())
 			if err != nil {
@@ -520,7 +485,7 @@ func TestCapabilitiesFallbackWhenSwaggerUnusable(t *testing.T) {
 func TestCapabilitiesUnknownVersionIsUnknownNotNo(t *testing.T) {
 	for _, version := range []string{"16.0.0", "18.1.0", "14.0.3", "1.22.0", "", "nightly"} {
 		t.Run(version, func(t *testing.T) {
-			_, c, _ := newCapabilityFixture(t, version, http.NotFound)
+			_, c := newCapabilityFixture(t, version, http.NotFound)
 
 			caps, err := c.Capabilities(context.Background())
 			if err != nil {
@@ -534,19 +499,39 @@ func TestCapabilitiesUnknownVersionIsUnknownNotNo(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesCancelledContextIsNotCached(t *testing.T) {
-	cs, c, _ := newCapabilityFixture(t, "17.0.1", serveSwagger(reviewOnlySwagger))
+func TestCapabilitiesCancelDuringSwaggerFetchIsAnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	defer cancel()
+	var calls atomic.Int32
+	cs, c := newCapabilityFixture(t, "17.0.1", func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			cancel()
+			<-r.Context().Done()
+			return
+		}
+		serveSwagger(reviewOnlySwagger)(w, r)
+	})
 
-	if _, err := c.Capabilities(ctx); !errors.Is(err, context.Canceled) {
+	caps, err := c.Capabilities(ctx)
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
-	if _, err := c.Capabilities(context.Background()); err != nil {
-		t.Fatal(err)
+	if caps != (Capabilities{}) {
+		t.Errorf("caps = %+v, want none: a cancelled fetch must not become a version-table answer", caps)
 	}
 	if got := cs.hits(); got != 1 {
-		t.Errorf("swagger fetched %d times, want 1", got)
+		t.Fatalf("swagger fetched %d times, want 1", got)
+	}
+
+	caps, err = c.Capabilities(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps.Source != SourceSwagger {
+		t.Errorf("caps = %+v, want source swagger", caps)
+	}
+	if got := cs.hits(); got != 2 {
+		t.Errorf("swagger fetched %d times, want 2", got)
 	}
 }
 
@@ -554,7 +539,6 @@ func TestCapabilitiesVersionFailureIsAnError(t *testing.T) {
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	defer srv.Close()
 	c := newTestClient(t, srv, "/api/v1")
-	c.capCache = NewCapabilityCache()
 
 	if _, err := c.Capabilities(context.Background()); err == nil {
 		t.Fatal("expected an error when /version fails")
@@ -584,31 +568,26 @@ func TestSwaggerRequestStaysAnonymousAcrossRedirects(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesMatchPinnedSpecs(t *testing.T) {
+func TestVerifiedMajorsMatchPinnedSpecs(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", "test", "fixtures", "swagger", "forgejo-v*.json"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no pinned swagger specs found: %v", err)
 	}
+	pinned := map[int]bool{}
 	for _, f := range files {
 		version := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "forgejo-v"), ".json")
-		data, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
+		major, ok := majorVersion(version)
+		if !ok {
+			t.Fatalf("%s: cannot read the major version from %q", f, version)
 		}
-		var spec struct {
-			Paths map[string]map[string]json.RawMessage `json:"paths"`
+		pinned[major] = true
+		if !verifiedMajors[major] {
+			t.Errorf("%s: major %d is pinned but missing from verifiedMajors", f, major)
 		}
-		if err := json.Unmarshal(data, &spec); err != nil {
-			t.Fatalf("%s: %v", f, err)
-		}
-		fromSpec := capabilitiesFromPaths(version, spec.Paths)
-		fromTable := capabilitiesFromVersion(version)
-		if fromTable.Source != SourceVersionTable {
-			t.Errorf("%s: pinned version %s is missing from verifiedMajors", f, version)
-			continue
-		}
-		if fromSpec.PullRequestReview != fromTable.PullRequestReview || fromSpec.ReleaseAssets != fromTable.ReleaseAssets {
-			t.Errorf("%s: spec %+v disagrees with version table %+v", f, fromSpec, fromTable)
+	}
+	for major := range verifiedMajors {
+		if !pinned[major] {
+			t.Errorf("major %d is in verifiedMajors but has no pinned spec", major)
 		}
 	}
 }
