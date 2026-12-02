@@ -70,6 +70,7 @@ func TestAddJSONFlagsErrors(t *testing.T) {
 		{"empty field", []string{"--json="}, "Specify one or more"},
 		{"jq without json", []string{"--jq", "."}, "without --json"},
 		{"template without json", []string{"--template", "{{.}}"}, "without --json"},
+		{"jq and template", []string{"--json", "title", "--jq", ".", "--template", "{{.}}"}, "cannot be used with --template"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -708,5 +709,111 @@ func TestJSONWriteJQNonStringStaysJSON(t *testing.T) {
 	}
 	if buf.String() != "{\"number\":1,\"title\":\"one\"}\n" {
 		t.Errorf("got %q", buf.String())
+	}
+}
+
+func TestCompileJQWriteJSON(t *testing.T) {
+	filter, err := CompileJQ(".[] | .name")
+	if err != nil {
+		t.Fatalf("CompileJQ: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := filter.WriteJSON(context.Background(), &buf, []byte(`[{"name":"a"},{"name":"b"}]`), WriteOptions{}); err != nil {
+		t.Fatalf("WriteJSON: %v", err)
+	}
+	if buf.String() != "a\nb\n" {
+		t.Errorf("got %q, want %q", buf.String(), "a\nb\n")
+	}
+
+	if err := filter.WriteJSON(context.Background(), &bytes.Buffer{}, []byte(`not json`), WriteOptions{}); fjoerr.KindOf(err) != fjoerr.KindGeneral {
+		t.Errorf("invalid JSON: kind = %v, err = %v", fjoerr.KindOf(err), err)
+	}
+	if _, err := CompileJQ(".["); fjoerr.KindOf(err) != fjoerr.KindUsage {
+		t.Errorf("invalid jq: kind = %v, err = %v", fjoerr.KindOf(err), err)
+	}
+}
+
+func TestParseTemplateWriteJSON(t *testing.T) {
+	tmpl, err := ParseTemplate(`{{.id}}|{{if eq .number 42}}ok{{end}}|{{.ratio}}|{{join "," (pluck "name" .labels)}}`)
+	if err != nil {
+		t.Fatalf("ParseTemplate: %v", err)
+	}
+	raw := []byte(`{"id":1234567890,"number":42,"ratio":1.5,"labels":[{"name":"bug"},{"name":"cli"}]}`)
+	var buf bytes.Buffer
+	if err := tmpl.WriteJSON(&buf, raw, WriteOptions{}); err != nil {
+		t.Fatalf("WriteJSON: %v", err)
+	}
+	if want := "1234567890|ok|1.5|bug,cli"; buf.String() != want {
+		t.Errorf("got %q, want %q", buf.String(), want)
+	}
+
+	tableTmpl, err := ParseTemplate(`{{range .}}{{tablerow .id .name}}{{end}}{{tablerender}}`)
+	if err != nil {
+		t.Fatalf("ParseTemplate table: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		var out bytes.Buffer
+		if err := tableTmpl.WriteJSON(&out, []byte(`[{"id":1,"name":"one"}]`), WriteOptions{}); err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+		if want := "1\tone\n"; out.String() != want {
+			t.Errorf("run %d: got %q, want %q", i, out.String(), want)
+		}
+	}
+
+	for _, bad := range []string{`not json`, `{"a":1} trailing`} {
+		if err := tmpl.WriteJSON(&bytes.Buffer{}, []byte(bad), WriteOptions{}); fjoerr.KindOf(err) != fjoerr.KindGeneral {
+			t.Errorf("bad JSON %q: kind = %v, err = %v", bad, fjoerr.KindOf(err), err)
+		}
+	}
+	if _, err := ParseTemplate("{{.bad"); fjoerr.KindOf(err) != fjoerr.KindUsage {
+		t.Errorf("invalid template: kind = %v, err = %v", fjoerr.KindOf(err), err)
+	}
+}
+
+func TestTemplateSanitizesStringsOnTTY(t *testing.T) {
+	tmpl, err := ParseTemplate(`{{color "red" .bio}}|{{.nested.note}}|{{.empty}}`)
+	if err != nil {
+		t.Fatalf("ParseTemplate: %v", err)
+	}
+	raw := []byte(`{"bio":"hi\u001b]52;c;pwn\u0007","nested":{"note":"a\u001b[2Jb"},"empty":null}`)
+
+	var tty bytes.Buffer
+	if err := tmpl.WriteJSON(&tty, raw, WriteOptions{TTY: true, Color: true}); err != nil {
+		t.Fatalf("WriteJSON tty: %v", err)
+	}
+	wantTTY := "\x1b[31mhi^[]52;c;pwn^G\x1b[0m|a^[[2Jb|<no value>"
+	if tty.String() != wantTTY {
+		t.Errorf("tty = %q, want %q", tty.String(), wantTTY)
+	}
+
+	var pipe bytes.Buffer
+	if err := tmpl.WriteJSON(&pipe, raw, WriteOptions{TTY: false, Color: false}); err != nil {
+		t.Fatalf("WriteJSON pipe: %v", err)
+	}
+	wantPipe := "hi\x1b]52;c;pwn\x07|a\x1b[2Jb|<no value>"
+	if pipe.String() != wantPipe {
+		t.Errorf("pipe = %q, want %q", pipe.String(), wantPipe)
+	}
+
+	j := &JSONFlags{
+		active:   true,
+		fields:   []string{"title", "author", "createdAt"},
+		template: `{{.title}}|{{.author.Login}}|{{timeago .createdAt}}`,
+	}
+	issue := Issue{
+		Title:     "x\x1b[31my",
+		Author:    User{Login: "al\x1b]0;t\x07ice"},
+		CreatedAt: time.Now().Add(-2 * time.Hour),
+	}
+	var jsonTTY bytes.Buffer
+	if err := j.Write(context.Background(), &jsonTTY, issue, WriteOptions{TTY: true}); err != nil {
+		t.Fatalf("JSONFlags template tty: %v", err)
+	}
+	if !strings.HasPrefix(jsonTTY.String(), "x^[[31my|al^[]0;t^Gice|") || !strings.Contains(jsonTTY.String(), "ago") {
+		t.Errorf("JSONFlags tty = %q", jsonTTY.String())
+	}
+	if strings.Contains(jsonTTY.String(), "\x1b") {
+		t.Errorf("JSONFlags tty still contains escape: %q", jsonTTY.String())
 	}
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -33,12 +34,24 @@ func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	r := req.Clone(req.Context())
 	switch {
-	case !in:
+	case !in || isAnonymous(req.Context()):
 		r.Header.Del("Authorization")
 	case r.Header.Get("Authorization") == "" && t.token != "":
 		r.Header.Set("Authorization", "token "+t.token)
 	}
 	return t.base.RoundTrip(r)
+}
+
+type anonymousKey struct{}
+
+// withoutAuth marks the requests of ctx, including their redirect hops, as
+// anonymous: authTransport sends no Authorization header for them.
+func withoutAuth(ctx context.Context) context.Context {
+	return context.WithValue(ctx, anonymousKey{}, true)
+}
+
+func isAnonymous(ctx context.Context) bool {
+	return ctx.Value(anonymousKey{}) == true
 }
 
 // inScope reports whether u is on the same origin as scope and below its

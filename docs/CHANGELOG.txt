@@ -18,11 +18,13 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified
 - Last updated:     2026-12-02
+- B-9 (capabilities): Client.Capabilities implemented without a cache; B-9
+                    stays open (persistent cache / command use pending)
 - Repo:             https://github.com/maymeow/fjo (public), branch main
 - Phase 0 open:     self-hosted Forgejo runners; race tests (B-35);
                     GitHub Actions CI added (first run on PR)
-- Phase 3 open:     none; deferred after Phase 3: B-38, B-39, B-45, B-47,
-                    B-49, B-50
+- Phase 3 open:     none; deferred after Phase 3: B-38, B-45, B-47,
+                    B-50
 - Blockers:         none (B-33 license and B-34 module path decided)
 
 Update this block whenever an entry below changes the status.
@@ -72,12 +74,108 @@ Deviations from spec:
   1048577 bytes all returned HTTP 201 with matching sizes. Observed on
   these versions only; not proof of unlimited uploads, as server storage
   quotas and reverse proxy limits can still apply.
+- Additional operator check on isolated localhost Forgejo 15.0.11 and
+  17.0.1 (settings endpoint max_size=1 MiB): a 5 MiB (5242880 bytes)
+  release asset was accepted with HTTP 201 and the response size matched
+  on both. This rules out a one-byte boundary explanation for this
+  configuration. It does not show that no other limits exist.
 Tests:
 - Manual local API compatibility check on Forgejo 15.0.11 and 17.0.1,
   results above; not part of the automated suite.
 Notes / next steps:
 - B-57 allowed-types behaviour ([repository.release] ALLOWED_TYPES) is
-  still unverified.
+  still unverified and is not in the scope of this change.
+
+---
+
+## 2026-12-02 — Capability detection (B-9)
+Phase: post-Phase 4 / backlog
+Spec:  §9.5; BACKLOG B-9
+
+Added:
+- internal/api/capabilities.go: `Client.Capabilities(ctx)` returns
+  `Capabilities{Version, Source, PullRequestReview, ReleaseAssets}`. Each
+  capability is a tri-state `Support` (yes / no / unknown).
+- Detection order: GET /version, the instance's own /swagger.v1.json, then a
+  table of verified Forgejo majors (15, 17). A version that is not in the
+  table gives Unknown, never No; the command then probes the real request.
+  There is no cache.
+- Swagger safeguards: no Authorization header, also not on redirects
+  (`withoutAuth` in transport.go); 15 s timeout; 8 MiB limit; the document
+  must declare `swagger`/`openapi` and contain `paths`. Any failure falls back
+  to the version table.
+Removed:
+- The process-local capability cache (24 h TTL, `Options.CapabilityCache`)
+  from the first version of this change, on review: fjo is one-shot, so it
+  never got a hit.
+Deviations from spec:
+- §9.5 example uses bool fields; implemented as tri-state `Support`.
+- B-9 stays open. Without a cache every call to `Client.Capabilities`
+  downloads about 0.9 MB of swagger spec, so no command calls it yet;
+  `pr review` still probes per request. Remaining: either a persistent cache
+  per instance and server version (TTL 24 h) plus use in `pr review` and the
+  release asset commands, or keep the probes and use capabilities only where
+  no probe exists. Actions capabilities wait for B-10.
+Tests:
+- internal/api: capabilities from swagger (no Authorization on the spec
+  request), swagger over version table, fallbacks (404, HTML, no paths, not
+  swagger, over the size limit with otherwise valid paths), unknown versions,
+  cancellation during the swagger fetch returns an error and the next call
+  fetches again, failing /version, anonymous redirects, verified majors vs.
+  pinned specs, `majorVersion`, `Support.String`.
+
+---
+
+## 2026-12-01 — `fjo api --jq` and `--template` (B-49)
+Phase: post-Phase 4 / backlog
+Spec:  §5.9, §10.2; BACKLOG B-49
+
+Added:
+- internal/output: exported `JQFilter` (`CompileJQ`, `WriteJSON`, `WriteValue`)
+  and `Template` (`ParseTemplate`, `WriteJSON`, `WriteValue`) so `JSONFlags`
+  and `fjo api` share the same jq and Go template engine. Template JSON
+  decoding preserves integer numbers without scientific notation, and
+  `Template.WriteValue` sanitizes string leaves on a TTY while keeping
+  intentional escapes from the `color` helper.
+- `fjo api`: `-q/--jq` and `-t/--template` flags. Expressions and templates
+  are validated before sending any request; `--jq` and `--template` cannot
+  be combined with each other or with `--silent`; `--paginate` applies them
+  to the merged response; empty (204) responses print nothing; HTTP >= 400
+  error responses bypass formatting so the raw body and API exit code stay
+  intact.
+- `output.JSONFlags`: rejects combining `--jq` with `--template` as a usage
+  error.
+Changed:
+- docs/commands.md, docs/compatibility.md, docs/BACKLOG.txt (B-49 done),
+  CHANGELOG.md.
+Tests:
+- internal/output: `TestCompileJQWriteJSON`, `TestParseTemplateWriteJSON`,
+  `--jq`/`--template` conflict test.
+- internal/cli/api: `TestJQ`, `TestTemplate`,
+  `TestJQAndTemplateEmptyAndNonJSON`, `TestPaginateWithJQAndTemplate`,
+  `TestIncludeWithJQAndTemplate`, `TestErrorStatusSkipsJQAndTemplate`,
+  plus usage-error cases verifying zero HTTP requests.
+- make fmt, make test, make race, make lint.
+
+---
+
+## 2026-11-29 — `repo rename` updates local remotes (B-39)
+Phase: post-Phase 4 / unreleased
+Spec:  §8.1; BACKLOG B-39
+
+Added:
+- git.RenameRepoURL (rewrites the last path segment, keeps form, port,
+  user and .git suffix) and git.Client.SetRemoteURL (`remote set-url
+  [--push] -- NAME URL`).
+- `repo rename`: after the server rename, remotes resolving to the old
+  repository are updated; ✓ line on a stderr terminal, warning on failure.
+  Outside a clone or without git nothing happens.
+Changed:
+- docs/compatibility.md: B-39 difference removed; docs/commands.md updated.
+Tests:
+- TestRenameRepoURL; TestRenameUpdatesLocalRemotes (scp fetch URL,
+  separate HTTPS push URL, unrelated remote left alone).
+- make fmt, make test, make lint: pass.
 
 ---
 

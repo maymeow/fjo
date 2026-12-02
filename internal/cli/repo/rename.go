@@ -2,6 +2,8 @@ package repo
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -10,6 +12,8 @@ import (
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
+	"github.com/maymeow/fjo/internal/git"
+	"github.com/maymeow/fjo/internal/reporef"
 )
 
 type renameOptions struct {
@@ -26,7 +30,10 @@ func newRenameCmd(f *app.Factory) *cobra.Command {
 
 With one argument, the repository is resolved from --repo, FJO_REPO, the
 default set with 'fjo repo set-default', or the git remotes. The two-argument
-form 'rename <repository> <new-name>' selects it explicitly.`,
+form 'rename <repository> <new-name>' selects it explicitly.
+
+Inside a clone, git remotes that point to the renamed repository are updated
+to the new name.`,
 		Example: `  fjo repo rename new-name
   fjo repo rename my-org/project project-archive --yes`,
 		Args: cobra.RangeArgs(1, 2),
@@ -69,5 +76,61 @@ func runRename(ctx context.Context, f *app.Factory, o renameOptions, args []stri
 		return err
 	}
 	reportRepo(f, "Renamed repository", repo)
+	updateLocalRemotes(ctx, f, ref, newName)
 	return nil
+}
+
+// updateLocalRemotes points the git remotes that resolve to the renamed
+// repository at its new name. The server rename has already succeeded, so
+// problems are reported as warnings and never change the exit code.
+func updateLocalRemotes(ctx context.Context, f *app.Factory, old reporef.Ref, newName string) {
+	g := f.Git()
+	remotes, err := g.Remotes(ctx)
+	if errors.Is(err, git.ErrNotRepository) || errors.Is(err, git.ErrNotInstalled) {
+		return
+	}
+	if err != nil {
+		warnRemote(f, "", err)
+		return
+	}
+	candidates, err := f.RemoteRepos(ctx, remotes)
+	if err != nil {
+		warnRemote(f, "", err)
+		return
+	}
+	for _, c := range candidates {
+		if !c.Repo.Equal(old) {
+			continue
+		}
+		if err := renameRemoteURLs(ctx, g, c.Remote, old.Name, newName); err != nil {
+			warnRemote(f, c.Remote.Name, err)
+			continue
+		}
+		if f.IO.IsStderrTTY() {
+			fmt.Fprintf(f.IO.ErrOut, "✓ Updated the %q remote\n", c.Remote.Name)
+		}
+	}
+}
+
+func renameRemoteURLs(ctx context.Context, g *git.Client, r git.Remote, oldName, newName string) error {
+	if u, ok := git.RenameRepoURL(r.FetchURL, oldName, newName); ok {
+		if err := g.SetRemoteURL(ctx, r.Name, u, false); err != nil {
+			return err
+		}
+	}
+	if r.PushURL == "" || r.PushURL == r.FetchURL {
+		return nil
+	}
+	if u, ok := git.RenameRepoURL(r.PushURL, oldName, newName); ok {
+		return g.SetRemoteURL(ctx, r.Name, u, true)
+	}
+	return nil
+}
+
+func warnRemote(f *app.Factory, name string, err error) {
+	if name == "" {
+		fmt.Fprintf(f.IO.ErrOut, "warning: could not update the local git remotes: %v\n", err)
+		return
+	}
+	fmt.Fprintf(f.IO.ErrOut, "warning: could not update the %q remote: %v\n", name, err)
 }

@@ -217,7 +217,7 @@ Proposal / options:
   capabilities, cache per host ID + version with TTL; fallback to
   version table.
 Decision:
--
+- 2026-12-02: Implement capability detection from /swagger.v1.json; defer Actions capabilities until B-10. The Swagger request is anonymous, limited to 8 MiB and 15 seconds. If Swagger is unavailable, only pinned Forgejo majors 15 and 17 use the version table; unknown versions remain Unknown and callers probe the real request. A process-local cache (24 h per instance and server version) was first implemented and then removed on review: fjo is one-shot, so it never gets a hit. B-9 remains open: add a persistent cache or a narrower command integration (or keep per-request probes), and add the cache together with that decision.
 
 ### B-10 — Forgejo Actions API spike
 Type:     question
@@ -496,7 +496,7 @@ Decision:
 
 ### B-39 — `repo rename` should update the local remote
 Type:     idea
-Status:   deferred
+Status:   implemented (2026-11-29)
 Added:    2026-11-13
 Phase:    after Phase 3
 
@@ -510,6 +510,10 @@ Proposal / options:
   `git remote set-url -- <name> <url>`; report it on stderr.
 Decision:
 - 2026-11-18 (Phase 3 closing): deferred; documented in docs/compatibility.md, Forgejo redirects the old URL.
+- 2026-11-29: implemented as proposed. Remotes resolving to the old
+  repository get the new name in fetch and (separate) push URLs; a failed
+  update is a warning, not an error. The fjo-resolved default
+  ("HOST/OWNER/REPO" form) is not rewritten.
 
 ---
 
@@ -878,7 +882,7 @@ Source of B-49 .. B-50: Phase 3 closing review, 2026-11-18.
 ### B-49 — `fjo api --jq` and `--template`
 
 Type:     compatibility
-Status:   open
+Status:   done
 Added:    2026-11-18
 Phase:    after Phase 3
 
@@ -886,7 +890,12 @@ Phase:    after Phase 3
   pull request and repository output (gojq, B-40), but not for `fjo api`.
   docs/compatibility.md used to promise them for Phase 3.
 Decision:
--
+- 2026-12-01: Implemented `-q/--jq` and `-t/--template` on `fjo api` using
+  shared `output.CompileJQ` and `output.ParseTemplate` helpers. Expressions
+  and templates are validated before sending requests, `--jq`, `--template`
+  and `--silent` are mutually exclusive, `--paginate` applies them to the
+  merged response, and HTTP >= 400 error responses bypass formatting so the
+  raw error body and API exit code are preserved.
 
 ### B-50 — Markdown rendering for `repo view` README and bodies
 
@@ -1074,7 +1083,8 @@ Proposal:
   and a restricted [repository.release] ALLOWED_TYPES; if Forgejo enforces
   MAX_SIZE for release assets, add a pre-upload size check.
 Decision:
-- Scope: size limit only; allowed-types filtering is covered below.
+- Scope: size limit only. Allowed-types filtering remains unverified and is
+  not in this scope.
 - Size (2026-12-02): no pre-upload size check and no code change. Manual
   local API compatibility check on Forgejo 15.0.11 and 17.0.1 with
   [attachment] MAX_SIZE=1: GET /settings/attachment returned max_size=1 on
@@ -1082,7 +1092,13 @@ Decision:
   1048576 and 1048577 bytes all returned HTTP 201 with matching sizes. So
   on these tested versions [attachment] MAX_SIZE was not enforced for
   release assets, and max_size must not be used as a client-side limit.
-- This does not prove uploads are unlimited: a server storage quota (413,
-  exit 13) and reverse proxy limits can still reject them.
+- Additional operator check (2026-12-02) on isolated localhost Forgejo
+  15.0.11 and 17.0.1 with the settings endpoint reporting max_size=1 MiB: a
+  5 MiB (5242880 bytes) release asset was accepted with HTTP 201 and the
+  response size matched on both. This rules out a one-byte boundary
+  explanation for this configuration.
+- This does not prove uploads are unlimited, and it does not show that no
+  other limits exist: a server storage quota (413, exit 13) and reverse
+  proxy limits can still reject them.
 - Still open: the [repository.release] ALLOWED_TYPES behaviour was not
   part of this check. fjo keeps checking only `enabled` before uploading.

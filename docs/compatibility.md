@@ -123,7 +123,7 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh help`, `gh completion` | same | done (cobra built-in) |
 | `gh auth login/logout/status/switch/token` | same | done |
 | `gh auth refresh` | — | n/a until OAuth (BACKLOG B-16) |
-| `gh api` | `fjo api` | done (incl. `{owner}`/`{repo}`/`{branch}`); differs: `--paginate`, no GraphQL/`--jq` yet (see below) |
+| `gh api` | `fjo api` | done (incl. `{owner}`/`{repo}`/`{branch}`, `--jq`, `--template`); differs: `--paginate`, no GraphQL (see below) |
 | `gh config get/set/list` | same | idea (BACKLOG B-26) |
 | `gh repo list/view/set-default` | same | done (Phase 2a; `--json`/`--jq`/`--template` from 3a) |
 | `gh repo create/clone/fork/edit/rename/delete/archive/unarchive/sync` | same | done (Phase 2b); differences below |
@@ -153,7 +153,7 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | Host identity | Hosts may include a port or base path (`example.com/forgejo`) | Self-hosted Forgejo runs on custom ports and subpaths |
 | Config format | Single `config.yaml` with `hosts:` map | Tokens are never stored in it |
 | `api --paginate` | Pages that are JSON arrays are merged into one array (gh prints the pages one after another) | Output stays valid JSON for `jq` and scripts |
-| `api` GraphQL, `--jq`, `--template`, `--cache`, `--preview` | Not available | Forgejo has no GraphQL API; `api` output filters are tracked in BACKLOG B-49 |
+| `api` GraphQL, `--cache`, `--preview` | Not available | Forgejo has no GraphQL API; caching and preview headers are not implemented |
 | `api --input` | Sets `Content-Type: application/json` unless `-H` overrides it | Forgejo API endpoints expect JSON |
 | Repository detection | Only remotes on a known Forgejo host (configured hosts, `FJO_HOST`) are considered; several different repositories are an error until `fjo repo set-default` picks one. gh prefers `upstream` > `github` > `origin` and prompts | `origin` is not assumed (IMPLEMENTATION §8.2); no silent wrong choice |
 | `repo set-default` | Stored as `remote.<name>.fjo-resolved` in `.git/config` (gh: `gh-resolved`) | Same mechanism, own key so gh and fjo do not interfere |
@@ -164,7 +164,6 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `repo fork` | `--clone` adds the source as `upstream`; no `--remote` mode | Forgejo fork API |
 | `repo edit` | Only description, homepage, visibility (public/private) and default branch; no topics/template/feature toggles | Forgejo `EditRepoOption` subset |
 | `repo rename/delete/archive` | Require `--yes` without a terminal. `delete` asks for the repository name like gh; `rename`/`archive` ask y/N | Prevent accidental destructive actions (§5.3) |
-| `repo rename` | Does not update the local git remote URL (gh updates it) | BACKLOG B-39 |
 | `repo sync` | No `--force`; Forgejo syncs the default branch or one named branch | No force option in the Forgejo API |
 | `api` absolute URLs | Only URLs inside the configured instance are accepted | Credentials must not leave the instance (§7.4) |
 
@@ -249,9 +248,15 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 - `release upload` does not check `max_size` from `/settings/attachment`
   first. On Forgejo 15.0.11 and 17.0.1 with `[attachment] MAX_SIZE=1`,
   release asset uploads of 1048575, 1048576 and 1048577 bytes all
-  succeeded, so that setting does not limit release assets. A server
-  storage quota or a reverse proxy can still reject large uploads; fjo
-  reports HTTP 413 as exit 13.
+  succeeded, so that setting does not limit release assets. A further
+  operator check on isolated localhost Forgejo 15.0.11 and 17.0.1 with
+  settings endpoint `max_size` of 1 MiB accepted a 5 MiB (5242880 bytes)
+  asset with HTTP 201 and a matching response size on both. That rules out
+  a one-byte boundary explanation for this configuration; it does not show
+  that no other limits exist. A server storage quota or a reverse proxy
+  can still reject large uploads; fjo reports HTTP 413 as exit 13.
+  Allowed-types filtering (`[repository.release] ALLOWED_TYPES`) remains
+  unverified and is not in this scope.
 - `release create` with files creates a draft, uploads the files and then
   publishes the release, so a failed upload leaves a draft instead of a
   published release with missing assets.
