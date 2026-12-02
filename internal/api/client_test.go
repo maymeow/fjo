@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -364,5 +366,265 @@ func TestJSONRequestBody(t *testing.T) {
 	defer srv.Close()
 	if err := newTestClient(t, srv, "/api/v1").JSON(context.Background(), "POST", "user/repos", map[string]string{"name": "x"}, nil); err != nil {
 		t.Fatal(err)
+	}
+}
+
+const reviewOnlySwagger = `{"swagger":"2.0","paths":{
+	"/repos/{owner}/{repo}/pulls/{index}/reviews":{"get":{},"post":{}},
+	"/user":{"parameters":[],"get":{}}}}`
+
+type capabilityServer struct {
+	mu          sync.Mutex
+	version     string
+	swagger     http.HandlerFunc
+	swaggerHits int
+	swaggerAuth []string
+	versionAuth []string
+}
+
+func (s *capabilityServer) hits() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.swaggerHits
+}
+
+func (s *capabilityServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	version := s.version
+	switch r.URL.Path {
+	case "/api/v1/version":
+		s.versionAuth = append(s.versionAuth, r.Header.Get("Authorization"))
+	case "/swagger.v1.json":
+		s.swaggerHits++
+		s.swaggerAuth = append(s.swaggerAuth, r.Header.Get("Authorization"))
+	}
+	s.mu.Unlock()
+	switch r.URL.Path {
+	case "/api/v1/version":
+		fmt.Fprintf(w, `{"version":%q}`, version)
+	case "/swagger.v1.json":
+		s.swagger(w, r)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func newCapabilityFixture(t *testing.T, version string, swagger http.HandlerFunc) (*capabilityServer, *Client) {
+	t.Helper()
+	cs := &capabilityServer{version: version, swagger: swagger}
+	srv := httptest.NewTLSServer(cs)
+	t.Cleanup(srv.Close)
+	return cs, newTestClient(t, srv, "/api/v1")
+}
+
+func serveSwagger(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, body)
+	}
+}
+
+func TestCapabilitiesFromSwagger(t *testing.T) {
+	cs, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
+
+	caps, err := c.Capabilities(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Capabilities{Version: "17.0.1+gitea-1.22.0", Source: SourceSwagger, PullRequestReview: SupportYes, ReleaseAssets: SupportNo}
+	if caps != want {
+		t.Errorf("caps = %+v, want %+v", caps, want)
+	}
+	if len(cs.versionAuth) != 1 || cs.versionAuth[0] != "token "+testToken {
+		t.Errorf("version Authorization = %q", cs.versionAuth)
+	}
+	if len(cs.swaggerAuth) != 1 || cs.swaggerAuth[0] != "" {
+		t.Errorf("swagger Authorization = %q, want none", cs.swaggerAuth)
+	}
+}
+
+func TestCapabilitiesSwaggerOverridesVersionTable(t *testing.T) {
+	_, c := newCapabilityFixture(t, "17.0.1", serveSwagger(reviewOnlySwagger))
+
+	caps, err := c.Capabilities(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps.Source != SourceSwagger || caps.ReleaseAssets != SupportNo {
+		t.Errorf("caps = %+v", caps)
+	}
+}
+
+func TestCapabilitiesFallbackWhenSwaggerUnusable(t *testing.T) {
+	cases := []struct {
+		name    string
+		handler http.HandlerFunc
+	}{
+		{"not found", http.NotFound},
+		{"html page", serveSwagger("<html>login</html>")},
+		{"no paths", serveSwagger(`{"swagger":"2.0","paths":{}}`)},
+		{"not swagger", serveSwagger(`{"paths":{"/a":{"get":{}}}}`)},
+		{"too large", serveSwagger(`{"swagger":"2.0","paths":{"/a":{"get":{}}},"info":"` + strings.Repeat("x", maxSwaggerBytes) + `"}`)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", tc.handler)
+
+			caps, err := c.Capabilities(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := Capabilities{Version: "17.0.1+gitea-1.22.0", Source: SourceVersionTable, PullRequestReview: SupportYes, ReleaseAssets: SupportYes}
+			if caps != want {
+				t.Errorf("caps = %+v, want %+v", caps, want)
+			}
+		})
+	}
+}
+
+func TestCapabilitiesUnknownVersionIsUnknownNotNo(t *testing.T) {
+	for _, version := range []string{"16.0.0", "18.1.0", "14.0.3", "1.22.0", "", "nightly"} {
+		t.Run(version, func(t *testing.T) {
+			_, c := newCapabilityFixture(t, version, http.NotFound)
+
+			caps, err := c.Capabilities(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := Capabilities{Version: version, Source: SourceNone}
+			if caps != want {
+				t.Errorf("caps = %+v, want %+v", caps, want)
+			}
+		})
+	}
+}
+
+func TestCapabilitiesCancelDuringSwaggerFetchIsAnError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var calls atomic.Int32
+	cs, c := newCapabilityFixture(t, "17.0.1", func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			cancel()
+			<-r.Context().Done()
+			return
+		}
+		serveSwagger(reviewOnlySwagger)(w, r)
+	})
+
+	caps, err := c.Capabilities(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if caps != (Capabilities{}) {
+		t.Errorf("caps = %+v, want none: a cancelled fetch must not become a version-table answer", caps)
+	}
+	if got := cs.hits(); got != 1 {
+		t.Fatalf("swagger fetched %d times, want 1", got)
+	}
+
+	caps, err = c.Capabilities(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps.Source != SourceSwagger {
+		t.Errorf("caps = %+v, want source swagger", caps)
+	}
+	if got := cs.hits(); got != 2 {
+		t.Errorf("swagger fetched %d times, want 2", got)
+	}
+}
+
+func TestCapabilitiesVersionFailureIsAnError(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+	c := newTestClient(t, srv, "/api/v1")
+
+	if _, err := c.Capabilities(context.Background()); err == nil {
+		t.Fatal("expected an error when /version fails")
+	}
+}
+
+func TestSwaggerRequestStaysAnonymousAcrossRedirects(t *testing.T) {
+	var auth []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/swagger.v1.json", func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, r.Header.Get("Authorization"))
+		http.Redirect(w, r, "/docs/swagger.json", http.StatusFound)
+	})
+	mux.HandleFunc("/docs/swagger.json", func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, r.Header.Get("Authorization"))
+		serveSwagger(reviewOnlySwagger)(w, r)
+	})
+	srv := httptest.NewTLSServer(mux)
+	defer srv.Close()
+	c := newTestClient(t, srv, "/api/v1")
+
+	if _, err := c.fetchSwaggerPaths(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(auth) != 2 || auth[0] != "" || auth[1] != "" {
+		t.Errorf("Authorization headers = %q, want none", auth)
+	}
+}
+
+func TestVerifiedMajorsMatchPinnedSpecs(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "test", "fixtures", "swagger", "forgejo-v*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no pinned swagger specs found: %v", err)
+	}
+	pinned := map[int]bool{}
+	for _, f := range files {
+		version := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "forgejo-v"), ".json")
+		major, ok := majorVersion(version)
+		if !ok {
+			t.Fatalf("%s: cannot read the major version from %q", f, version)
+		}
+		pinned[major] = true
+		if !verifiedMajors[major] {
+			t.Errorf("%s: major %d is pinned but missing from verifiedMajors", f, major)
+		}
+	}
+	for major := range verifiedMajors {
+		if !pinned[major] {
+			t.Errorf("major %d is in verifiedMajors but has no pinned spec", major)
+		}
+	}
+}
+
+func TestMajorVersion(t *testing.T) {
+	cases := []struct {
+		in    string
+		major int
+		ok    bool
+	}{
+		{"17.0.1+gitea-1.22.0", 17, true},
+		{"v15.0.11", 15, true},
+		{"1.22.0", 1, true},
+		{"nightly", 0, false},
+		{"", 0, false},
+		{"99999999999999999999.0", 0, false},
+	}
+	for _, tc := range cases {
+		major, ok := majorVersion(tc.in)
+		if major != tc.major || ok != tc.ok {
+			t.Errorf("majorVersion(%q) = %d, %v; want %d, %v", tc.in, major, ok, tc.major, tc.ok)
+		}
+	}
+}
+
+func TestSupportString(t *testing.T) {
+	cases := []struct {
+		in   Support
+		want string
+	}{
+		{SupportUnknown, "unknown"},
+		{SupportYes, "yes"},
+		{SupportNo, "no"},
+	}
+	for _, tc := range cases {
+		if got := tc.in.String(); got != tc.want {
+			t.Errorf("Support(%d).String() = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }
