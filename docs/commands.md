@@ -549,8 +549,10 @@ is optional. In a terminal, fjo asks for a missing review type and body.
 Without a terminal, the type flag and the required body are mandatory and
 no prompt starts. The review is attached to the head commit fjo read.
 
-Before submitting, fjo checks that the server exposes the review API and
-exits with code 15 if it does not. Forgejo rejects approving or requesting
+Before submitting, fjo checks the instance capabilities (§9.5) and exits
+with code 15 if the server is known not to expose the review API; when the
+capabilities are unknown it probes the review endpoint of the pull request
+and exits with code 15 on a 404. Forgejo rejects approving or requesting
 changes on your own pull request; fjo reports the server message with
 exit code 13. The PR is selected as in `pr view`.
 

@@ -10,6 +10,23 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-04 — B-9 resolved: pr review uses the capability registry
+Spec:  §9.5; BACKLOG B-9
+
+Changed:
+- `fjo pr review` calls `Client.Capabilities` once before submitting.
+  `PullRequestReview == No` exits 15 without probing, `Yes` skips the
+  probe, `Unknown` falls back to the per-request probe of the pull
+  request's review list (internal/cli/pr/review.go).
+- B-9 closed without a persistent cache (see BACKLOG B-9 decision); §9.5
+  and docs/commands.md updated.
+Tests:
+- internal/cli/pr: swagger without the review endpoints exits 15 without a
+  probe; unverified version + missing swagger probes the real request (404
+  -> exit 15, 200 -> review submitted); known version skips the probe.
+
+---
+
 ## Current status
 
 - Phase:            Phase 4 - Release management (COMPLETE, tag v0.2.0
@@ -17,8 +34,10 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 - Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
                     B-57 to verify; Phase 5 scope fixed by the B-10 spike
 - Last updated:     2026-12-04
-- B-9 (capabilities): Client.Capabilities implemented without a cache; B-9
-                    stays open (persistent cache / command use pending)
+- B-9 (capabilities): Client.Capabilities implemented without a cache and
+                    now used by `pr review` (No -> exit 15 without probing,
+                    Yes -> no probe, Unknown -> per-request probe); B-9
+                    resolved 2026-12-04, no persistent cache
 - B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
                     17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
                     the real API (15: runs read + dispatch only; 17 adds

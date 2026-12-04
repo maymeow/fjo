@@ -64,11 +64,18 @@ fjo asks for one in a terminal and fails otherwise.`,
 		if err != nil {
 			return err
 		}
-		supported, err := target.client.SupportsPullReviews(ctx, target.repo.Owner, target.repo.Name, target.number)
+		caps, err := target.client.Capabilities(ctx)
 		if err != nil {
 			return err
 		}
-		if !supported {
+		if caps.PullRequestReview == api.SupportUnknown {
+			supported, err := target.client.SupportsPullReviews(ctx, target.repo.Owner, target.repo.Name, target.number)
+			if err != nil {
+				return err
+			}
+			caps.PullRequestReview = supportOf(supported)
+		}
+		if caps.PullRequestReview == api.SupportNo {
 			return fjoerr.New(fjoerr.KindUnsupported, "%s does not support pull request reviews", target.repo.Host)
 		}
 		if !chosen {
@@ -102,6 +109,13 @@ fjo asks for one in a terminal and fails otherwise.`,
 		return err
 	}
 	return cmd
+}
+
+func supportOf(supported bool) api.Support {
+	if supported {
+		return api.SupportYes
+	}
+	return api.SupportNo
 }
 
 func chosenReviewKind(selected []bool) (reviewKind, bool, error) {
