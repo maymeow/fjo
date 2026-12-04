@@ -205,7 +205,7 @@ Decision:
 
 ### B-9 — Capability detection method
 Type:     decision
-Status:   open
+Status:   accepted -> §9.5
 Added:    2026-11-13
 Phase:    Phase 1 / Phase 5
 
@@ -218,6 +218,14 @@ Proposal / options:
   version table.
 Decision:
 - 2026-12-02: Implement capability detection from /swagger.v1.json; defer Actions capabilities until B-10. The Swagger request is anonymous, limited to 8 MiB and 15 seconds. If Swagger is unavailable, only pinned Forgejo majors 15 and 17 use the version table; unknown versions remain Unknown and callers probe the real request. A process-local cache (24 h per instance and server version) was first implemented and then removed on review: fjo is one-shot, so it never gets a hit. B-9 remains open: add a persistent cache or a narrower command integration (or keep per-request probes), and add the cache together with that decision.
+- 2026-12-04: Resolved without a persistent cache and without a command
+  integration. `pr review` keeps its per-request probe of the pull request's
+  review list: one small request, whereas `Client.Capabilities` without a
+  cache costs `GET /version` plus a swagger download (about 0.9 MB) on every
+  call and makes `/version` a hard dependency. `Client.Capabilities` stays
+  unused until a command has no cheap probe (Phase 5 Actions); that command
+  decides whether a persistent cache is worth adding, and B-9 is reopened
+  then.
 
 ### B-10 — Forgejo Actions API spike
 Type:     question
