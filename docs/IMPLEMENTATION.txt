@@ -1687,7 +1687,9 @@ Tasks:
 
 - [ ] Extend capability detection with the Actions endpoints (§9.5):
       run list/view and workflow dispatch (15+17), jobs, run/job logs,
-      rerun, cancel, artifacts, run deletion (17 only).
+      rerun, cancel, artifacts, run deletion (17 only). Make the
+      `capabilitiesFromVersion` fallback per capability (17-only groups
+      `No` on 15) and add a test for the 15 fallback.
 - [ ] Implement run listing with filters (`--event`, `--status`, `--ref`,
       `--workflow`).
 - [ ] Implement run viewing.
