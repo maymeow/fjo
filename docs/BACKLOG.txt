@@ -205,7 +205,7 @@ Decision:
 
 ### B-9 — Capability detection method
 Type:     decision
-Status:   open
+Status:   accepted -> §9.5
 Added:    2026-11-13
 Phase:    Phase 1 / Phase 5
 
@@ -218,10 +218,18 @@ Proposal / options:
   version table.
 Decision:
 - 2026-12-02: Implement capability detection from /swagger.v1.json; defer Actions capabilities until B-10. The Swagger request is anonymous, limited to 8 MiB and 15 seconds. If Swagger is unavailable, only pinned Forgejo majors 15 and 17 use the version table; unknown versions remain Unknown and callers probe the real request. A process-local cache (24 h per instance and server version) was first implemented and then removed on review: fjo is one-shot, so it never gets a hit. B-9 remains open: add a persistent cache or a narrower command integration (or keep per-request probes), and add the cache together with that decision.
+- 2026-12-04: Resolved without a persistent cache and without a command
+  integration. `pr review` keeps its per-request probe of the pull request's
+  review list: one small request, whereas `Client.Capabilities` without a
+  cache costs `GET /version` plus a swagger download (about 0.9 MB) on every
+  call and makes `/version` a hard dependency. `Client.Capabilities` stays
+  unused until a command has no cheap probe (Phase 5 Actions); that command
+  decides whether a persistent cache is worth adding, and B-9 is reopened
+  then.
 
 ### B-10 — Forgejo Actions API spike
 Type:     question
-Status:   open
+Status:   accepted -> §5.7, §9.5, §16 Phase 5
 Added:    2026-11-13
 Phase:    before planning Phase 5
 
@@ -231,8 +239,26 @@ Context:
 Proposal / options:
 - Time-boxed spike against Forgejo 15 and 17; rewrite §5.7 and Phase 5 to
   what actually exists, move the rest here as deferred.
-Decision:
--
+Decision (spike run 2026-12-04 against Forgejo 15.0.11 and 17.0.1, both
++gitea-1.22.0, probing every candidate endpoint plus /swagger.v1.json):
+- Both versions: GET /actions/runs (filters page, limit, event, status,
+  run_number, head_sha, ref, workflow_id), GET /actions/runs/{id}, POST
+  /actions/workflows/{file}/dispatches, plus tasks/runners/secrets/
+  variables endpoints.
+- 17 only (404 on 15): runs/{id}/jobs, jobs/{id}, jobs/{id}/logs,
+  jobs/{id}/rerun, runs/{id}/logs (application/zip, one file per job),
+  runs/{id}/rerun, runs/{id}/cancel, DELETE runs/{id}, runs/{id}/artifacts,
+  /actions/artifacts[/{id}][/zip].
+- Never exists (both versions): workflow list/view/enable/disable,
+  run approve (run object has need_approval but no REST endpoint),
+  /actions/run for user tokens (403, needs an automatic actions token).
+- Run object has status but no conclusion field.
+- §5.7 and Phase 5 rewritten to this reality; capabilities in §9.5.
+Deferred (moved here per the proposal):
+- No REST workflow enable/disable or workflow list/view — UI/web only.
+- No plain-text log stream: logs are a zip of per-job files (17 only),
+  job logs 404 until a runner executed the job; fjo run watch is polling.
+- Artifacts, rerun, cancel, run deletion unavailable on Forgejo 15.
 
 ### B-11 — Exit codes vs. gh conventions
 Type:     decision
