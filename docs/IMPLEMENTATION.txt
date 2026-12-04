@@ -1076,6 +1076,7 @@ type Capabilities struct {
     ActionsRerun      Support // rerun run/job: Forgejo 17 only (B-10 spike)
     ActionsCancel     Support // cancel run: Forgejo 17 only (B-10 spike)
     ActionsArtifacts  Support // artifacts list/download: Forgejo 17 only (B-10 spike)
+    ActionsDelete     Support // delete run: Forgejo 17 only (B-10 spike)
     ReleaseAssets     Support
     PullRequestReview Support
 }
@@ -1091,10 +1092,10 @@ Implementation (`internal/api/capabilities.go`, BACKLOG B-9):
 - `Client.Capabilities(ctx)` calls `GET /version`, then reads the instance's own `GET /swagger.v1.json` and marks a capability `Yes` only if every endpoint behind it is in the spec, otherwise `No` (source `swagger`). The endpoints are the ones registered in `internal/api/endpoints.go`.
 - There is no cache. `fjo` is a one-shot process, so a process-local cache would never be hit; every call fetches the spec (about 0.9 MB). A cache (24 h per instance and server version was proposed) is added together with the B-9 decision on a persistent cache or command integration, which is still open in BACKLOG B-9. No command calls `Capabilities` yet.
 - Swagger safeguards: no `Authorization` header (also not on redirect hops); 15 s timeout for the whole fetch, including retries; at most 8 MiB read (the pinned specs are about 0.9 MB); the document must declare `swagger` or `openapi` and contain `paths`.
-- If the spec cannot be used (HTTP error, timeout, too large, invalid), the version table applies: Forgejo major versions 15 and 17, verified against the pinned specs, give `Yes` (source `version-table`).
-- Any other version (not verified, not parsable, Gitea) gives `Unknown` for every capability (source `none`). A version table never produces `No`.
+- If the spec cannot be used (HTTP error, timeout, too large, invalid), the version table applies: Forgejo major versions 15 and 17, verified against the pinned specs, give `Yes` for the capabilities the pinned spec of that major contains (source `version-table`). The table is per capability, not per version: on Forgejo 15 the 17-only Actions capabilities (`ActionsJobs`, `ActionsLogs`, `ActionsRerun`, `ActionsCancel`, `ActionsArtifacts`, `ActionsDelete`) are `No`, never `Yes`.
+- Any other version (not verified, not parsable, Gitea) gives `Unknown` for every capability (source `none`). A version table produces `No` only for a capability that the pinned spec of a verified major lacks (the 17-only Actions capabilities on 15); it never produces `No` for an unverified version.
 - Only a failing `GET /version` or a cancelled context returns an error.
-- Forgejo Actions capabilities were scoped by the B-10 spike (BACKLOG B-10, §5.7): swagger detection distinguishes the versions because 15's spec lacks the jobs/logs/rerun/cancel/artifacts endpoints that 17 has. `ActionsRuns` and `ActionsDispatch` are `Yes` on 15 and 17; the rest are `Yes` on 17 only.
+- Forgejo Actions capabilities were scoped by the B-10 spike (BACKLOG B-10, §5.7): swagger detection distinguishes the versions because 15's spec lacks the jobs/logs/rerun/cancel/artifacts endpoints that 17 has. `ActionsRuns` and `ActionsDispatch` are `Yes` on 15 and 17; `ActionsJobs`, `ActionsLogs`, `ActionsRerun`, `ActionsCancel`, `ActionsArtifacts` and `ActionsDelete` are `Yes` on 17 only. The version-table fallback follows the same split.
 
 ---
 
