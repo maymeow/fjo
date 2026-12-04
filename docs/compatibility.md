@@ -10,6 +10,17 @@
 Other versions may work but are not verified. Capabilities are detected per
 instance, not inferred from the version number alone (IMPLEMENTATION §9.5).
 
+## Forgejo Actions
+
+Verified by the B-10 spike (IMPLEMENTATION §5.7):
+
+| Capability | 15 LTS | 17 stable |
+|---|---|---|
+| List and view workflow runs | yes | yes |
+| Dispatch a workflow (`workflow run`) | yes | yes |
+| List jobs, run/job logs (zip), rerun, cancel, delete run, artifacts | no | yes |
+| List/view workflows, enable/disable a workflow | no | no |
+
 ## GitHub CLI (gh) compatibility policy
 
 fjo is an alternative to `gh` for Forgejo (IMPLEMENTATION §1.4):

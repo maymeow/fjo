@@ -69,7 +69,8 @@ const (
 )
 
 // Capabilities describes which optional API areas an instance offers
-// (IMPLEMENTATION §9.5). Forgejo Actions capabilities are added with B-10.
+// (IMPLEMENTATION §9.5). Forgejo Actions capabilities are scoped by the
+// B-10 spike (IMPLEMENTATION §5.7) and land with Phase 5.
 type Capabilities struct {
 	Version           string
 	Source            CapabilitySource
