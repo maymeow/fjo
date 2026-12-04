@@ -30,7 +30,9 @@ Changed:
 - Phase:            Phase 4 - Release management (COMPLETE, tag v0.2.0
                     pending)
 - Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
-                    B-57 to verify; Phase 5 scope fixed by the B-10 spike
+                    B-57 size limit resolved (no preflight), allowed
+                    types still unverified; Phase 5 scope fixed by the B-10
+                    spike
 - Last updated:     2026-12-04
 - B-9 (capabilities): Client.Capabilities implemented without a cache; no
                     command calls it yet (`pr review` keeps its probe);
@@ -99,6 +101,35 @@ Tests:
   results recorded in BACKLOG B-10.
 Notes / next steps:
 - Phase 5 implements §5.7 as rewritten; no code changed in this step.
+
+---
+
+## 2026-12-02 — B-57 release asset size limit resolved (documentation only)
+Phase: 4 follow-up
+Spec:  §16 Phase 4; PHASE4.txt milestone 4c
+
+Changed:
+- docs/BACKLOG.txt B-57 and the B-52 cross-reference record the decision;
+  docs/compatibility.md notes the behaviour. No code changed.
+Deviations from spec:
+- Still no client check of max_size from /settings/attachment before
+  upload (see the 2026-11-20 4c entry). With [attachment] MAX_SIZE=1,
+  GET /settings/attachment returned max_size=1 on Forgejo 15.0.11 and
+  17.0.1, but octet-stream release asset uploads of 1048575, 1048576 and
+  1048577 bytes all returned HTTP 201 with matching sizes. Observed on
+  these versions only; not proof of unlimited uploads, as server storage
+  quotas and reverse proxy limits can still apply.
+- Additional operator check on isolated localhost Forgejo 15.0.11 and
+  17.0.1 (settings endpoint max_size=1 MiB): a 5 MiB (5242880 bytes)
+  release asset was accepted with HTTP 201 and the response size matched
+  on both. This rules out a one-byte boundary explanation for this
+  configuration. It does not show that no other limits exist.
+Tests:
+- Manual local API compatibility check on Forgejo 15.0.11 and 17.0.1,
+  results above; not part of the automated suite.
+Notes / next steps:
+- B-57 allowed-types behaviour ([repository.release] ALLOWED_TYPES) is
+  still unverified and is not in the scope of this change.
 
 ---
 
@@ -190,6 +221,8 @@ Tests:
 - TestRenameRepoURL; TestRenameUpdatesLocalRemotes (scp fetch URL,
   separate HTTPS push URL, unrelated remote left alone).
 - make fmt, make test, make lint: pass.
+
+---
 
 ## 2026-11-20 — fjo binary releases, Phase 4 closed
 Phase: 4e / v0.2.0

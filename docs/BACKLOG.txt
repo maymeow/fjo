@@ -986,7 +986,9 @@ Proposal / options:
   before uploading and map 413 to a clear error naming the limit.
 Decision:
 - A (2026-11-20, implemented in 4c). Only `enabled` is checked before
-  uploading; see B-57 for the size and type limits.
+  uploading; see B-57 (on the tested versions, Forgejo 15.0.11 and
+  17.0.1, [attachment] max_size was not enforced for release assets; the
+  allowed types are still unverified).
 
 ### B-53 — Download integrity and interrupted transfers
 
@@ -1088,7 +1090,8 @@ Decision:
 ### B-57 — Release asset limits from /settings/attachment
 
 Type:     compatibility
-Status:   open (verify against Forgejo 15 and 17)
+Status:   size limit resolved 2026-12-02 (no client preflight); allowed
+          types still unverified
 Added:    2026-11-20
 Phase:    Phase 4 (4c)
 
@@ -1106,4 +1109,22 @@ Proposal:
   and a restricted [repository.release] ALLOWED_TYPES; if Forgejo enforces
   MAX_SIZE for release assets, add a pre-upload size check.
 Decision:
--
+- Scope: size limit only. Allowed-types filtering remains unverified and is
+  not in this scope.
+- Size (2026-12-02): no pre-upload size check and no code change. Manual
+  local API compatibility check on Forgejo 15.0.11 and 17.0.1 with
+  [attachment] MAX_SIZE=1: GET /settings/attachment returned max_size=1 on
+  both, yet application/octet-stream release asset uploads of 1048575,
+  1048576 and 1048577 bytes all returned HTTP 201 with matching sizes. So
+  on these tested versions [attachment] MAX_SIZE was not enforced for
+  release assets, and max_size must not be used as a client-side limit.
+- Additional operator check (2026-12-02) on isolated localhost Forgejo
+  15.0.11 and 17.0.1 with the settings endpoint reporting max_size=1 MiB: a
+  5 MiB (5242880 bytes) release asset was accepted with HTTP 201 and the
+  response size matched on both. This rules out a one-byte boundary
+  explanation for this configuration.
+- This does not prove uploads are unlimited, and it does not show that no
+  other limits exist: a server storage quota (413, exit 13) and reverse
+  proxy limits can still reject them.
+- Still open: the [repository.release] ALLOWED_TYPES behaviour was not
+  part of this check. fjo keeps checking only `enabled` before uploading.
