@@ -221,7 +221,7 @@ Decision:
 
 ### B-10 — Forgejo Actions API spike
 Type:     question
-Status:   open
+Status:   accepted -> §5.7, §9.5, §16 Phase 5
 Added:    2026-11-13
 Phase:    before planning Phase 5
 
@@ -231,8 +231,26 @@ Context:
 Proposal / options:
 - Time-boxed spike against Forgejo 15 and 17; rewrite §5.7 and Phase 5 to
   what actually exists, move the rest here as deferred.
-Decision:
--
+Decision (spike run 2026-12-04 against Forgejo 15.0.11 and 17.0.1, both
++gitea-1.22.0, probing every candidate endpoint plus /swagger.v1.json):
+- Both versions: GET /actions/runs (filters page, limit, event, status,
+  run_number, head_sha, ref, workflow_id), GET /actions/runs/{id}, POST
+  /actions/workflows/{file}/dispatches, plus tasks/runners/secrets/
+  variables endpoints.
+- 17 only (404 on 15): runs/{id}/jobs, jobs/{id}, jobs/{id}/logs,
+  jobs/{id}/rerun, runs/{id}/logs (application/zip, one file per job),
+  runs/{id}/rerun, runs/{id}/cancel, DELETE runs/{id}, runs/{id}/artifacts,
+  /actions/artifacts[/{id}][/zip].
+- Never exists (both versions): workflow list/view/enable/disable,
+  run approve (run object has need_approval but no REST endpoint),
+  /actions/run for user tokens (403, needs an automatic actions token).
+- Run object has status but no conclusion field.
+- §5.7 and Phase 5 rewritten to this reality; capabilities in §9.5.
+Deferred (moved here per the proposal):
+- No REST workflow enable/disable or workflow list/view — UI/web only.
+- No plain-text log stream: logs are a zip of per-job files (17 only),
+  job logs 404 until a runner executed the job; fjo run watch is polling.
+- Artifacts, rerun, cancel, run deletion unavailable on Forgejo 15.
 
 ### B-11 — Exit codes vs. gh conventions
 Type:     decision

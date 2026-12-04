@@ -568,43 +568,68 @@ Requirements:
 
 ### 5.7 Forgejo Actions commands
 
+Scoped by the B-10 spike against Forgejo 15.0.11 and 17.0.1 (BACKLOG B-10).
+The Forgejo Actions REST API is much narrower than GitHub's: there is no
+workflow listing/viewing and no workflow enable/disable. What exists:
+
 ```text
 fjo run
-├── list
-├── view
-├── watch
-├── logs
-├── rerun
-├── cancel
-├── download
-└── delete
+├── list        (both: GET /actions/runs)
+├── view        (both: GET /actions/runs/{id})
+├── watch       (both: poll GET /actions/runs/{id}; no streaming API exists)
+├── jobs        (17 only: GET /actions/runs/{id}/jobs, /actions/jobs/{id})
+├── logs        (17 only: GET /actions/runs/{id}/logs, /actions/jobs/{id}/logs)
+├── rerun       (17 only: POST /actions/runs/{id}/rerun, /actions/jobs/{id}/rerun)
+├── cancel      (17 only: POST /actions/runs/{id}/cancel)
+├── artifacts   (17 only: list runs' artifacts, download zip)
+└── delete      (17 only: DELETE /actions/runs/{id})
 
 fjo workflow
-├── list
-├── view
-├── run
-├── enable
-└── disable
+└── run         (both: POST /actions/workflows/{file}/dispatches)
 ```
 
 Examples:
 
 ```bash
-fjo run list
+fjo run list --event push --status success
 fjo run view 123
 fjo run watch 123
-fjo run logs 123
-fjo run rerun 123
-fjo workflow list
+fjo run logs 123            # Forgejo 17 only
+fjo run rerun 123           # Forgejo 17 only
+fjo workflow run spike.yml --ref main
 ```
+
+Spike findings (Forgejo 15.0.11 vs 17.0.1, both gitea-1.22.0 based):
+
+- Both versions: run list (filters `page`, `limit`, `event`, `status`,
+  `run_number`, `head_sha`, `ref`, `workflow_id`), run view, workflow
+  dispatch. Run jobs, logs, rerun, cancel, artifacts and run deletion are
+  404 on 15 and present on 17.
+- `GET /actions/runs/{id}/logs` returns `application/zip` containing one
+  log file per job (e.g. `hello-1-attempt-1`), not plain text.
+- `GET /actions/jobs/{id}/logs` returns 404 "job has not been executed yet"
+  until a runner has run the job.
+- `POST .../rerun` on a still-running run answers 400 "workflow is still
+  running"; cancel and rerun of a finished run answer 204.
+- `GET /actions/run` (cross-repo runs) requires an automatic actions token
+  and answers 403 for user tokens; do not use it.
+- The run object has `status` (queued/waiting/running/success/failure/
+  cancelled/...) but no `conclusion` field; derive the conclusion from
+  `status`.
+- `need_approval` exists on the run object but there is no REST endpoint to
+  approve a run.
 
 Requirements:
 
-- Feature-detect supported endpoints.
-- Distinguish workflows, runs, jobs and artifacts.
-- Handle server-side pagination.
-- Stream logs without excessive memory use.
-- Support cancellation of long-running log requests.
+- Feature-detect every endpoint via the capability registry (§9.5); the
+  swagger spec lists exactly the endpoints above, so swagger detection
+  distinguishes 15 from 17. Unsupported operations exit with code 15.
+- Distinguish workflows, runs, jobs and artifacts; workflow identity is the
+  workflow file name (`workflow_id`), there is no workflow object API.
+- Handle server-side pagination on the run list.
+- Stream the logs zip to disk and extract per job; never buffer it in memory.
+- `run watch` polls `GET /actions/runs/{id}` with an interval; support
+  cancellation of the poll loop (Ctrl+C), there is no long-lived log stream.
 - Report unsupported features clearly.
 
 Do not assume complete GitHub Actions API compatibility.
@@ -1044,11 +1069,16 @@ Example:
 
 ```go
 type Capabilities struct {
-    ActionsRuns       bool
-    ActionsLogs       bool
-    ActionsRerun      bool
-    ReleaseAssets     bool
-    PullRequestReview bool
+    ActionsRuns       Support // run list/view: Forgejo 15 and 17
+    ActionsDispatch   Support // workflow dispatch: Forgejo 15 and 17
+    ActionsJobs       Support // jobs + job logs: Forgejo 17 only (B-10 spike)
+    ActionsLogs       Support // run logs (zip): Forgejo 17 only (B-10 spike)
+    ActionsRerun      Support // rerun run/job: Forgejo 17 only (B-10 spike)
+    ActionsCancel     Support // cancel run: Forgejo 17 only (B-10 spike)
+    ActionsArtifacts  Support // artifacts list/download: Forgejo 17 only (B-10 spike)
+    ActionsDelete     Support // delete run: Forgejo 17 only (B-10 spike)
+    ReleaseAssets     Support
+    PullRequestReview Support
 }
 ```
 
@@ -1062,10 +1092,10 @@ Implementation (`internal/api/capabilities.go`, BACKLOG B-9):
 - `Client.Capabilities(ctx)` calls `GET /version`, then reads the instance's own `GET /swagger.v1.json` and marks a capability `Yes` only if every endpoint behind it is in the spec, otherwise `No` (source `swagger`). The endpoints are the ones registered in `internal/api/endpoints.go`.
 - There is no cache. `fjo` is a one-shot process, so a process-local cache would never be hit; every call fetches the spec (about 0.9 MB). A cache (24 h per instance and server version was proposed) is added together with the B-9 decision on a persistent cache or command integration, which is still open in BACKLOG B-9. No command calls `Capabilities` yet.
 - Swagger safeguards: no `Authorization` header (also not on redirect hops); 15 s timeout for the whole fetch, including retries; at most 8 MiB read (the pinned specs are about 0.9 MB); the document must declare `swagger` or `openapi` and contain `paths`.
-- If the spec cannot be used (HTTP error, timeout, too large, invalid), the version table applies: Forgejo major versions 15 and 17, verified against the pinned specs, give `Yes` (source `version-table`).
-- Any other version (not verified, not parsable, Gitea) gives `Unknown` for every capability (source `none`). A version table never produces `No`.
+- If the spec cannot be used (HTTP error, timeout, too large, invalid), the version table applies: Forgejo major versions 15 and 17, verified against the pinned specs, give `Yes` for the capabilities the pinned spec of that major contains (source `version-table`). The table is per capability, not per version: on Forgejo 15 the 17-only Actions capabilities (`ActionsJobs`, `ActionsLogs`, `ActionsRerun`, `ActionsCancel`, `ActionsArtifacts`, `ActionsDelete`) are `No`, never `Yes`.
+- Any other version (not verified, not parsable, Gitea) gives `Unknown` for every capability (source `none`). A version table produces `No` only for a capability that the pinned spec of a verified major lacks (the 17-only Actions capabilities on 15); it never produces `No` for an unverified version.
 - Only a failing `GET /version` or a cancelled context returns an error.
-- Forgejo Actions capabilities (`ActionsRuns`, `ActionsLogs`, `ActionsRerun`) are added with B-10.
+- Forgejo Actions capabilities were scoped by the B-10 spike (BACKLOG B-10, §5.7): swagger detection distinguishes the versions because 15's spec lacks the jobs/logs/rerun/cancel/artifacts/delete endpoints that 17 has. `ActionsRuns` and `ActionsDispatch` are `Yes` on 15 and 17; `ActionsJobs`, `ActionsLogs`, `ActionsRerun`, `ActionsCancel`, `ActionsArtifacts` and `ActionsDelete` are `Yes` on 17 only. The version-table fallback follows the same split.
 
 ---
 
@@ -1648,22 +1678,34 @@ Acceptance criteria:
 
 **Target: v0.3.0**
 
+Scoped by the B-10 spike (§5.7): Forgejo 15 supports read-only run access and
+workflow dispatch; Forgejo 17 additionally supports jobs, logs, rerun,
+cancel, artifacts and run deletion. There is no workflow list/view or
+enable/disable API on any tested version.
+
 Tasks:
 
-- [ ] Implement capability detection.
-- [ ] Implement run listing.
+- [ ] Extend capability detection with the Actions endpoints (§9.5):
+      run list/view and workflow dispatch (15+17), jobs, run/job logs,
+      rerun, cancel, artifacts, run deletion (17 only). Make the
+      `capabilitiesFromVersion` fallback per capability (17-only groups
+      `No` on 15) and add a test for the 15 fallback.
+- [ ] Implement run listing with filters (`--event`, `--status`, `--ref`,
+      `--workflow`).
 - [ ] Implement run viewing.
-- [ ] Implement log retrieval.
-- [ ] Implement run watching.
-- [ ] Implement rerun.
-- [ ] Implement supported artifact downloads.
-- [ ] Add version-specific tests.
+- [ ] Implement run watching by polling.
+- [ ] Implement workflow dispatch (`fjo workflow run`).
+- [ ] Implement job listing and run/job log retrieval (17; stream the zip).
+- [ ] Implement rerun and cancel (17).
+- [ ] Implement artifact listing and zip download (17).
+- [ ] Implement run deletion (17).
+- [ ] Add version-specific tests (15: read-only + dispatch; 17: full set).
 
 Acceptance criteria:
 
 - Supported Actions functions work on tested Forgejo versions.
-- Unsupported operations fail clearly.
-- Actions log retrieval does not consume unbounded memory.
+- Unsupported operations fail clearly with exit code 15.
+- Actions log retrieval streams the zip and does not consume unbounded memory.
 - Commands do not assume GitHub API equivalence.
 
 ### Phase 6 — Administration and advanced features
