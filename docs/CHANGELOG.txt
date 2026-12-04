@@ -10,20 +10,18 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
-## 2026-12-04 — B-9 resolved: pr review uses the capability registry
+## 2026-12-04 — B-9 resolved: pr review keeps its per-request probe
 Spec:  §9.5; BACKLOG B-9
 
 Changed:
-- `fjo pr review` calls `Client.Capabilities` once before submitting.
-  `PullRequestReview == No` exits 15 without probing, `Yes` skips the
-  probe, `Unknown` falls back to the per-request probe of the pull
-  request's review list (internal/cli/pr/review.go).
-- B-9 closed without a persistent cache (see BACKLOG B-9 decision); §9.5
-  and docs/commands.md updated.
-Tests:
-- internal/cli/pr: swagger without the review endpoints exits 15 without a
-  probe; unverified version + missing swagger probes the real request (404
-  -> exit 15, 200 -> review submitted); known version skips the probe.
+- B-9 resolved without a persistent cache and without a command
+  integration (see BACKLOG B-9 decision). `fjo pr review` was briefly wired
+  to `Client.Capabilities`; review of the pull request showed that without a
+  cache this adds a swagger download and a hard `/version` dependency to
+  every call to save one small request, so the wiring was reverted.
+- `pr review` still probes the review list of the pull request
+  (internal/cli/pr/review.go); §9.5 states that no command calls
+  `Capabilities` yet.
 
 ---
 
@@ -34,10 +32,9 @@ Tests:
 - Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
                     B-57 to verify; Phase 5 scope fixed by the B-10 spike
 - Last updated:     2026-12-04
-- B-9 (capabilities): Client.Capabilities implemented without a cache and
-                    now used by `pr review` (No -> exit 15 without probing,
-                    Yes -> no probe, Unknown -> per-request probe); B-9
-                    resolved 2026-12-04, no persistent cache
+- B-9 (capabilities): Client.Capabilities implemented without a cache; no
+                    command calls it yet (`pr review` keeps its probe);
+                    B-9 resolved 2026-12-04, reopened when Phase 5 needs it
 - B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
                     17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
                     the real API (15: runs read + dispatch only; 17 adds

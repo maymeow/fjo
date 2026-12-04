@@ -12,8 +12,6 @@ Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
 
 - `fjo api` now supports `-q, --jq` and `-t, --template` to filter and format JSON responses, including paginated responses with `--paginate`.
 
-- `fjo pr review` now checks the instance capabilities before submitting a review: on an instance known not to expose the review API it exits with code 15 immediately, and on an unverified instance it still probes the pull request's review list.
-
 ### Changed
 
 - `fjo repo rename` run inside a clone now updates the git remotes that point to the renamed repository, keeping their URL form (HTTPS or SSH).

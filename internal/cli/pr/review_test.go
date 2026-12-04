@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -43,11 +42,8 @@ func (p *scriptedPrompt) Select(string, []string) (int, error) {
 type reviewServer struct {
 	mu          sync.Mutex
 	noReviewAPI bool
-	noSwagger   bool
-	version     string
 	postStatus  int
 	posted      []map[string]string
-	probeHits   int
 }
 
 func (s *reviewServer) handler(t *testing.T) http.HandlerFunc {
@@ -55,26 +51,9 @@ func (s *reviewServer) handler(t *testing.T) http.HandlerFunc {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/version":
-			version := s.version
-			if version == "" {
-				version = "17.0.1"
-			}
-			_, _ = w.Write([]byte(`{"version":` + strconv.Quote(version) + `}`))
-		case r.Method == http.MethodGet && r.URL.Path == "/swagger.v1.json":
-			if s.noSwagger {
-				http.NotFound(w, r)
-				return
-			}
-			if s.noReviewAPI {
-				_, _ = w.Write([]byte(`{"swagger":"2.0","paths":{"/user":{"get":{}}}}`))
-				return
-			}
-			_, _ = w.Write([]byte(`{"swagger":"2.0","paths":{"/repos/{owner}/{repo}/pulls/{index}/reviews":{"get":{},"post":{}}}}`))
 		case r.Method == http.MethodGet && r.URL.Path == repoPath+"/pulls/42":
 			_, _ = w.Write([]byte(pull))
 		case r.Method == http.MethodGet && r.URL.Path == repoPath+"/pulls/42/reviews":
-			s.probeHits++
 			if s.noReviewAPI {
 				http.NotFound(w, r)
 				return
@@ -203,31 +182,6 @@ func TestReviewUnsupportedServer(t *testing.T) {
 	res := runReview(t, s, nil, false, "", "42", "--approve")
 	if res.code != fjoerr.ExitUnsupported || len(s.posted) != 0 || !strings.Contains(res.stderr, "does not support pull request reviews") {
 		t.Fatalf("exit %d, posted %v, stderr %q", res.code, s.posted, res.stderr)
-	}
-	if s.probeHits != 0 {
-		t.Fatalf("capability said no, but the probe was still called %d times", s.probeHits)
-	}
-}
-
-func TestReviewUnknownVersionProbesTheRealRequest(t *testing.T) {
-	s := &reviewServer{version: "9.9.9", noSwagger: true, noReviewAPI: true}
-	res := runReview(t, s, nil, false, "", "42", "--approve")
-	if res.code != fjoerr.ExitUnsupported || s.probeHits != 1 || len(s.posted) != 0 {
-		t.Fatalf("exit %d, probes %d, posted %v, stderr %q", res.code, s.probeHits, s.posted, res.stderr)
-	}
-
-	s = &reviewServer{version: "9.9.9", noSwagger: true}
-	res = runReview(t, s, nil, false, "", "42", "--approve")
-	if res.code != 0 || s.probeHits != 1 || len(s.posted) != 1 {
-		t.Fatalf("exit %d, probes %d, posted %v, stderr %q", res.code, s.probeHits, s.posted, res.stderr)
-	}
-}
-
-func TestReviewKnownVersionSkipsTheProbe(t *testing.T) {
-	s := &reviewServer{}
-	res := runReview(t, s, nil, false, "", "42", "--approve")
-	if res.code != 0 || s.probeHits != 0 || len(s.posted) != 1 {
-		t.Fatalf("exit %d, probes %d, posted %v, stderr %q", res.code, s.probeHits, s.posted, res.stderr)
 	}
 }
 
