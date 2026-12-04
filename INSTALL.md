@@ -20,7 +20,7 @@ each archive (`<archive>.sbom.json`). `checksums.txt` uses the format that
 ### Linux and macOS
 
 ```bash
-version=0.2.0
+version=0.2.1
 archive=fjo_${version}_linux_amd64.tar.gz
 curl -LO "https://github.com/maymeow/fjo/releases/download/v${version}/${archive}"
 curl -LO "https://github.com/maymeow/fjo/releases/download/v${version}/checksums.txt"
@@ -32,7 +32,7 @@ sudo install -m 0755 fjo /usr/local/bin/fjo
 ### Windows (PowerShell)
 
 ```powershell
-$version = "0.2.0"
+$version = "0.2.1"
 $archive = "fjo_${version}_windows_amd64.zip"
 $base = "https://github.com/maymeow/fjo/releases/download/v$version"
 Invoke-WebRequest "$base/$archive" -OutFile $archive
@@ -49,7 +49,7 @@ Add `%LOCALAPPDATA%\Programs\fjo` to your `PATH`.
 Requirements: Go (version from `go.mod`).
 
 ```bash
-go install github.com/maymeow/fjo/cmd/fjo@latest   # or @v0.2.0
+go install github.com/maymeow/fjo/cmd/fjo@latest   # or @v0.2.1
 ```
 
 The binary goes to `$(go env GOPATH)/bin`; make sure that directory is on your `PATH`.

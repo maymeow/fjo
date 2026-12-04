@@ -45,6 +45,9 @@ To cut a release:
    `## [X.Y.Z] - YYYY-MM-DD`, add the compare link at the bottom and merge
    the change through a pull request. The release notes are taken from that
    section (`scripts/release-notes.sh vX.Y.Z`); the workflow fails without it.
+   In the same pull request set the version in `INSTALL.md` (the
+   `version=` and `$version =` lines and the `@vX.Y.Z` example) and the
+   `Status:` line of `README.md`.
 2. Tag the merge commit on `main` and push the tag:
    `git tag -a vX.Y.Z -m "fjo X.Y.Z" && git push origin vX.Y.Z`.
 
