@@ -10,6 +10,24 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-04 — Release v0.2.1 prepared
+Phase: 4 follow-up (patch release)
+Spec:  §14; docs/development.md "Releases"
+
+Changed:
+- CHANGELOG.md: `[Unreleased]` moved to `[0.2.1] - 2026-12-04` with the
+  compare links. Content: `fjo api --jq/--template` (B-49) and
+  `repo rename` updating local git remotes (B-39).
+- Capability detection (B-9), the B-10 spike and the B-57 findings are
+  internal or documentation-only and stay out of the user changelog.
+Tests:
+- scripts/release-notes.sh v0.2.1 prints the new section.
+Notes / next steps:
+- Tag `v0.2.1` on the merge commit on main after this change is merged;
+  the release workflow builds and publishes it.
+
+---
+
 ## 2026-12-04 — B-9 resolved: pr review keeps its per-request probe
 Spec:  §9.5; BACKLOG B-9
 
@@ -27,9 +45,9 @@ Changed:
 
 ## Current status
 
-- Phase:            Phase 4 - Release management (COMPLETE, tag v0.2.0
-                    pending)
-- Next target:      tag v0.2.0, then Phase 5 - Actions (v0.3.0);
+- Phase:            Phase 4 - Release management (COMPLETE, v0.2.0
+                    released; v0.2.1 release prepared)
+- Next target:      Phase 5 - Actions (v0.3.0);
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike

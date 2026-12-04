@@ -8,6 +8,10 @@ Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
+Supports Forgejo 15 and 17.
+
 ### Added
 
 - `fjo api` now supports `-q, --jq` and `-t, --template` to filter and format JSON responses, including paginated responses with `--paginate`.
@@ -68,6 +72,7 @@ First release. Supports Forgejo 15 and 17.
   `FJO_CONFIG_DIR` or `XDG_CONFIG_HOME`.
 - gh-compatible exit codes, plus fjo codes 10–16 (see docs/compatibility.md).
 
-[Unreleased]: https://github.com/maymeow/fjo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/maymeow/fjo/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/maymeow/fjo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/maymeow/fjo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/maymeow/fjo/releases/tag/v0.1.0
