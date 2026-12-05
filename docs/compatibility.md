@@ -148,7 +148,8 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh release upload/delete-asset` | same | done (Phase 4c) |
 | `gh release download` | same | done (Phase 4d) |
 | `gh run list/view` | same | done (Phase 5a), with differences below |
-| `gh run watch/rerun/cancel/delete/download`, `gh workflow run` | same | planned (Phase 5b-5e); rerun, cancel, delete and download need Forgejo 17 |
+| `gh run watch`, `gh workflow run` | same | done (Phase 5b), with differences below |
+| `gh run rerun/cancel/delete/download` | same | planned (Phase 5c-5e); all need Forgejo 17 |
 | `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
 | `gh org`, `gh ssh-key`, `gh secret`, `gh variable` | same | planned (Phase 6) |
 | `gh label` | same | idea (BACKLOG B-22) |
@@ -310,6 +311,19 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
   success, including cancelled and skipped (gh also uses a plain 1). It exits
   with 0 while the run is still going. Exit code 2 stays reserved for "user
   cancelled" (see Exit codes).
+- `run watch` shows the run status only. gh also redraws the jobs and steps,
+  but Forgejo 15 has no job API and Forgejo has no log stream. It polls
+  `GET /actions/runs/{id}`; `--interval` is at least 1 s. gh's `--compact` is
+  not implemented. Without `--exit-status` the exit code is 0 for every
+  finished run, as in gh. `--timeout` (exit 16) is an fjo addition, and a run
+  that needs approval ends the watch with exit 1 because it cannot be
+  approved through the API.
+- `workflow run` takes the workflow file name only, not a workflow ID or
+  display name. Workflow inputs are strings (`-f`, `-F`, `--json`); `-F`
+  does not guess types and reads `@file` and `@-` like `fjo api`. Without
+  `--ref` it uses the default branch of the repository. It prints the new
+  run's ID to stdout. `--json` is a switch as in gh: it reads the inputs as
+  one JSON object of strings from stdin.
 - The Forgejo run object has no workflow display name, attempt number or job
   list, so `run view` shows no jobs yet. Jobs, logs, rerun, cancel, delete
   and artifacts need Forgejo 17 and arrive in later releases.

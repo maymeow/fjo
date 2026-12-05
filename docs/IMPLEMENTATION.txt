@@ -1696,8 +1696,8 @@ Tasks:
 - [x] Implement run listing with filters (`--event`, `--status`, `--branch`,
       `--workflow`, `--commit`). (5a, 2026-12-05)
 - [x] Implement run viewing. (5a, 2026-12-05)
-- [ ] Implement run watching by polling.
-- [ ] Implement workflow dispatch (`fjo workflow run`).
+- [x] Implement run watching by polling. (5b, 2026-12-05)
+- [x] Implement workflow dispatch (`fjo workflow run`). (5b, 2026-12-05)
 - [ ] Implement job listing and run/job log retrieval (17; stream the zip).
 - [ ] Implement rerun and cancel (17).
 - [ ] Implement artifact listing and zip download (17).

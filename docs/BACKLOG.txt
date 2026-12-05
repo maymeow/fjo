@@ -650,6 +650,9 @@ Phase:    after Phase 3c
 
 - Re-read statuses at an interval until the checks finish or the user
   interrupts. Phase 3c reports a single snapshot of the head commit.
+- Phase 5b added `cmdutil.Poll` (interval, timeout, consecutive transient
+  failures, interrupt) for `run watch`; `pr checks --watch` can reuse it and
+  only needs its own check function and status line.
 
 ---
 
@@ -1219,7 +1222,7 @@ Decision:
 ### B-61 — `workflow run` and `return_run_info`
 
 Type:     question
-Status:   open
+Status:   accepted -> Phase 5b
 Added:    2026-12-05
 Phase:    Phase 5 (5b)
 
@@ -1232,7 +1235,19 @@ Proposal / options:
   and URL and offer `workflow run --watch`; otherwise print only a
   confirmation on stderr.
 Decision:
--
+- 2026-12-05: Probed on Forgejo 15.0.11 and 17.0.1: both answer 201 with
+  {id, run_number, jobs} when `return_run_info` is true (204 otherwise), so
+  `workflow run` always asks for it, prints the run ID to stdout and a
+  confirmation to stderr (and only the confirmation if a server sends 204).
+  `workflow run --watch` is not added: `fjo run watch "$(fjo workflow run
+  ci.yml)"` does the same without the `run` package depending on `workflow`.
+- Same probe: neither version checks for a `workflow_dispatch` trigger (a
+  push-only workflow starts a run), a missing workflow file is 404, an
+  unknown ref is 400 "could not expand reference". The 400 for a workflow
+  without the trigger that PHASE5.txt assumed does not exist.
+- Same probe: a dispatched run has an empty `event` and the event only in
+  `trigger_event`; fjo reports `trigger_event` when `event` is empty
+  (`ActionRun.EventName`).
 
 ### B-62 — Run identifier on the command line
 

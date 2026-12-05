@@ -80,7 +80,7 @@ func printRun(w io.Writer, r api.ActionRun, now time.Time) error {
 	var text strings.Builder
 	fmt.Fprintf(&text, "%s  %s\n", statusLabel(r.Status), cmdutil.OneLine(r.Title))
 	writeField(&text, "Workflow", r.WorkflowID)
-	writeField(&text, "Event", r.Event)
+	writeField(&text, "Event", r.EventName())
 	writeField(&text, "Ref", r.PrettyRef)
 	writeField(&text, "Commit", r.CommitSHA)
 	writeField(&text, "Triggered by", r.TriggerUser.Login)

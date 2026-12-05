@@ -68,14 +68,14 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 - [x] B-60: identita workflowu. Forgejo nemá objekt workflowu, iba názov
       súboru (`workflow_id`). Potvrdiť `--workflow <súbor>` ako jediný
       selektor a nepísať príkaz `workflow list/view`.
-- [ ] B-61: `workflow run` a `return_run_info`. Zistiť, či 15 a 17 vracajú
+- [x] B-61: `workflow run` a `return_run_info`. Zistiť, či 15 a 17 vracajú
       201 s ID behu. Ak áno, `workflow run --watch` môže sledovať vzniknutý
       beh. Ak nie, vypísať iba potvrdenie (204).
 - [x] B-9: capability detection je bez cache. Fáza 5 je prvá, čo ju
       potrebuje. Rozhodnúť, či sa pridá trvalá cache, alebo ostane sonda na
       jednu požiadavku (viď 5a).
-- [ ] B-45: `pr checks --watch` a `run watch` zdieľajú polling. Ak sa B-45
-      robí neskôr, helper z 5b musí byť v `cmdutil`, nie v `internal/cli/run`.
+- [x] B-45: `pr checks --watch` a `run watch` zdieľajú polling. Helper z 5b
+      je `cmdutil.Poll` (B-45 samotné ostáva otvorené).
 
 ---
 
@@ -127,34 +127,37 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 
 ## 5b — `workflow run`, `run watch`
 
-- [ ] `workflow run <súbor>`: `-r/--ref` (default vetva repozitára),
+- [x] `workflow run <súbor>`: `-r/--ref` (default vetva repozitára),
       `-f/--raw-field key=value` (opakovateľný), `-F/--field` (hodnota zo
       súboru, `-` = stdin), `--json` s `inputs` ako JSON objekt (gh `--json`
       čítané zo stdin). Telo `DispatchWorkflowOption`. Súbor workflowu sa
       overuje iba na serveri (404 = exit 12 s hintom na `.forgejo/workflows`).
-  - [ ] Bez TTY je `<súbor>` povinný (exit 10).
-  - [ ] Podľa B-61: s `return_run_info` vypísať ID a URL behu, inak
-        potvrdenie na stderr.
-  - [ ] Nevysielať dispatch bez `ref`. Workflow bez `workflow_dispatch`
-        triggera vráti 400. Chybu zobraziť čitateľne (exit 13).
-- [ ] `run watch [<run-id>]`: polling `GET /actions/runs/{id}` (§5.7).
-  - [ ] `--interval` (default 3 s, minimum 1 s), `--exit-status`,
+  - [x] Bez TTY je `<súbor>` povinný (exit 10).
+  - [x] Podľa B-61: obe verzie vrátia 201 s ID behu; ID ide na stdout,
+        potvrdenie na stderr (`--watch` sa nepridáva, B-61).
+  - [x] Nevysielať dispatch bez `ref` (default vetva z `GET /repos`). Ani
+        15 ani 17 nekontroluje `workflow_dispatch` trigger (spustia beh);
+        400 prichádza pri neexistujúcej vetve ("could not expand
+        reference"). Chyba sa zobrazí čitateľne (exit 13).
+- [x] `run watch [<run-id>]`: polling `GET /actions/runs/{id}` (§5.7).
+  - [x] `--interval` (default 3 s, minimum 1 s), `--exit-status`,
         `--timeout` (exit 16, §10.4). Beh s `need_approval` skončí hneď
         s vysvetlením (exit 1). `blocked` sa sleduje ako `waiting`
         (joby čakajúce na `needs`), ukončí ho iba `--timeout`.
-  - [ ] Zrušenie kontextu (Ctrl+C) ukončí slučku s exit 130. Žiadny
+  - [x] Zrušenie kontextu (Ctrl+C) ukončí slučku s exit 130. Žiadny
         goroutine leak (test).
-  - [ ] V TTY prekresľuje jeden riadok stavu, bez TTY vypíše iba zmeny stavu
+  - [x] V TTY prekresľuje jeden riadok stavu, bez TTY vypíše iba zmeny stavu
         na stdout.
-  - [ ] Spoločný helper pre polling (interval, kontext, strop chýb) do
+  - [x] Spoločný helper pre polling (interval, kontext, strop chýb) do
         `cmdutil`, aby ho mohol použiť `pr checks --watch` (B-45).
-  - [ ] Pri prechodnej sieťovej chybe pokračovať (obmedzený počet pokusov),
+  - [x] Pri prechodnej sieťovej chybe pokračovať (obmedzený počet pokusov),
         pri 401/403/404 skončiť hneď.
-- [ ] Testy: httptest so scriptovanými odpoveďami (waiting, running, success,
+- [x] Testy: httptest so scriptovanými odpoveďami (waiting, running, success,
       failure, cancelled, skipped, blocked), Ctrl+C, `--timeout`, zlyhanie
-      siete, `need_approval`, integrácia 15 a 17 (dispatch a sledovanie na
-      `waiting` s `--timeout`; na 17 workflow s dvoma jobmi a `needs:`
-      dobehne bez predčasného skončenia na `blocked`).
+      siete, `need_approval`, integrácia 15 a 17 (dispatch, sledovanie na
+      `waiting` s `--timeout`, workflow s dvoma jobmi a `needs:`). Kontajnery
+      nemajú runner, takže beh nikdy nedobehne: prechod `blocked` na
+      `success` pokrýva iba test s httptest, nie integrácia.
 
 ---
 
