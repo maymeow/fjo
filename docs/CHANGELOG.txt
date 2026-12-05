@@ -10,6 +10,54 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-05 — Phase 5c: run jobs, run logs
+Phase: 5c (v0.3.0 in progress)
+Spec:  §5.7, §9.5, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-58, B-63, B-64, B-65
+
+Added:
+- `fjo run jobs [<run-id>]` and `fjo run logs [<run-id>]` (Forgejo 17).
+  `run view` lists jobs and steps and takes `--json jobs`. 15 gets exit 15
+  (`run jobs`, `run logs`, `--json jobs`) or a note (`run view`).
+- internal/api/actions_jobs.go: `ListRunJobs`, `GetJob`, `LoadJobSteps` (the
+  list omits steps), `JobLog` and `RunLogs` (streams, via `Client.Download`).
+- internal/cli/cmdutil/save.go: `SaveFile`/`SaveFileIn` (temporary file in
+  the target directory, fsync, rename, `os.Root`), `SafeFileName`,
+  `ErrWriter`, `ExistingFile` policies. `release download` was moved onto
+  it; this fixed `--skip-existing` overwriting a file that appeared during
+  the transfer.
+- internal/cli/run/logzip.go: the ZIP goes to a temporary file, every entry
+  is checked first (plain file name, regular file, no repeat, at most 1000
+  files and 1 GiB declared), the real bytes are limited as well.
+- internal/output/logsafe.go: `LogWriter` filters job logs on a terminal
+  (colours kept, other escape sequences shown as text, C1 controls replaced;
+  works on a byte stream split anywhere).
+- `requireSupport` (internal/cli/run/support.go): the first caller of
+  `Client.Capabilities`; the unsupported error names the server version.
+- scripts/test-forgejo.sh starts a runner (`code.forgejo.org/forgejo/runner:12`,
+  label `docker:host`) per instance; `FJO_TEST_RUNNER=0` skips it.
+- Tests: API (jobs, steps, log query, 404 text), save helpers, log writer
+  (split at every byte), zip safety (traversal, absolute, subdirectory, link,
+  repeat, count, declared and real size, interrupted download, garbage),
+  streaming 64 MiB without buffering, commands on 15 and 17, B-9 pair (bad
+  ID on 17 is 12, missing endpoint on 15 is 15, no request sent),
+  integration on 15.0.11 and 17.0.1 with a runner: watch to success, jobs,
+  steps, job log with `--step`, `--grep`, `--attempt`, archive unpacked.
+
+Changed:
+- Integration workflows that must stay `waiting` (5a runs test, stuck
+  workflow of 5b/5c) ask for a runner label nobody has.
+- BACKLOG: B-58 decided (plain text works), B-9 cost measured (swagger is
+  869 KB, uncompressed), new B-63, B-64, B-65. IMPLEMENTATION §5.7 and §16
+  updated.
+Notes / next steps:
+- Found with the runner: the job list has no steps; a job that has not run
+  is `*.MISSING` in the zip and 404 on the plain-text endpoint; log lines
+  carry a timestamp.
+- B-63 (version table before swagger) waits for a decision.
+- Next: 5d (`run rerun`, `run cancel`, `run delete`).
+
+---
+
 ## 2026-12-05 — Phase 5b: workflow run, run watch
 Phase: 5b (v0.3.0 in progress)
 Spec:  §5.7, §10.4, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-45, B-61
@@ -168,17 +216,19 @@ Changed:
 
 ## Current status
 
-- Phase:            Phase 5 - Actions, 5a and 5b done (capabilities, run
-                    list/view, workflow run, run watch); Phase 4
-                    complete, v0.2.1 released
-- Next target:      5c - `run jobs` and `run logs`, Forgejo 17 (docs/PHASE5.txt);
+- Phase:            Phase 5 - Actions, 5a to 5c done (capabilities, run
+                    list/view, workflow run, run watch, run jobs, run
+                    logs); Phase 4 complete, v0.2.1 released
+- Next target:      5d - `run rerun`, `run cancel`, `run delete`, Forgejo 17
+                    (docs/PHASE5.txt);
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike
 - Last updated:     2026-12-05
-- B-9 (capabilities): Client.Capabilities implemented without a cache; no
-                    command calls it yet (`pr review` keeps its probe);
-                    17-only Actions commands will decide from it (5c)
+- B-9 (capabilities): Client.Capabilities implemented without a cache;
+                    `run jobs` and `run logs` call it (cost measured in 5c,
+                    B-63 proposes the version table first); `pr review`
+                    keeps its probe
 - B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
                     17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
                     the real API (15: runs read + dispatch only; 17 adds
