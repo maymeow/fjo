@@ -1,0 +1,277 @@
+# Phase 5 — Actions: postup a checklist
+
+Cieľ: v0.3.0 (IMPLEMENTATION.txt §16 Phase 5; špecifikácia §5.7, §9.5, §10,
+§13.4). Fáza 4 je hotová a v0.2.1 je vydaná (2026-12-04).
+
+Rozsah určil spike B-10 (2026-12-04) a kontrola pripnutých swaggerov
+(forgejo-v15.0.11.json, forgejo-v17.0.1.json). Forgejo 15 vie čítať behy
+a spúšťať workflow. Forgejo 17 pridáva joby, logy, rerun, cancel, artefakty
+a mazanie behu. Workflow list/view/enable/disable a schvaľovanie behu
+neexistujú v REST API ani na jednej verzii, preto ich fjo nemá.
+
+Fáza je rozdelená na míľniky. Každý skončí samostatným PR, ktorý prejde
+`make check`, lintom a integráciou na Forgejo 15 a 17 (§17.2, §18).
+
+  5a  Capability detection pre Actions + API vrstva + `run list`, `run view`
+  5b  `workflow run`, `run watch`
+  5c  Joby a logy: `run jobs`, `run logs` (17)
+  5d  `run rerun`, `run cancel`, `run delete` (17)
+  5e  Artefakty: `run artifacts`, `run download` (17), dokumentácia, uzavretie
+
+Endpointy (swagger 15.0.11 a 17.0.1):
+
+  Obe verzie:
+  GET  /repos/{o}/{r}/actions/runs        page, limit, event, status,
+                                          run_number, head_sha, ref, workflow_id
+  GET  /repos/{o}/{r}/actions/runs/{run_id}
+  POST /repos/{o}/{r}/actions/workflows/{workflowfilename}/dispatches
+       body DispatchWorkflowOption {ref*, inputs, return_run_info};
+       odpovede 201 (DispatchWorkflowRun {id, run_number, jobs}) a 204
+
+  Iba Forgejo 17 (na 15 neexistujú):
+  GET    .../actions/runs/{run_id}/jobs
+  GET    .../actions/jobs/{job_id}                 ActionRunJob (steps)
+  GET    .../actions/jobs/{job_id}/logs            text/plain alebo ndjson;
+                                                   attempt, step, q, qi, format
+  GET    .../actions/runs/{run_id}/logs            application/zip, súbor na job
+  POST   .../actions/runs/{run_id}/rerun
+  POST   .../actions/jobs/{job_id}/rerun
+  POST   .../actions/runs/{run_id}/cancel
+  DELETE .../actions/runs/{run_id}
+  GET    .../actions/runs/{run_id}/artifacts       name, page, limit
+  GET    .../actions/artifacts                     name, page, limit
+  GET    .../actions/artifacts/{artifact_id}       DELETE
+  GET    .../actions/artifacts/{artifact_id}/zip   application/zip
+
+Nepoužívať: GET /actions/run (cez repozitáre, user token dostane 403),
+runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
+
+---
+
+## 0. Rozhodnutia pred začatím (BACKLOG)
+
+- [x] B-10: rozsah fázy podľa spiku. Hotové.
+- [ ] B-58: textový log jobu. Swagger 17 popisuje `GET /actions/jobs/{id}/logs`
+      ako plaintext s `step`, `attempt`, `q`, `qi` a `format=ndjson`. B-10 tvrdí,
+      že textový stream neexistuje (iba zip). Overiť na kontajneri 17.0.1.
+      Ak plaintext funguje, `run logs --job` ho streamuje priamo a zip sa
+      použije iba pre celý beh.
+- [ ] B-59: model výsledku behu. Beh má `status`, ale nemá `conclusion`.
+      Rozhodnúť mapovanie `status` na JSON polia (`status`, `conclusion`)
+      a na exit kódy `run watch --exit-status` (gh: 0 success, 1 failure,
+      2 cancelled).
+- [ ] B-60: identita workflowu. Forgejo nemá objekt workflowu, iba názov
+      súboru (`workflow_id`). Potvrdiť `--workflow <súbor>` ako jediný
+      selektor a nepísať príkaz `workflow list/view`.
+- [ ] B-61: `workflow run` a `return_run_info`. Zistiť, či 15 a 17 vracajú
+      201 s ID behu. Ak áno, `workflow run --watch` môže sledovať vzniknutý
+      beh. Ak nie, vypísať iba potvrdenie (204).
+- [ ] B-9: capability detection je bez cache. Fáza 5 je prvá, čo ju
+      potrebuje. Rozhodnúť, či sa pridá trvalá cache, alebo ostane sonda na
+      jednu požiadavku (viď 5a).
+- [ ] B-45: `pr checks --watch` a `run watch` zdieľajú polling. Ak sa B-45
+      robí neskôr, helper z 5b musí byť v `cmdutil`, nie v `internal/cli/run`.
+
+---
+
+## 5a — Capability detection, API vrstva, `run list`, `run view`
+
+- [ ] Capability detection (`internal/api/capabilities.go`, §9.5):
+  - [ ] Polia `ActionsRuns`, `ActionsDispatch`, `ActionsJobs`, `ActionsLogs`,
+        `ActionsRerun`, `ActionsCancel`, `ActionsArtifacts`, `ActionsDelete`
+        so skupinami endpointov v `capabilityEndpoints`.
+  - [ ] Dnes `capabilitiesFromVersion` nastaví každú skupinu na `Yes`. Prerobiť
+        na tabuľku podľa skupiny a verzie: skupiny iba pre 17 sú na 15 `No`,
+        nikdy `Yes`. Neoverená verzia dáva `Unknown` (nikdy `No`).
+  - [ ] Testy: swagger 15 a 17 (z fixtures), fallback na verziu 15 a 17,
+        neznáma verzia, nedostupný swagger.
+  - [ ] Rozhodnutie B-9: príkazy 17-only najprv urobia lacnú sondu svojej
+        požiadavky (404 = exit 15 s vysvetlením verzie). `Capabilities`
+        sa volá iba tam, kde sonda nie je možná. Výsledok zapísať do B-9.
+- [ ] `internal/api/actions.go`:
+  - [ ] Endpointy zaregistrovať v `endpoints.go`, aby ich overil swagger test.
+  - [ ] Modely `ActionRun`, `ListRunsOptions` (`event`, `status`, `ref`,
+        `head_sha`, `run_number`, `workflow_id`), `ListRuns` so stránkovaním
+        (`api.List`, B-13), `GetRun`.
+  - [ ] Odvodenie výsledku zo `status` (B-59) v jednej funkcii, s tabuľkou
+        stavov a testom na neznámy stav (zobraziť ako je, nepadnúť).
+- [ ] Normalizovaný JSON model (§10.2), názvy polí podľa gh tam, kde to dáva
+      zmysel: `databaseId`, `number`, `displayTitle`, `name` (súbor workflowu),
+      `event`, `status`, `conclusion`, `headSha`, `headBranch`, `url`,
+      `createdAt`, `startedAt`, `updatedAt`, `actor{login}`, `needApproval`.
+      Golden testy na schému. Odchýlky od gh zapísať do compatibility.md.
+- [ ] `run list`: `-L/--limit` (default 20), `-e/--event`, `-s/--status`,
+      `-b/--branch` (`ref`), `-w/--workflow` (súbor), `-c/--commit`
+      (`head_sha`), `--json/--jq/--template`. Tabuľka v TTY: Status, Title,
+      Workflow, Branch, Event, ID, Elapsed. Bez TTY TSV. Prázdny výsledok
+      sa hlási na stderr.
+- [ ] `run view [<run-id>]`: bez ID v TTY výber z posledných behov, bez TTY
+      usage chyba (exit 10). Flagy `-w/--web`, `--json/--jq/--template`,
+      `--exit-status` (podľa B-59). Výpis zhrnutia behu. Zoznam jobov a
+      krokov sa na 17 pridá v 5c.
+- [ ] Číslo vs ID: príkazy berú `run_id` (`id`). Rozhodnúť a zdokumentovať,
+      či sa akceptuje aj `index_in_repo` (číslo behu v repozitári) a ako sa
+      rozlíšia.
+- [ ] Testy: httptest (filtre, stránkovanie, neznámy stav, prázdny zoznam,
+      404 = exit 12), integrácia 15 a 17 (beh vytvorený workflowom bez
+      runnera ostane `waiting`).
+
+---
+
+## 5b — `workflow run`, `run watch`
+
+- [ ] `workflow run <súbor>`: `-r/--ref` (default vetva repozitára),
+      `-f/--raw-field key=value` (opakovateľný), `-F/--field` (hodnota zo
+      súboru, `-` = stdin), `--json` s `inputs` ako JSON objekt (gh `--json`
+      čítané zo stdin). Telo `DispatchWorkflowOption`. Súbor workflowu sa
+      overuje iba na serveri (404 = exit 12 s hintom na `.forgejo/workflows`).
+  - [ ] Bez TTY je `<súbor>` povinný (exit 10).
+  - [ ] Podľa B-61: s `return_run_info` vypísať ID a URL behu, inak
+        potvrdenie na stderr.
+  - [ ] Nevysielať dispatch bez `ref`. Workflow bez `workflow_dispatch`
+        triggera vráti 400. Chybu zobraziť čitateľne (exit 13).
+- [ ] `run watch [<run-id>]`: polling `GET /actions/runs/{id}` (§5.7).
+  - [ ] `--interval` (default 3 s, minimum 1 s), `--exit-status`.
+  - [ ] Zrušenie kontextu (Ctrl+C) ukončí slučku s exit 130. Žiadny
+        goroutine leak (test).
+  - [ ] V TTY prekresľuje jeden riadok stavu, bez TTY vypíše iba zmeny stavu
+        na stdout.
+  - [ ] Spoločný helper pre polling (interval, kontext, strop chýb) do
+        `cmdutil`, aby ho mohol použiť `pr checks --watch` (B-45).
+  - [ ] Pri prechodnej sieťovej chybe pokračovať (obmedzený počet pokusov),
+        pri 401/403/404 skončiť hneď.
+- [ ] Testy: httptest so scriptovanými odpoveďami (queued, running, success,
+      failure, cancelled), Ctrl+C, zlyhanie siete, integrácia 15 a 17
+      (dispatch a sledovanie na `waiting`).
+
+---
+
+## 5c — Joby a logy (Forgejo 17)
+
+- [ ] `internal/api`: `ListRunJobs`, `GetJob`, `JobLog` (stream plaintext,
+      `step`, `attempt`, `q`, `qi`), `RunLogsZip` (stream). Modely `ActionRunJob`
+      (`steps`).
+- [ ] `run view` rozšíriť o joby a kroky na 17. Na 15 vypísať iba zhrnutie
+      behu a poznámku, že joby nie sú dostupné (nie chybu).
+- [ ] `run jobs [<run-id>]`: tabuľka alebo `--json`. Na 15 exit 15.
+- [ ] `run logs [<run-id>]`:
+  - [ ] `--job <id>` streamuje plaintext log jobu na stdout (podľa B-58),
+        `--step <n>`, `--attempt <n>`, `-q/--grep`. Bez `--job` sa stiahne
+        zip celého behu.
+  - [ ] Zip sa streamuje do dočasného súboru v cieľovom adresári, potom
+        fsync a rename (rovnaká logika ako `release download`, B-53), nikdy
+        sa nedrží celý v pamäti. `-D/--dir` rozbalí po jobe. Názvy súborov
+        v zipe sú nedôveryhodné: odmietnuť `..`, absolútne cesty, symlinky
+        a na Windows rezervované mená; zip bomb obmedziť stropom rozbalenej
+        veľkosti a počtu súborov.
+  - [ ] Job, ktorý ešte nebežal, vracia 404 „job has not been executed yet".
+        Namapovať na exit 12 s jasnou správou, nie na „log neexistuje".
+  - [ ] Opätovné použitie spoločného kódu pre bezpečné ukladanie z
+        `release download` (`cmdutil`), nekopírovať.
+- [ ] Testy: stream veľkého logu s meraním alokácií, path traversal v zipe,
+      zip bomb, prerušenie nenechá čiastočný súbor, job bez behu, 15 = exit 15,
+      integrácia 17.
+
+---
+
+## 5d — `run rerun`, `run cancel`, `run delete` (Forgejo 17)
+
+- [ ] `run rerun [<run-id>]`: celý beh, alebo `--job <id>` iba job.
+      `--failed` ak API nepodporuje, nevynechávať ticho: flag nepridávať a
+      zapísať do compatibility.md (analógia B-55). Beh, ktorý ešte beží,
+      vráti 400 „workflow is still running" (spike): namapovať na exit 13.
+- [ ] `run cancel [<run-id>]`: potvrdenie v TTY, bez TTY `--yes`.
+      Cancel dokončeného behu je podľa spiku 204, zdokumentovať.
+- [ ] `run delete [<run-id>]`: deštruktívne, potvrdenie v TTY, bez TTY
+      povinné `--yes` (§11.1). Mazanie bežiaceho behu chyba servera
+      zobraziť čitateľne.
+- [ ] Všetky tri na 15 končia exit 15 s hláškou, ktorá spomenie verziu
+      servera a čo tam funguje.
+- [ ] Testy: httptest (204, 400, 404, 403), bez TTY bez `--yes` = exit 10,
+      integrácia 17 (rerun a cancel dokončeného behu), 15 = exit 15.
+
+---
+
+## 5e — Artefakty, dokumentácia, uzavretie fázy (Forgejo 17)
+
+- [ ] `run artifacts [<run-id>]`: zoznam (`name`, `size_in_bytes`, `expired`,
+      `expires_at`), `-n/--name` filter, `--json/--jq/--template`.
+- [ ] `run download [<run-id>]`: `-n/--name` (opakovateľný), `-D/--dir`,
+      `--clobber`, `--skip-existing`. Stream do dočasného súboru, kontrola
+      veľkosti proti `size_in_bytes`, fsync, rename. Expirovaný artefakt
+      je jasná chyba (exit 13). Názvy artefaktov zo servera sú nedôveryhodné
+      (rovnaká validácia ako pri prílohách releasu).
+- [ ] Token sa posiela iba na vlastný host (§7.4); presmerovanie na úložisko
+      artefaktov nesmie preniesť Authorization. Test.
+- [ ] Dokumentácia:
+  - [ ] `docs/commands.md`: `run` a `workflow`, flagy, príklady, tabuľka
+        „čo funguje na 15 a čo na 17".
+  - [ ] `docs/compatibility.md`: parity tabuľka `run` a `workflow`, chýbajúce
+        gh príkazy (`workflow list/view/enable/disable`, `run approve`),
+        JSON polia behu, odchýlka `conclusion`.
+  - [ ] `CHANGELOG.md` `[Unreleased]` až do `[0.3.0]`.
+  - [ ] IMPLEMENTATION.txt §16 Phase 5: odškrtnúť úlohy, zapísať dátum.
+  - [ ] docs/CHANGELOG.txt: záznam a „Current status".
+  - [ ] BACKLOG: rozhodnutia B-58 až B-61, B-9, B-45.
+
+---
+
+## Kontrola pred uzavretím (acceptance criteria, Phase 5)
+
+- [ ] Podporované funkcie Actions fungujú na Forgejo 15 a 17 (integrácia
+      na oboch kontajneroch, 17-only príkazy iba na 17).
+- [ ] Nepodporované operácie na 15 končia jasne kódom 15, nikdy nepredstierajú
+      úspech.
+- [ ] Logy a artefakty sa streamujú, nenačítajú sa celé do pamäte (test
+      s meraním alokácií). Prerušený prenos nenechá čiastočný súbor.
+- [ ] Príkazy nepredpokladajú zhodu s GitHub Actions API (žiadny
+      `conclusion`, žiadny workflow objekt).
+- [ ] `run list` a `run view` a `run artifacts` majú `--json/--jq/--template`.
+- [ ] Bez TTY nič nečaká na vstup. Deštruktívne príkazy vyžadujú `--yes`.
+- [ ] `run watch` sa dá prerušiť Ctrl+C (exit 130) bez zvyšných goroutín.
+- [ ] Token sa nikdy nedostane na iný host ani do `--debug` výstupu.
+- [ ] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
+- [ ] Tag v0.3.0 vytvorí release cez GoReleaser (po merge).
+
+---
+
+## Popri fáze: položky z backlogu
+
+Voliteľné položky, ktoré sa dajú robiť popri fáze 5 alebo medzi míľnikmi.
+Nie sú súčasťou acceptance criteria fázy 5 a nebrzdia v0.3.0. Každá je
+samostatný PR. Pred začatím sa položka v BACKLOG.txt označí ako prijatá
+(`accepted -> §X`) a zmena špecifikácie sa zapíše do docs/CHANGELOG.txt.
+
+Nové príkazy (gh-like, iba čo Forgejo API podporuje, B-20):
+
+- [ ] B-21: `fjo browse` (repo, issue, PR, súbor:riadok, vetva, nastavenia;
+      `--no-browser` vypíše URL).
+- [ ] B-22: `fjo label` a `fjo milestone` (správa, nielen filtre).
+- [ ] B-24: `fjo status` a notifikácie (Forgejo notifications API).
+- [ ] B-25: `fjo search repos|issues|prs` iba s tým, čo Forgejo vyhľadávanie
+      podporuje; nepodporované kvalifikátory sú explicitná chyba.
+- [ ] B-26: `fjo config get/set/list [--host]`, nikdy nečíta ani nezapisuje
+      tajomstvá.
+
+Vylepšenia existujúcich príkazov:
+
+- [ ] B-45: `pr checks --watch` (zdieľa polling helper z 5b).
+- [ ] B-47: `pr view <branch>` s návratom na posledný zatvorený alebo
+      zlúčený PR (druhé vyhľadávanie `state=all`, konflikt „viac otvorených
+      PR" ostáva).
+- [ ] B-50: Markdown renderovanie v `repo view` (README) a v telách issue
+      a PR, s čistým textom bez TTY. Vyžaduje výber knižnice podľa §2.1.
+- [ ] B-42: `--json-errors` (§10.3), pred zmrazením JSON schémy vo fáze 8.
+- [ ] B-38: SSH aliasy z `~/.ssh/config` cez `ssh -G`, bez pádu, ak `ssh`
+      chýba. Dnešné riešenie je `ssh_hosts` v konfigurácii.
+
+Rozhodnutia a tech debt:
+
+- [ ] B-17: podpisovanie releasov (minisign, GPG, cosign). Ovplyvňuje CI,
+      preto rozhodnúť skôr než fáza 8.
+- [ ] B-18: názvy docs (`.txt` vs `.md`).
+- [ ] B-46: redakcia neregistrovaných 40-hex tokenov.
+- [ ] B-30: bezpečnosť konfigu (atomické zápisy, zámok, XDG_CONFIG_HOME).
+- [ ] B-28: Ctrl+C a exit 130 na Windowse (súvisí s `run watch`).
+- [ ] B-35 a Phase 0: race testy na Windowse (C kompilátor) a self-hosted
+      runnery.

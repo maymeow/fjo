@@ -1676,7 +1676,10 @@ Acceptance criteria:
 
 ### Phase 5 — Actions
 
-**Target: v0.3.0**
+**Target: v0.3.0** — planned; split into 5a (capabilities, API layer, run
+list/view), 5b (workflow run, run watch), 5c (jobs and logs), 5d (rerun,
+cancel, delete) and 5e (artifacts, documentation, closing). Checklist:
+docs/PHASE5.txt. Open decisions B-58 to B-61.
 
 Scoped by the B-10 spike (§5.7): Forgejo 15 supports read-only run access and
 workflow dispatch; Forgejo 17 additionally supports jobs, logs, rerun,

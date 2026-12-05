@@ -10,6 +10,26 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-05 — Phase 5 plan written
+Phase: 5 planning (v0.3.0)
+Spec:  §16 Phase 5; docs/PHASE5.txt; BACKLOG B-58 .. B-61
+
+Changed:
+- docs/PHASE5.txt: milestones 5a-5e with a checklist, endpoint table taken
+  from the pinned swagger 15.0.11 and 17.0.1, and acceptance criteria. An
+  optional closing section lists open backlog items that can be done
+  alongside (not part of the Phase 5 acceptance criteria).
+- IMPLEMENTATION.txt §16 Phase 5 points to the checklist.
+- BACKLOG: B-58 (plain-text job logs, contradicts the B-10 spike finding),
+  B-59 (run result without `conclusion`), B-60 (workflow identity), B-61
+  (`return_run_info` on dispatch).
+Notes / next steps:
+- No code changed. `capabilitiesFromVersion` still sets every group to Yes;
+  5a makes it per capability.
+- Start 5a after the plan PR is merged.
+
+---
+
 ## 2026-12-04 — Release v0.2.1 prepared
 Phase: 4 follow-up (patch release)
 Spec:  §14; docs/development.md "Releases"
@@ -47,7 +67,7 @@ Changed:
 
 - Phase:            Phase 4 - Release management (COMPLETE, v0.2.0
                     released; v0.2.1 release prepared)
-- Next target:      Phase 5 - Actions (v0.3.0);
+- Next target:      Phase 5 - Actions (v0.3.0), plan in docs/PHASE5.txt;
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike
