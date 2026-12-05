@@ -57,9 +57,14 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       Ak plaintext funguje, `run logs --job` ho streamuje priamo a zip sa
       použije iba pre celý beh.
 - [ ] B-59: model výsledku behu. Beh má `status`, ale nemá `conclusion`.
-      Rozhodnúť mapovanie `status` na JSON polia (`status`, `conclusion`)
-      a na exit kódy `run watch --exit-status` (gh: 0 success, 1 failure,
-      2 cancelled).
+      Enum `status` v oboch swaggeroch: `unknown`, `waiting`, `running`,
+      `success`, `failure`, `cancelled`, `skipped`, `blocked`. Rozhodnúť
+      mapovanie `status` na JSON polia (`status`, `conclusion`) a pre každý
+      stav, či je dokončený (návrh: `skipped` dokončený s `conclusion`
+      `skipped`; `blocked` nedokončený, `run watch` pri ňom skončí s
+      vysvetlením). Exit kódy `--exit-status` ako gh: 0 success, 1 každý iný
+      dokončený výsledok. Exit 2 je v §10.4 „User cancelled“ a nepoužiť ho
+      pre zrušený beh.
 - [ ] B-60: identita workflowu. Forgejo nemá objekt workflowu, iba názov
       súboru (`workflow_id`). Potvrdiť `--workflow <súbor>` ako jediný
       selektor a nepísať príkaz `workflow list/view`.
@@ -85,9 +90,12 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
         nikdy `Yes`. Neoverená verzia dáva `Unknown` (nikdy `No`).
   - [ ] Testy: swagger 15 a 17 (z fixtures), fallback na verziu 15 a 17,
         neznáma verzia, nedostupný swagger.
-  - [ ] Rozhodnutie B-9: príkazy 17-only najprv urobia lacnú sondu svojej
-        požiadavky (404 = exit 15 s vysvetlením verzie). `Capabilities`
-        sa volá iba tam, kde sonda nie je možná. Výsledok zapísať do B-9.
+  - [ ] Rozhodnutie B-9: skupinu vyhlásiť za nepodporovanú (exit 15) iba
+        podľa verzie servera alebo swaggeru, alebo keď 404 nesie generické
+        telo routera a nie API chybu. 404 s API chybou je „nenájdené“
+        (exit 12): na 17 vracia `GET /actions/runs/{id}/jobs` 404 aj pre
+        neexistujúci beh. Výsledok zapísať do B-9.
+  - [ ] Testy: zlé ID na 17 = exit 12, chýbajúci endpoint na 15 = exit 15.
 - [ ] `internal/api/actions.go`:
   - [ ] Endpointy zaregistrovať v `endpoints.go`, aby ich overil swagger test.
   - [ ] Modely `ActionRun`, `ListRunsOptions` (`event`, `status`, `ref`,
@@ -131,7 +139,9 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
   - [ ] Nevysielať dispatch bez `ref`. Workflow bez `workflow_dispatch`
         triggera vráti 400. Chybu zobraziť čitateľne (exit 13).
 - [ ] `run watch [<run-id>]`: polling `GET /actions/runs/{id}` (§5.7).
-  - [ ] `--interval` (default 3 s, minimum 1 s), `--exit-status`.
+  - [ ] `--interval` (default 3 s, minimum 1 s), `--exit-status`,
+        `--timeout` (exit 16, §10.4). Beh s `need_approval` alebo so stavom
+        `blocked` skončí hneď s vysvetlením, čakanie to nezmení.
   - [ ] Zrušenie kontextu (Ctrl+C) ukončí slučku s exit 130. Žiadny
         goroutine leak (test).
   - [ ] V TTY prekresľuje jeden riadok stavu, bez TTY vypíše iba zmeny stavu
@@ -140,9 +150,10 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
         `cmdutil`, aby ho mohol použiť `pr checks --watch` (B-45).
   - [ ] Pri prechodnej sieťovej chybe pokračovať (obmedzený počet pokusov),
         pri 401/403/404 skončiť hneď.
-- [ ] Testy: httptest so scriptovanými odpoveďami (queued, running, success,
-      failure, cancelled), Ctrl+C, zlyhanie siete, integrácia 15 a 17
-      (dispatch a sledovanie na `waiting`).
+- [ ] Testy: httptest so scriptovanými odpoveďami (waiting, running, success,
+      failure, cancelled, skipped, blocked), Ctrl+C, `--timeout`, zlyhanie
+      siete, integrácia 15 a 17 (dispatch a sledovanie na `waiting` s
+      `--timeout`).
 
 ---
 
@@ -224,8 +235,9 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       úspech.
 - [ ] Logy a artefakty sa streamujú, nenačítajú sa celé do pamäte (test
       s meraním alokácií). Prerušený prenos nenechá čiastočný súbor.
-- [ ] Príkazy nepredpokladajú zhodu s GitHub Actions API (žiadny
-      `conclusion`, žiadny workflow objekt).
+- [ ] Príkazy nepredpokladajú zhodu s GitHub Actions API: `conclusion`
+      sa nečíta zo servera (odvodzuje sa zo `status` podľa B-59), žiadny
+      workflow objekt.
 - [ ] `run list` a `run view` a `run artifacts` majú `--json/--jq/--template`.
 - [ ] Bez TTY nič nečaká na vstup. Deštruktívne príkazy vyžadujú `--yes`.
 - [ ] `run watch` sa dá prerušiť Ctrl+C (exit 130) bez zvyšných goroutín.
