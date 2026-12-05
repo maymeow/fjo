@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -42,7 +41,7 @@ func newListCmd(f *app.Factory) *cobra.Command {
 			return fjoerr.Usage("--order must be asc or desc")
 		}
 		ctx := cmd.Context()
-		client, ref, err := resolve(ctx, f, repo)
+		client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
 		if err != nil {
 			return err
 		}
@@ -141,7 +140,7 @@ func newViewCmd(f *app.Factory) *cobra.Command {
 			return fjoerr.Usage("--web and --json cannot be combined")
 		}
 		ctx := cmd.Context()
-		client, ref, err := resolve(ctx, f, repo)
+		client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
 		if err != nil {
 			return err
 		}
@@ -151,7 +150,7 @@ func newViewCmd(f *app.Factory) *cobra.Command {
 		}
 		r := output.NewRelease(*item)
 		if web {
-			return openReleaseURL(f, r.URL)
+			return cmdutil.OpenServerURL(f, r.URL, "release")
 		}
 		if jsonFlags.Changed() {
 			return jsonFlags.Write(ctx, f.IO.Out, r, cmdutil.JSONOptions(f))
@@ -205,14 +204,4 @@ func printRelease(w io.Writer, r output.Release) error {
 	}
 	_, err := io.WriteString(w, text.String())
 	return err
-}
-
-// openReleaseURL opens the html_url Forgejo returned, refusing anything that
-// is not a plain http(s) URL because the value comes from the server.
-func openReleaseURL(f *app.Factory, link string) error {
-	u, err := url.Parse(link)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
-		return fjoerr.New(fjoerr.KindGeneral, "Forgejo did not return a valid browser URL for the release")
-	}
-	return cmdutil.OpenBrowser(f, u.String())
 }

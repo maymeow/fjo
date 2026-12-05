@@ -10,6 +10,49 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-05 — Phase 5a: capabilities, run list, run view
+Phase: 5a (v0.3.0 in progress)
+Spec:  §9.5, §10.2, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-59, B-60, B-62
+
+Added:
+- `Endpoint.Since` (first Forgejo major) and `endpointSince`; the swagger
+  test now also fails when an endpoint declared "since 17" exists in the
+  Forgejo 15 spec. Registered the Actions endpoints (runs, dispatch, jobs,
+  logs, rerun, cancel, delete, artifacts).
+- `Capabilities`: eight Actions groups. The version-table fallback is now per
+  group: 17-only groups are `No` on 15, `Yes` on 17, `Unknown` on unverified
+  versions.
+- internal/api/actions.go: `ActionRun`, `ListRunsOptions`, `ListRuns`,
+  `GetRun`, `RunConclusion`, `RunFinished`. The list response is
+  `{total_count, workflow_runs}`, not an array, and Forgejo sends no `Link`
+  header for it, so `ListRuns` pages by `page` number until the limit, the
+  reported total or an empty page (review of PR 38 found the first version
+  stopped after one page). Runs seen before are skipped, because a run
+  created mid-listing shifts later pages by one; a non-empty page with
+  nothing new is an error (server ignores `page`).
+- `fjo run list` and `fjo run view` (internal/cli/run) with the JSON model
+  `output.Run`, unit tests, a golden JSON file and an integration test
+  (test/integration/runs_test.go) on Forgejo 15.0.11 and 17.0.1.
+- cmdutil.ResolveClient and cmdutil.OpenServerURL, moved out of the release
+  package so `run` does not copy them.
+
+Changed:
+- BACKLOG: B-59 accepted (derived `conclusion`; `--exit-status` 0/1), B-60
+  accepted, B-9 decision for 17-only commands (version or swagger, never a
+  bare 404), new B-62 (run ID, not the repository run number).
+- IMPLEMENTATION §16 Phase 5: capability, list and view tasks ticked.
+Notes / next steps:
+- Verified on both containers: `run list -L 500` returns all 56 runs of a
+  repository (more than one 50-item page); `ref` filters on the full ref
+  (`refs/heads/main`), a pushed workflow without a runner stays `waiting`
+  with no `conclusion`, a missing run is exit 12, and the live swagger gives
+  the expected Actions capabilities.
+- No command calls `Capabilities` yet; `run jobs` (5c) is first and adds the
+  "bad ID on 17 = 12, missing endpoint on 15 = 15" tests.
+- Not done in 5a: `run view` shows no job list (needs 17, 5c).
+
+---
+
 ## 2026-12-05 — Phase 5 plan written
 Phase: 5 planning (v0.3.0)
 Spec:  §16 Phase 5; docs/PHASE5.txt; BACKLOG B-58 .. B-61
@@ -73,16 +116,16 @@ Changed:
 
 ## Current status
 
-- Phase:            Phase 4 - Release management (COMPLETE, v0.2.0
-                    released; v0.2.1 release prepared)
-- Next target:      Phase 5 - Actions (v0.3.0), plan in docs/PHASE5.txt;
+- Phase:            Phase 5 - Actions, 5a done (capabilities, run list,
+                    run view); Phase 4 complete, v0.2.1 released
+- Next target:      5b - `workflow run` and `run watch` (docs/PHASE5.txt);
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike
-- Last updated:     2026-12-04
+- Last updated:     2026-12-05
 - B-9 (capabilities): Client.Capabilities implemented without a cache; no
                     command calls it yet (`pr review` keeps its probe);
-                    B-9 resolved 2026-12-04, reopened when Phase 5 needs it
+                    17-only Actions commands will decide from it (5c)
 - B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
                     17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
                     the real API (15: runs read + dispatch only; 17 adds

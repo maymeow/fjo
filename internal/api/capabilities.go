@@ -69,13 +69,22 @@ const (
 )
 
 // Capabilities describes which optional API areas an instance offers
-// (IMPLEMENTATION §9.5). Forgejo Actions capabilities are scoped by the
-// B-10 spike (IMPLEMENTATION §5.7) and land with Phase 5.
+// (IMPLEMENTATION §9.5). The Actions groups follow the B-10 spike
+// (IMPLEMENTATION §5.7): runs and dispatch exist on Forgejo 15 and 17, the
+// rest only on 17.
 type Capabilities struct {
 	Version           string
 	Source            CapabilitySource
 	PullRequestReview Support
 	ReleaseAssets     Support
+	ActionsRuns       Support
+	ActionsDispatch   Support
+	ActionsJobs       Support
+	ActionsLogs       Support
+	ActionsRerun      Support
+	ActionsCancel     Support
+	ActionsArtifacts  Support
+	ActionsDelete     Support
 }
 
 var capabilityEndpoints = []struct {
@@ -84,6 +93,14 @@ var capabilityEndpoints = []struct {
 }{
 	{func(c *Capabilities, s Support) { c.PullRequestReview = s }, []Endpoint{epListPullReviews, epCreatePullReview}},
 	{func(c *Capabilities, s Support) { c.ReleaseAssets = s }, []Endpoint{epUploadReleaseAsset, epEditReleaseAsset, epDeleteReleaseAsset}},
+	{func(c *Capabilities, s Support) { c.ActionsRuns = s }, []Endpoint{epListRuns, epGetRun}},
+	{func(c *Capabilities, s Support) { c.ActionsDispatch = s }, []Endpoint{epDispatchRun}},
+	{func(c *Capabilities, s Support) { c.ActionsJobs = s }, []Endpoint{epListRunJobs, epGetJob}},
+	{func(c *Capabilities, s Support) { c.ActionsLogs = s }, []Endpoint{epJobLogs, epRunLogs}},
+	{func(c *Capabilities, s Support) { c.ActionsRerun = s }, []Endpoint{epRerunRun, epRerunJob}},
+	{func(c *Capabilities, s Support) { c.ActionsCancel = s }, []Endpoint{epCancelRun}},
+	{func(c *Capabilities, s Support) { c.ActionsArtifacts = s }, []Endpoint{epListRunArtifact, epListArtifacts, epGetArtifact, epArtifactZip}},
+	{func(c *Capabilities, s Support) { c.ActionsDelete = s }, []Endpoint{epDeleteRun}},
 }
 
 // Capabilities reports what the instance supports. It asks GET /version and
@@ -136,9 +153,18 @@ func capabilitiesFromVersion(version string) Capabilities {
 	}
 	caps := Capabilities{Version: version, Source: SourceVersionTable}
 	for _, group := range capabilityEndpoints {
-		group.set(&caps, SupportYes)
+		group.set(&caps, supportFromMajor(major, group.endpoints))
 	}
 	return caps
+}
+
+func supportFromMajor(major int, endpoints []Endpoint) Support {
+	for _, e := range endpoints {
+		if !e.ExistsIn(major) {
+			return SupportNo
+		}
+	}
+	return SupportYes
 }
 
 func majorVersion(version string) (int, bool) {

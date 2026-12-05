@@ -121,7 +121,7 @@ func createRelease(ctx context.Context, f *app.Factory, opts createOptions, args
 	if err := validateTag(payload.TagName); err != nil {
 		return err
 	}
-	client, ref, err := resolve(ctx, f, opts.repo)
+	client, ref, err := cmdutil.ResolveClient(ctx, f, opts.repo)
 	if err != nil {
 		return err
 	}

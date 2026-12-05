@@ -339,7 +339,7 @@ func TestSanitizeURL(t *testing.T) {
 }
 
 func TestEndpointExpand(t *testing.T) {
-	e := Endpoint{"GET", "/repos/{owner}/{repo}/issues/{index}"}
+	e := Endpoint{Method: "GET", Path: "/repos/{owner}/{repo}/issues/{index}"}
 	if got := e.Expand("a b", "c/d", "7"); got != "repos/a%20b/c%2Fd/issues/7" {
 		t.Errorf("Expand = %q", got)
 	}
@@ -431,7 +431,11 @@ func TestCapabilitiesFromSwagger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Capabilities{Version: "17.0.1+gitea-1.22.0", Source: SourceSwagger, PullRequestReview: SupportYes, ReleaseAssets: SupportNo}
+	want := Capabilities{
+		Version: "17.0.1+gitea-1.22.0", Source: SourceSwagger, PullRequestReview: SupportYes,
+		ReleaseAssets: SupportNo, ActionsRuns: SupportNo, ActionsDispatch: SupportNo, ActionsJobs: SupportNo,
+		ActionsLogs: SupportNo, ActionsRerun: SupportNo, ActionsCancel: SupportNo, ActionsArtifacts: SupportNo, ActionsDelete: SupportNo,
+	}
 	if caps != want {
 		t.Errorf("caps = %+v, want %+v", caps, want)
 	}
@@ -474,11 +478,38 @@ func TestCapabilitiesFallbackWhenSwaggerUnusable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := Capabilities{Version: "17.0.1+gitea-1.22.0", Source: SourceVersionTable, PullRequestReview: SupportYes, ReleaseAssets: SupportYes}
-			if caps != want {
-				t.Errorf("caps = %+v, want %+v", caps, want)
+			if caps != allCapabilities("17.0.1+gitea-1.22.0") {
+				t.Errorf("caps = %+v, want %+v", caps, allCapabilities("17.0.1+gitea-1.22.0"))
 			}
 		})
+	}
+}
+
+func allCapabilities(version string) Capabilities {
+	return Capabilities{
+		Version: version, Source: SourceVersionTable,
+		PullRequestReview: SupportYes, ReleaseAssets: SupportYes,
+		ActionsRuns: SupportYes, ActionsDispatch: SupportYes, ActionsJobs: SupportYes, ActionsLogs: SupportYes,
+		ActionsRerun: SupportYes, ActionsCancel: SupportYes, ActionsArtifacts: SupportYes, ActionsDelete: SupportYes,
+	}
+}
+
+func TestCapabilitiesVersionTableDiffersPerMajor(t *testing.T) {
+	_, c := newCapabilityFixture(t, "15.0.11+gitea-1.22.0", http.NotFound)
+
+	caps, err := c.Capabilities(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Capabilities{
+		Version: "15.0.11+gitea-1.22.0", Source: SourceVersionTable,
+		PullRequestReview: SupportYes, ReleaseAssets: SupportYes,
+		ActionsRuns: SupportYes, ActionsDispatch: SupportYes,
+		ActionsJobs: SupportNo, ActionsLogs: SupportNo, ActionsRerun: SupportNo,
+		ActionsCancel: SupportNo, ActionsArtifacts: SupportNo, ActionsDelete: SupportNo,
+	}
+	if caps != want {
+		t.Errorf("caps = %+v, want %+v", caps, want)
 	}
 }
 

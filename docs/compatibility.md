@@ -147,7 +147,9 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh release create/edit/delete` | same | done (Phase 4b) |
 | `gh release upload/delete-asset` | same | done (Phase 4c) |
 | `gh release download` | same | done (Phase 4d) |
-| `gh run`, `gh workflow` | same | planned (Phase 5), scope depends on Forgejo Actions API (BACKLOG B-10) |
+| `gh run list/view` | same | done (Phase 5a), with differences below |
+| `gh run watch/rerun/cancel/delete/download`, `gh workflow run` | same | planned (Phase 5b-5e); rerun, cancel, delete and download need Forgejo 17 |
+| `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
 | `gh org`, `gh ssh-key`, `gh secret`, `gh variable` | same | planned (Phase 6) |
 | `gh label` | same | idea (BACKLOG B-22) |
 | `gh search` | same | idea (BACKLOG B-25) |
@@ -281,3 +283,33 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
   combined.
 - `release delete-asset` asks for the asset name to be typed in a
   terminal instead of a yes/no question; `--yes` skips the prompt.
+
+## Run command differences
+
+- Forgejo has a run `status` and no `conclusion`. The JSON `status` is
+  Forgejo's value (`waiting`, `running`, `success`, `failure`, `cancelled`,
+  `skipped`, `blocked`, `unknown`; a value fjo does not know is shown
+  unchanged). `conclusion` is derived by fjo: empty until the run has
+  finished, then the same as `status`. gh's other statuses (`queued`,
+  `in_progress`, `completed`) and conclusions (`timed_out`, `neutral`, ...)
+  do not exist, and `--status` accepts only Forgejo's values.
+- Commands take the run ID (`databaseId`). The per-repository run number
+  shown in the web interface is the JSON `number` field and is not accepted
+  on the command line, so a number can never select a different run by
+  accident.
+- `run list --workflow` takes the workflow file name. Forgejo has no
+  workflow objects, so there is no workflow ID or display name to select by,
+  and no `workflow list` or `workflow view`.
+- `--branch` is sent to Forgejo as the full ref `refs/heads/<branch>`; pass a
+  full ref such as `refs/tags/v1` to filter by tag. The `headBranch` JSON
+  field is Forgejo's `prettyref`, which can also be a tag name or a pull
+  request reference.
+- `run list` has no `--user`, `--created` or `--all` filters: the Forgejo API
+  has no equivalent. It lists runs of one repository.
+- `run view --exit-status` exits with 1 for every finished result other than
+  success, including cancelled and skipped (gh also uses a plain 1). It exits
+  with 0 while the run is still going. Exit code 2 stays reserved for "user
+  cancelled" (see Exit codes).
+- The Forgejo run object has no workflow display name, attempt number or job
+  list, so `run view` shows no jobs yet. Jobs, logs, rerun, cancel, delete
+  and artifacts need Forgejo 17 and arrive in later releases.

@@ -193,7 +193,7 @@ func newUploadCmd(f *app.Factory) *cobra.Command {
 			return err
 		}
 		ctx := cmd.Context()
-		client, ref, err := resolve(ctx, f, repo)
+		client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
 		if err != nil {
 			return err
 		}
@@ -231,7 +231,7 @@ func newDeleteAssetCmd(f *app.Factory) *cobra.Command {
 			return fjoerr.Usage("--yes is required without a terminal")
 		}
 		ctx := cmd.Context()
-		client, ref, err := resolve(ctx, f, repo)
+		client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
 		if err != nil {
 			return err
 		}

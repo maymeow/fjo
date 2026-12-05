@@ -12,15 +12,24 @@ import (
 type Endpoint struct {
 	Method string
 	Path   string
+	// Since is the first Forgejo major version that has the endpoint; 0 means
+	// every pinned version.
+	Since int
 }
 
 var registry []Endpoint
 
-func endpoint(method, path string) Endpoint {
-	e := Endpoint{Method: method, Path: path}
+func endpoint(method, path string) Endpoint { return endpointSince(0, method, path) }
+
+func endpointSince(major int, method, path string) Endpoint {
+	e := Endpoint{Method: method, Path: path, Since: major}
 	registry = append(registry, e)
 	return e
 }
+
+// ExistsIn reports whether a Forgejo server of the given major version has
+// the endpoint.
+func (e Endpoint) ExistsIn(major int) bool { return major >= e.Since }
 
 // Endpoints returns all endpoints the client uses.
 func Endpoints() []Endpoint { return append([]Endpoint(nil), registry...) }
@@ -96,4 +105,27 @@ var (
 	epUploadReleaseAsset = endpoint("POST", "/repos/{owner}/{repo}/releases/{id}/assets")
 	epEditReleaseAsset   = endpoint("PATCH", "/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}")
 	epDeleteReleaseAsset = endpoint("DELETE", "/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}")
+)
+
+const actionsRepoPath = "/repos/{owner}/{repo}/actions"
+
+var (
+	epListRuns    = endpoint("GET", actionsRepoPath+"/runs")
+	epGetRun      = endpoint("GET", actionsRepoPath+"/runs/{run_id}")
+	epDispatchRun = endpoint("POST", actionsRepoPath+"/workflows/{workflowfilename}/dispatches")
+)
+
+var (
+	epListRunJobs     = endpointSince(17, "GET", actionsRepoPath+"/runs/{run_id}/jobs")
+	epGetJob          = endpointSince(17, "GET", actionsRepoPath+"/jobs/{job_id}")
+	epJobLogs         = endpointSince(17, "GET", actionsRepoPath+"/jobs/{job_id}/logs")
+	epRunLogs         = endpointSince(17, "GET", actionsRepoPath+"/runs/{run_id}/logs")
+	epRerunRun        = endpointSince(17, "POST", actionsRepoPath+"/runs/{run_id}/rerun")
+	epRerunJob        = endpointSince(17, "POST", actionsRepoPath+"/jobs/{job_id}/rerun")
+	epCancelRun       = endpointSince(17, "POST", actionsRepoPath+"/runs/{run_id}/cancel")
+	epDeleteRun       = endpointSince(17, "DELETE", actionsRepoPath+"/runs/{run_id}")
+	epListRunArtifact = endpointSince(17, "GET", actionsRepoPath+"/runs/{run_id}/artifacts")
+	epListArtifacts   = endpointSince(17, "GET", actionsRepoPath+"/artifacts")
+	epGetArtifact     = endpointSince(17, "GET", actionsRepoPath+"/artifacts/{artifact_id}")
+	epArtifactZip     = endpointSince(17, "GET", actionsRepoPath+"/artifacts/{artifact_id}/zip")
 )

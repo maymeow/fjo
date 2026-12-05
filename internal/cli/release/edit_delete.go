@@ -64,7 +64,7 @@ func editRelease(ctx context.Context, f *app.Factory, repo, tag string, payload 
 	if err := validateTag(tag); err != nil {
 		return err
 	}
-	client, ref, err := resolve(ctx, f, repo)
+	client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func newDeleteCmd(f *app.Factory) *cobra.Command {
 			return fjoerr.Usage("--yes is required without a terminal")
 		}
 		ctx := cmd.Context()
-		client, ref, err := resolve(ctx, f, repo)
+		client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
 		if err != nil {
 			return err
 		}
