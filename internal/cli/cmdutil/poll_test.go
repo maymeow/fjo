@@ -2,6 +2,8 @@ package cmdutil_test
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"runtime"
 	"testing"
@@ -91,6 +93,17 @@ func TestPollFailsAtOnceOnOtherErrors(t *testing.T) {
 		if fjoerr.KindOf(err) != kind || calls != 1 {
 			t.Errorf("%s: %v after %d calls", kind, err, calls)
 		}
+	}
+}
+
+func TestPollDoesNotRetryACertificateError(t *testing.T) {
+	calls := 0
+	err := cmdutil.Poll(t.Context(), cmdutil.PollOptions{Wait: immediately}, func(context.Context) (bool, error) {
+		calls++
+		return false, fjoerr.Wrap(fjoerr.KindUnavailable, &tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}, "TLS certificate is not trusted")
+	})
+	if fjoerr.KindOf(err) != fjoerr.KindUnavailable || calls != 1 {
+		t.Errorf("%v after %d calls, a permanent TLS failure must end the loop at once", err, calls)
 	}
 }
 

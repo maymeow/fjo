@@ -76,7 +76,7 @@ exit status 1, --timeout ends it with exit status 16.`,
 			}
 			return api.RunFinished(last.Status), nil
 		})
-		err = fjoerr.JoinCleanup(watchError(err, last), line.end())
+		err = fjoerr.JoinCleanup(watchError(err, id, last), line.end())
 		if err != nil {
 			return err
 		}
@@ -93,9 +93,14 @@ func approvalError(r api.ActionRun) error {
 	return err.WithHint("approve it on the Forgejo web interface")
 }
 
-func watchError(err error, last api.ActionRun) error {
+// watchError names the run in a timeout. last is empty when the timeout came
+// before the first status arrived, so the requested id is the one to name.
+func watchError(err error, id int64, last api.ActionRun) error {
 	if fjoerr.KindOf(err) != fjoerr.KindTimeout {
 		return err
+	}
+	if last.ID == 0 {
+		return fjoerr.Wrap(fjoerr.KindTimeout, err, "no status of run %d before the timeout", id)
 	}
 	return fjoerr.Wrap(fjoerr.KindTimeout, err, "run %d is still %s", last.ID, statusLabel(last.Status))
 }

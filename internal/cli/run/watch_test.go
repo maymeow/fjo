@@ -116,6 +116,23 @@ func TestWatchTimeoutExitsWithTheTimeoutCode(t *testing.T) {
 	}
 }
 
+func TestWatchTimeoutBeforeTheFirstStatusNamesTheRequestedRun(t *testing.T) {
+	untilDeadline := func(ctx context.Context, _ time.Duration) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	handler := func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}
+	got := runWithWait(t.Context(), t, handler, false, "", untilDeadline, "watch", "7", "--timeout", "100ms")
+	if got.code != fjoerr.ExitTimeout || !strings.Contains(got.stderr, "no status of run 7 before the timeout") {
+		t.Fatalf("%+v", got)
+	}
+	if strings.Contains(got.stderr, "run 0") {
+		t.Errorf("stderr names a run that was never requested: %q", got.stderr)
+	}
+}
+
 func TestWatchInterruptExitsWith130(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

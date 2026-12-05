@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
@@ -52,7 +53,7 @@ func Poll(ctx context.Context, opts PollOptions, check func(ctx context.Context)
 			failures = 0
 		case loopCtx.Err() != nil:
 			return pollEnded(ctx, opts.Timeout)
-		case fjoerr.KindOf(err) != fjoerr.KindUnavailable:
+		case !api.IsTransient(err):
 			return err
 		default:
 			failures++

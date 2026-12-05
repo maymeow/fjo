@@ -40,6 +40,13 @@ Added:
 Changed:
 - BACKLOG: B-61 accepted (see below), B-45 notes the shared helper.
 - IMPLEMENTATION §16 Phase 5: watch and dispatch tasks ticked.
+Review fixes (PR #39):
+- `run watch --timeout` that fires before the first status arrived named
+  "run 0"; it now says "no status of run N before the timeout".
+- `cmdutil.Poll` retried every `KindUnavailable` error, including an
+  untrusted or mismatched TLS certificate, five times. `api.IsTransient`
+  (typed certificate checks, not a string match) now decides for both the
+  client's own retry and Poll.
 Notes / next steps:
 - B-61 probe on 15.0.11 and 17.0.1: both answer 201 `{id, run_number, jobs}`
   with `return_run_info`. Neither checks for a `workflow_dispatch` trigger
