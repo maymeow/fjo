@@ -1174,8 +1174,9 @@ Proposal / options:
 - B) Expose only `status` and document the difference.
 - Finished or not, per status: success, failure, cancelled and skipped are
   finished (`skipped` gets conclusion `skipped`). waiting and running are
-  not. `blocked` and `unknown` are not finished, and `run watch` stops on
-  `blocked` with an explanation because waiting will not change it.
+  not. `blocked` and `unknown` are not finished; `blocked` also covers jobs
+  waiting on `needs`, so `run watch` keeps polling it. Only `need_approval`
+  stops the watch early, with an explanation and exit 1.
 - Exit codes of `--exit-status`: 0 success, 1 any other finished result
   (failure, cancelled, skipped), same as gh. Exit 2 is already "User
   cancelled" in §10.4 and must not be reused for a cancelled run.

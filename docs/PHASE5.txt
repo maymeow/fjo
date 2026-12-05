@@ -61,8 +61,8 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       `success`, `failure`, `cancelled`, `skipped`, `blocked`. Rozhodnúť
       mapovanie `status` na JSON polia (`status`, `conclusion`) a pre každý
       stav, či je dokončený (návrh: `skipped` dokončený s `conclusion`
-      `skipped`; `blocked` nedokončený, `run watch` pri ňom skončí s
-      vysvetlením). Exit kódy `--exit-status` ako gh: 0 success, 1 každý iný
+      `skipped`; `blocked` nedokončený a `run watch` ho sleduje ako
+      `waiting`, lebo pokrýva aj joby čakajúce na `needs`). Exit kódy `--exit-status` ako gh: 0 success, 1 každý iný
       dokončený výsledok. Exit 2 je v §10.4 „User cancelled“ a nepoužiť ho
       pre zrušený beh.
 - [ ] B-60: identita workflowu. Forgejo nemá objekt workflowu, iba názov
@@ -140,8 +140,9 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
         triggera vráti 400. Chybu zobraziť čitateľne (exit 13).
 - [ ] `run watch [<run-id>]`: polling `GET /actions/runs/{id}` (§5.7).
   - [ ] `--interval` (default 3 s, minimum 1 s), `--exit-status`,
-        `--timeout` (exit 16, §10.4). Beh s `need_approval` alebo so stavom
-        `blocked` skončí hneď s vysvetlením, čakanie to nezmení.
+        `--timeout` (exit 16, §10.4). Beh s `need_approval` skončí hneď
+        s vysvetlením (exit 1). `blocked` sa sleduje ako `waiting`
+        (joby čakajúce na `needs`), ukončí ho iba `--timeout`.
   - [ ] Zrušenie kontextu (Ctrl+C) ukončí slučku s exit 130. Žiadny
         goroutine leak (test).
   - [ ] V TTY prekresľuje jeden riadok stavu, bez TTY vypíše iba zmeny stavu
@@ -152,8 +153,9 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
         pri 401/403/404 skončiť hneď.
 - [ ] Testy: httptest so scriptovanými odpoveďami (waiting, running, success,
       failure, cancelled, skipped, blocked), Ctrl+C, `--timeout`, zlyhanie
-      siete, integrácia 15 a 17 (dispatch a sledovanie na `waiting` s
-      `--timeout`).
+      siete, `need_approval`, integrácia 15 a 17 (dispatch a sledovanie na
+      `waiting` s `--timeout`; na 17 workflow s dvoma jobmi a `needs:`
+      dobehne bez predčasného skončenia na `blocked`).
 
 ---
 
