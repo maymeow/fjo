@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -110,23 +111,80 @@ func TestListSendsFiltersAsForgejoQuery(t *testing.T) {
 	}
 }
 
-func TestListKeepsFullRefAndFollowsPagination(t *testing.T) {
-	var refs []string
+// pagedRunsServer behaves like Forgejo's GET /actions/runs: no Link header,
+// total_count in the body, the page chosen by the page query parameter and
+// a page size capped at maxPageSize.
+type pagedRunsServer struct {
+	total, maxPageSize int
+	requests           []string
+}
+
+func (s *pagedRunsServer) handler(t *testing.T) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.requests = append(s.requests, r.URL.RawQuery)
+		q := r.URL.Query()
+		size, err := strconv.Atoi(q.Get("limit"))
+		if err != nil || size < 1 {
+			t.Errorf("limit = %q", q.Get("limit"))
+		}
+		size = min(size, s.maxPageSize)
+		page, err := strconv.Atoi(q.Get("page"))
+		if err != nil || page < 1 {
+			t.Errorf("page = %q", q.Get("page"))
+		}
+		var runs []string
+		for id := (page-1)*size + 1; id <= min(page*size, s.total); id++ {
+			runs = append(runs, runJSON(id, "success"))
+		}
+		fmt.Fprintf(w, `{"total_count":%d,"workflow_runs":[%s]}`, s.total, strings.Join(runs, ","))
+	}
+}
+
+func TestListPagesByNumberWithoutLinkHeader(t *testing.T) {
+	server := &pagedRunsServer{total: 5, maxPageSize: 2}
+	got := run(t, server.handler(t), false, "list", "-L", "100", "-b", "refs/tags/v1", "--json", "databaseId", "--jq", "[.[].databaseId] | join(\",\")")
+	if got.code != 0 || got.stdout != "1,2,3,4,5\n" {
+		t.Fatalf("%+v", got)
+	}
+	if len(server.requests) != 3 {
+		t.Errorf("requests = %v, want 3 pages", server.requests)
+	}
+	for _, query := range server.requests {
+		if !strings.Contains(query, "ref=refs%2Ftags%2Fv1") {
+			t.Errorf("filter lost on a later page: %s", query)
+		}
+	}
+}
+
+func TestListStopsAtLimitWithoutExtraPages(t *testing.T) {
+	server := &pagedRunsServer{total: 50, maxPageSize: 2}
+	got := run(t, server.handler(t), false, "list", "-L", "3", "--json", "databaseId", "--jq", "[.[].databaseId] | join(\",\")")
+	if got.code != 0 || got.stdout != "1,2,3\n" || len(server.requests) != 2 {
+		t.Fatalf("%+v, requests %v", got, server.requests)
+	}
+}
+
+func TestListRefusesAServerThatIgnoresThePageNumber(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		refs = append(refs, r.URL.Query().Get("ref"))
-		if r.URL.Query().Get("page") == "" {
-			w.Header().Set("Link", "<"+runsPath+`?ref=refs%2Ftags%2Fv1&limit=50&page=2>; rel="next"`)
+		fmt.Fprintf(w, `{"total_count":9,"workflow_runs":[%s]}`, runJSON(1, "success"))
+	}
+	got := run(t, handler, false, "list", "-L", "9")
+	if got.code != fjoerr.ExitError || !strings.Contains(got.stderr, "run 1 twice") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestListKeepsGoingWhenTheServerSendsNoTotal(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") == "1" {
 			fmt.Fprintf(w, `{"workflow_runs":[%s]}`, runJSON(1, "success"))
 			return
 		}
-		fmt.Fprintf(w, `{"workflow_runs":[%s]}`, runJSON(2, "failure"))
+		io.WriteString(w, `{"workflow_runs":[]}`)
 	}
-	got := run(t, handler, false, "list", "-b", "refs/tags/v1", "-L", "100", "--json", "databaseId")
-	if got.code != 0 || got.stdout != `[{"databaseId":1},{"databaseId":2}]`+"\n" {
+	got := run(t, handler, false, "list", "-L", "9", "--json", "databaseId")
+	if got.code != 0 || got.stdout != `[{"databaseId":1}]`+"\n" {
 		t.Fatalf("%+v", got)
-	}
-	if len(refs) != 2 || refs[0] != "refs/tags/v1" {
-		t.Errorf("refs = %v", refs)
 	}
 }
 
@@ -230,7 +288,7 @@ func TestViewSelectsRecentRunOnTerminal(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == runsPath && r.URL.Query().Get("limit") == "10":
-			fmt.Fprintf(w, `{"workflow_runs":[%s,%s]}`, runJSON(5, "success"), runJSON(7, "failure"))
+			fmt.Fprintf(w, `{"total_count":2,"workflow_runs":[%s,%s]}`, runJSON(5, "success"), runJSON(7, "failure"))
 		case r.URL.Path == runsPath+"/7":
 			io.WriteString(w, runJSON(7, "failure"))
 		default:

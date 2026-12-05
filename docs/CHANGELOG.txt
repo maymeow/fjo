@@ -22,10 +22,12 @@ Added:
 - `Capabilities`: eight Actions groups. The version-table fallback is now per
   group: 17-only groups are `No` on 15, `Yes` on 17, `Unknown` on unverified
   versions.
-- internal/api/actions.go: `ActionRun`, `ListRunsOptions`, `ListRuns`
-  (the list response is `{total_count, workflow_runs}`, not an array, so
-  `listPages` takes a page decoder), `GetRun`, `RunConclusion`,
-  `RunFinished`.
+- internal/api/actions.go: `ActionRun`, `ListRunsOptions`, `ListRuns`,
+  `GetRun`, `RunConclusion`, `RunFinished`. The list response is
+  `{total_count, workflow_runs}`, not an array, and Forgejo sends no `Link`
+  header for it, so `ListRuns` pages by `page` number until the limit, the
+  reported total or an empty page (review of PR 38 found the first version
+  stopped after one page). A page that repeats a run ID is an error.
 - `fjo run list` and `fjo run view` (internal/cli/run) with the JSON model
   `output.Run`, unit tests, a golden JSON file and an integration test
   (test/integration/runs_test.go) on Forgejo 15.0.11 and 17.0.1.
@@ -38,7 +40,8 @@ Changed:
   bare 404), new B-62 (run ID, not the repository run number).
 - IMPLEMENTATION §16 Phase 5: capability, list and view tasks ticked.
 Notes / next steps:
-- Verified on both containers: `ref` filters on the full ref
+- Verified on both containers: `run list -L 500` returns all 56 runs of a
+  repository (more than one 50-item page); `ref` filters on the full ref
   (`refs/heads/main`), a pushed workflow without a runner stays `waiting`
   with no `conclusion`, a missing run is exit 12, and the live swagger gives
   the expected Actions capabilities.

@@ -2,11 +2,11 @@ package api
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
 // Run statuses reported by Forgejo (the status enum of GET /actions/runs).
@@ -74,7 +74,6 @@ type ListRunsOptions struct {
 	Statuses   []string
 	Ref        string
 	HeadSHA    string
-	RunNumber  int64
 	WorkflowID string
 }
 
@@ -92,27 +91,56 @@ func (o ListRunsOptions) query() url.Values {
 	if o.HeadSHA != "" {
 		q.Set("head_sha", o.HeadSHA)
 	}
-	if o.RunNumber > 0 {
-		q.Set("run_number", strconv.FormatInt(o.RunNumber, 10))
-	}
 	if o.WorkflowID != "" {
 		q.Set("workflow_id", o.WorkflowID)
 	}
 	return q
 }
 
-// ListRuns returns up to limit workflow runs (all when limit <= 0), newest
-// first as the server orders them.
-func (c *Client) ListRuns(ctx context.Context, owner, repo string, options ListRunsOptions, limit int) ([]ActionRun, error) {
-	return listPages(ctx, c, epListRuns.Expand(owner, repo), options.query(), limit, nil, decodeRunList)
+// runsPageSize is the page size requested from GET /actions/runs; Forgejo
+// may lower it to its MAX_RESPONSE_ITEMS.
+const runsPageSize = 50
+
+type runListPage struct {
+	TotalCount   int64       `json:"total_count"`
+	WorkflowRuns []ActionRun `json:"workflow_runs"`
 }
 
-func decodeRunList(r io.Reader) ([]ActionRun, error) {
-	var page struct {
-		WorkflowRuns []ActionRun `json:"workflow_runs"`
+// ListRuns returns up to limit workflow runs (all when limit <= 0), newest
+// first as the server orders them. Forgejo sends no Link header for this
+// endpoint, so pages are requested by number until the limit, the reported
+// total or an empty page ends the listing; a missing total is not trusted.
+func (c *Client) ListRuns(ctx context.Context, owner, repo string, options ListRunsOptions, limit int) ([]ActionRun, error) {
+	size := runsPageSize
+	if limit > 0 && limit < size {
+		size = limit
 	}
-	err := json.NewDecoder(r).Decode(&page)
-	return page.WorkflowRuns, err
+	path := epListRuns.Expand(owner, repo)
+	var runs []ActionRun
+	seen := map[int64]bool{}
+	for page := 1; page <= DefaultMaxPages; page++ {
+		query := options.query()
+		query.Set("limit", strconv.Itoa(size))
+		query.Set("page", strconv.Itoa(page))
+		var body runListPage
+		if err := c.JSON(ctx, epListRuns.Method, path+"?"+query.Encode(), nil, &body); err != nil {
+			return nil, err
+		}
+		for _, run := range body.WorkflowRuns {
+			if seen[run.ID] {
+				return nil, fjoerr.New(fjoerr.KindGeneral, "server returned run %d twice while listing %s/%s runs", run.ID, owner, repo)
+			}
+			seen[run.ID] = true
+			runs = append(runs, run)
+		}
+		switch {
+		case limit > 0 && len(runs) >= limit:
+			return runs[:limit], nil
+		case len(body.WorkflowRuns) == 0, body.TotalCount > 0 && int64(len(runs)) >= body.TotalCount:
+			return runs, nil
+		}
+	}
+	return runs, nil
 }
 
 // GetRun returns one workflow run by its ID.

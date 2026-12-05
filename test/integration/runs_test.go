@@ -135,7 +135,31 @@ func TestRunsAgainstForgejo(t *testing.T) {
 		t.Errorf("run view of a missing run: exit %d, stderr %q", res.code, res.stderr)
 	}
 
+	assertListPagesPastTheServerPageSize(ctx, t, client, full, repo.DefaultBranch, invoke)
 	assertActionsCapabilities(ctx, t, client, inst.version)
+}
+
+// assertListPagesPastTheServerPageSize dispatches enough runs to need a
+// second page. Forgejo sends no Link header for GET /actions/runs, so this
+// proves that fjo pages by page number.
+func assertListPagesPastTheServerPageSize(ctx context.Context, t *testing.T, client *api.Client, full, branch string, invoke func(args ...string) result) {
+	t.Helper()
+	const dispatched = 55
+	for range dispatched {
+		err := client.JSON(ctx, http.MethodPost, "repos/"+full+"/actions/workflows/ci.yml/dispatches", map[string]string{"ref": branch}, nil)
+		if err != nil {
+			t.Fatalf("dispatch workflow: %v", err)
+		}
+	}
+	want := dispatched + 1
+	res := invoke("list", "-L", "500", "--json", "databaseId", "--jq", "[.[].databaseId] | unique | length")
+	if res.code != 0 || res.stdout != fmt.Sprintf("%d\n", want) {
+		t.Fatalf("run list -L 500 should return all %d runs: exit %d, stdout %q, stderr %q", want, res.code, res.stdout, res.stderr)
+	}
+	res = invoke("list", "-L", "52", "--json", "databaseId", "--jq", "length")
+	if res.code != 0 || res.stdout != "52\n" {
+		t.Fatalf("run list -L 52: exit %d, stdout %q, stderr %q", res.code, res.stdout, res.stderr)
+	}
 }
 
 func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Client, wantVersion string) {

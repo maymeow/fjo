@@ -41,9 +41,9 @@ func TestRunStatusesMatchPinnedEnum(t *testing.T) {
 func TestListRunsOptionsQuery(t *testing.T) {
 	q := ListRunsOptions{
 		Events: []string{"push", "schedule"}, Statuses: []string{"failure"}, Ref: "refs/heads/main",
-		HeadSHA: "abc", RunNumber: 4, WorkflowID: "ci.yml",
+		HeadSHA: "abc", WorkflowID: "ci.yml",
 	}.query()
-	want := "event=push&event=schedule&head_sha=abc&ref=refs%2Fheads%2Fmain&run_number=4&status=failure&workflow_id=ci.yml"
+	want := "event=push&event=schedule&head_sha=abc&ref=refs%2Fheads%2Fmain&status=failure&workflow_id=ci.yml"
 	if got := q.Encode(); got != want {
 		t.Errorf("query = %s, want %s", got, want)
 	}
