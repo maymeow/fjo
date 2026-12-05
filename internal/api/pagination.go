@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -131,6 +132,18 @@ func List[T any](ctx context.Context, c *Client, path string, query url.Values, 
 
 // listMatching applies the limit after client-side filtering.
 func listMatching[T any](ctx context.Context, c *Client, path string, query url.Values, limit int, match func(T) bool) ([]T, error) {
+	return listPages(ctx, c, path, query, limit, match, decodeArray[T])
+}
+
+func decodeArray[T any](r io.Reader) ([]T, error) {
+	var items []T
+	err := json.NewDecoder(r).Decode(&items)
+	return items, err
+}
+
+// listPages is listMatching for endpoints whose pages are not a bare JSON
+// array: decode extracts the items of one page from the response body.
+func listPages[T any](ctx context.Context, c *Client, path string, query url.Values, limit int, match func(T) bool, decode func(io.Reader) ([]T, error)) ([]T, error) {
 	q := url.Values{}
 	for k, v := range query {
 		q[k] = v
@@ -151,8 +164,8 @@ func listMatching[T any](ctx context.Context, c *Client, path string, query url.
 
 	var out []T
 	err := c.Pages(ctx, full, nil, 0, func(resp *http.Response) (bool, error) {
-		var items []T
-		if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
+		items, err := decode(resp.Body)
+		if err != nil {
 			return true, fjoerr.Wrap(fjoerr.KindGeneral, err, "invalid response from %s", SanitizeURL(resp.Request.URL))
 		}
 		for _, item := range items {

@@ -86,7 +86,7 @@ func newDownloadCmd(f *app.Factory) *cobra.Command {
 			}
 		}
 		ctx := cmd.Context()
-		client, ref, err := resolve(ctx, f, opts.repo)
+		client, ref, err := cmdutil.ResolveClient(ctx, f, opts.repo)
 		if err != nil {
 			return err
 		}

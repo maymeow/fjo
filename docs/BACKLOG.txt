@@ -226,6 +226,16 @@ Decision:
   unused until a command has no cheap probe (Phase 5 Actions); that command
   decides whether a persistent cache is worth adding, and B-9 is reopened
   then.
+- 2026-12-05 (Phase 5a): Decision for the 17-only Actions commands: they
+  decide from the server version or swagger (`Client.Capabilities`), never
+  from a 404 of the real request, because Forgejo 17 also answers 404 for a
+  run or job ID that does not exist. A group is unsupported (exit 15) only
+  when the swagger lacks its endpoints or, without swagger, a verified major
+  (15) lacks them; a 404 with an API error body is "not found" (exit 12).
+  The version table is per group (`Endpoint.Since`), tested against both
+  pinned specs. No persistent cache yet. `run list` and `run view` exist on
+  15 and 17 and call nothing; the first command that calls `Capabilities` is
+  `run jobs` (5c), which measures whether a cache is needed.
 
 ### B-10 — Forgejo Actions API spike
 Type:     question
@@ -1158,7 +1168,7 @@ Decision:
 ### B-59 — Run result model without `conclusion`
 
 Type:     decision
-Status:   open
+Status:   accepted -> §10.2, Phase 5a
 Added:    2026-12-05
 Phase:    Phase 5 (5a)
 
@@ -1182,12 +1192,15 @@ Proposal / options:
   cancelled" in §10.4 and must not be reused for a cancelled run.
 - Recommendation (B-20, gh alternative): A.
 Decision:
--
+- 2026-12-05: Option A, implemented in 5a. `status` is Forgejo's value,
+  `conclusion` is derived by `api.RunConclusion` (empty until finished).
+  `run view --exit-status` exits 1 for a finished run that is not
+  `success` and 0 for a run that is still going.
 
 ### B-60 — Workflow identity
 
 Type:     decision
-Status:   open
+Status:   accepted -> §10, Phase 5a
 Added:    2026-12-05
 Phase:    Phase 5 (5a)
 
@@ -1200,7 +1213,8 @@ Proposal / options:
   <file>` is the only `workflow` subcommand; the missing gh commands are
   listed in docs/compatibility.md with the reason (same as B-55).
 Decision:
--
+- 2026-12-05: Accepted as proposed. `run list --workflow <file>` is sent as
+  `workflow_id`; the missing gh commands are listed in compatibility.md.
 
 ### B-61 — `workflow run` and `return_run_info`
 
@@ -1219,3 +1233,22 @@ Proposal / options:
   confirmation on stderr.
 Decision:
 -
+
+### B-62 — Run identifier on the command line
+
+Type:     decision
+Status:   accepted -> §10, Phase 5a
+Added:    2026-12-05
+Phase:    Phase 5 (5a)
+
+Context:
+- A Forgejo run has a global `id` and a per-repository `index_in_repo`
+  (the number in the web UI). Both are plain integers, so accepting either
+  could silently select a different run.
+Proposal / options:
+- Commands take the global `id` only (`databaseId` in JSON, `ID` column of
+  `run list`); the repository number is `number` in JSON.
+Decision:
+- 2026-12-05: Accepted. Documented in compatibility.md. A `--number` lookup
+  (the API has a `run_number` filter) can be added later without ambiguity.
+

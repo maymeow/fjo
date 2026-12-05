@@ -56,7 +56,7 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       že textový stream neexistuje (iba zip). Overiť na kontajneri 17.0.1.
       Ak plaintext funguje, `run logs --job` ho streamuje priamo a zip sa
       použije iba pre celý beh.
-- [ ] B-59: model výsledku behu. Beh má `status`, ale nemá `conclusion`.
+- [x] B-59: model výsledku behu. Beh má `status`, ale nemá `conclusion`.
       Enum `status` v oboch swaggeroch: `unknown`, `waiting`, `running`,
       `success`, `failure`, `cancelled`, `skipped`, `blocked`. Rozhodnúť
       mapovanie `status` na JSON polia (`status`, `conclusion`) a pre každý
@@ -65,13 +65,13 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       `waiting`, lebo pokrýva aj joby čakajúce na `needs`). Exit kódy `--exit-status` ako gh: 0 success, 1 každý iný
       dokončený výsledok. Exit 2 je v §10.4 „User cancelled“ a nepoužiť ho
       pre zrušený beh.
-- [ ] B-60: identita workflowu. Forgejo nemá objekt workflowu, iba názov
+- [x] B-60: identita workflowu. Forgejo nemá objekt workflowu, iba názov
       súboru (`workflow_id`). Potvrdiť `--workflow <súbor>` ako jediný
       selektor a nepísať príkaz `workflow list/view`.
 - [ ] B-61: `workflow run` a `return_run_info`. Zistiť, či 15 a 17 vracajú
       201 s ID behu. Ak áno, `workflow run --watch` môže sledovať vzniknutý
       beh. Ak nie, vypísať iba potvrdenie (204).
-- [ ] B-9: capability detection je bez cache. Fáza 5 je prvá, čo ju
+- [x] B-9: capability detection je bez cache. Fáza 5 je prvá, čo ju
       potrebuje. Rozhodnúť, či sa pridá trvalá cache, alebo ostane sonda na
       jednu požiadavku (viď 5a).
 - [ ] B-45: `pr checks --watch` a `run watch` zdieľajú polling. Ak sa B-45
@@ -81,46 +81,45 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 
 ## 5a — Capability detection, API vrstva, `run list`, `run view`
 
-- [ ] Capability detection (`internal/api/capabilities.go`, §9.5):
-  - [ ] Polia `ActionsRuns`, `ActionsDispatch`, `ActionsJobs`, `ActionsLogs`,
+- [x] Capability detection (`internal/api/capabilities.go`, §9.5):
+  - [x] Polia `ActionsRuns`, `ActionsDispatch`, `ActionsJobs`, `ActionsLogs`,
         `ActionsRerun`, `ActionsCancel`, `ActionsArtifacts`, `ActionsDelete`
         so skupinami endpointov v `capabilityEndpoints`.
-  - [ ] Dnes `capabilitiesFromVersion` nastaví každú skupinu na `Yes`. Prerobiť
+  - [x] Dnes `capabilitiesFromVersion` nastaví každú skupinu na `Yes`. Prerobiť
         na tabuľku podľa skupiny a verzie: skupiny iba pre 17 sú na 15 `No`,
         nikdy `Yes`. Neoverená verzia dáva `Unknown` (nikdy `No`).
-  - [ ] Testy: swagger 15 a 17 (z fixtures), fallback na verziu 15 a 17,
+  - [x] Testy: swagger 15 a 17 (z fixtures), fallback na verziu 15 a 17,
         neznáma verzia, nedostupný swagger.
-  - [ ] Rozhodnutie B-9: skupinu vyhlásiť za nepodporovanú (exit 15) iba
-        podľa verzie servera alebo swaggeru, alebo keď 404 nesie generické
-        telo routera a nie API chybu. 404 s API chybou je „nenájdené“
-        (exit 12): na 17 vracia `GET /actions/runs/{id}/jobs` 404 aj pre
-        neexistujúci beh. Výsledok zapísať do B-9.
-  - [ ] Testy: zlé ID na 17 = exit 12, chýbajúci endpoint na 15 = exit 15.
-- [ ] `internal/api/actions.go`:
-  - [ ] Endpointy zaregistrovať v `endpoints.go`, aby ich overil swagger test.
-  - [ ] Modely `ActionRun`, `ListRunsOptions` (`event`, `status`, `ref`,
+  - [x] Rozhodnutie B-9 (zapísané v BACKLOG): skupinu vyhlásiť za
+        nepodporovanú (exit 15) iba podľa verzie servera alebo swaggeru.
+        404 s API chybou je „nenájdené“ (exit 12): na 17 vracia
+        `GET /actions/runs/{id}/jobs` 404 aj pre neexistujúci beh. Príkazy
+        17-only ho použijú od 5c.
+- [x] `internal/api/actions.go`:
+  - [x] Endpointy zaregistrovať v `endpoints.go`, aby ich overil swagger test.
+  - [x] Modely `ActionRun`, `ListRunsOptions` (`event`, `status`, `ref`,
         `head_sha`, `run_number`, `workflow_id`), `ListRuns` so stránkovaním
         (`api.List`, B-13), `GetRun`.
-  - [ ] Odvodenie výsledku zo `status` (B-59) v jednej funkcii, s tabuľkou
+  - [x] Odvodenie výsledku zo `status` (B-59) v jednej funkcii, s tabuľkou
         stavov a testom na neznámy stav (zobraziť ako je, nepadnúť).
-- [ ] Normalizovaný JSON model (§10.2), názvy polí podľa gh tam, kde to dáva
+- [x] Normalizovaný JSON model (§10.2), názvy polí podľa gh tam, kde to dáva
       zmysel: `databaseId`, `number`, `displayTitle`, `name` (súbor workflowu),
       `event`, `status`, `conclusion`, `headSha`, `headBranch`, `url`,
       `createdAt`, `startedAt`, `updatedAt`, `actor{login}`, `needApproval`.
       Golden testy na schému. Odchýlky od gh zapísať do compatibility.md.
-- [ ] `run list`: `-L/--limit` (default 20), `-e/--event`, `-s/--status`,
+- [x] `run list`: `-L/--limit` (default 20), `-e/--event`, `-s/--status`,
       `-b/--branch` (`ref`), `-w/--workflow` (súbor), `-c/--commit`
       (`head_sha`), `--json/--jq/--template`. Tabuľka v TTY: Status, Title,
       Workflow, Branch, Event, ID, Elapsed. Bez TTY TSV. Prázdny výsledok
       sa hlási na stderr.
-- [ ] `run view [<run-id>]`: bez ID v TTY výber z posledných behov, bez TTY
+- [x] `run view [<run-id>]`: bez ID v TTY výber z posledných behov, bez TTY
       usage chyba (exit 10). Flagy `-w/--web`, `--json/--jq/--template`,
       `--exit-status` (podľa B-59). Výpis zhrnutia behu. Zoznam jobov a
       krokov sa na 17 pridá v 5c.
-- [ ] Číslo vs ID: príkazy berú `run_id` (`id`). Rozhodnúť a zdokumentovať,
-      či sa akceptuje aj `index_in_repo` (číslo behu v repozitári) a ako sa
-      rozlíšia.
-- [ ] Testy: httptest (filtre, stránkovanie, neznámy stav, prázdny zoznam,
+- [x] Číslo vs ID: príkazy berú iba `run_id` (`id`); číslo behu v
+      repozitári (`index_in_repo`) je JSON pole `number` a na príkazovom
+      riadku sa neprijíma (B-62).
+- [x] Testy: httptest (filtre, stránkovanie, neznámy stav, prázdny zoznam,
       404 = exit 12), integrácia 15 a 17 (beh vytvorený workflowom bez
       runnera ostane `waiting`).
 
@@ -183,7 +182,9 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
         `release download` (`cmdutil`), nekopírovať.
 - [ ] Testy: stream veľkého logu s meraním alokácií, path traversal v zipe,
       zip bomb, prerušenie nenechá čiastočný súbor, job bez behu, 15 = exit 15,
-      integrácia 17.
+      integrácia 17. Rozhodnutie B-9 (5a) sa tu overí dvoma testami: zlé ID
+      na 17 = exit 12, chýbajúci endpoint na 15 = exit 15; `run jobs` je prvý
+      príkaz, ktorý volá `Capabilities`.
 
 ---
 

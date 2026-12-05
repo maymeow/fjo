@@ -26,14 +26,17 @@ func TestEndpointsExistInPinnedSpecs(t *testing.T) {
 		if err := json.Unmarshal(data, &spec); err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
+		major, ok := majorVersion(strings.TrimPrefix(filepath.Base(f), "forgejo-v"))
+		if !ok {
+			t.Fatalf("%s: cannot read the major version from the file name", f)
+		}
 		for _, e := range Endpoints() {
-			ops, ok := spec.Paths[e.Path]
-			if !ok {
-				t.Errorf("%s: path %s not in spec", filepath.Base(f), e.Path)
-				continue
-			}
-			if _, ok := ops[strings.ToLower(e.Method)]; !ok {
+			_, present := spec.Paths[e.Path][strings.ToLower(e.Method)]
+			switch {
+			case e.ExistsIn(major) && !present:
 				t.Errorf("%s: %s %s not in spec", filepath.Base(f), e.Method, e.Path)
+			case !e.ExistsIn(major) && present:
+				t.Errorf("%s: %s %s is in the spec but declared since Forgejo %d", filepath.Base(f), e.Method, e.Path, e.Since)
 			}
 		}
 	}

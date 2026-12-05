@@ -720,3 +720,50 @@ path separators, `..` or control characters are refused, and on Windows
 also reserved device names such as `CON` or `NUL`. The token is sent only to
 the Forgejo instance; downloads from other hosts, including redirects to
 external storage, go without it. Progress is shown on stderr in a terminal.
+
+## Actions runs
+
+Forgejo Actions runs are available on Forgejo 15 and 17. Both commands accept
+`-R, --repo [HOST/]OWNER/REPO`, `--json`, `--jq`, `--template` and
+`--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
+`success`, `failure`, `cancelled`, `skipped`, `blocked`, `unknown`) and has
+no separate conclusion. fjo derives `conclusion` from `status`: it is empty
+until the run has finished and then equals the final status.
+
+Commands take the run ID, which is the `ID` column of `fjo run list` and the
+`databaseId` JSON field. It is not the per-repository run number shown in
+the web interface; that number is the `number` JSON field.
+
+### `fjo run list`
+
+```bash
+fjo run list
+fjo run list -b main -s failure -L 5
+fjo run list -w ci.yml -e push --json databaseId,status,conclusion,headBranch
+```
+
+Lists recent runs, newest first. `-L, --limit` defaults to 20.
+`-e, --event` and `-s, --status` can be repeated. `-b, --branch` takes a
+branch name or a full ref such as `refs/tags/v1`. `-w, --workflow` takes the
+workflow file name, for example `ci.yml`, because Forgejo has no other
+workflow identifier. `-c, --commit` takes a full commit SHA. On a terminal
+the table shows the status (the conclusion once a run has finished), title,
+workflow, branch, event, ID and elapsed time; elsewhere it is tab-separated
+without a header.
+
+### `fjo run view [<run-id>]`
+
+```bash
+fjo run view 42
+fjo run view 42 --exit-status
+fjo run view 42 --json status,conclusion --jq .conclusion
+fjo run view --web
+```
+
+Shows the summary of one run. On a terminal without a run ID, fjo lists the
+ten most recent runs and asks you to pick one; without a terminal the run ID
+is required (exit 10). `-w, --web` opens the run in a browser.
+`--exit-status` exits with status 1 when the run has finished without
+success (failure, cancelled or skipped); a run that is still going exits with
+0 because it has no result yet. A run that does not exist exits with code 12.
+

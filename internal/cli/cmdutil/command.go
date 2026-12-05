@@ -5,14 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/browser"
 	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/output"
+	"github.com/maymeow/fjo/internal/reporef"
 )
 
 // AddRepoFlag registers -R/--repo with the gh wording.
@@ -66,4 +69,26 @@ func OpenBrowser(f *app.Factory, u string) error {
 // server text fits in one table cell or header line.
 func OneLine(s string) string {
 	return output.Sanitize(strings.Join(strings.Fields(s), " "))
+}
+
+// ResolveClient resolves the repository selected by -R or the current git
+// remotes and returns the API client for its host.
+func ResolveClient(ctx context.Context, f *app.Factory, repo string) (*api.Client, reporef.Ref, error) {
+	ref, err := f.ResolveRepo(ctx, repo)
+	if err != nil {
+		return nil, ref, err
+	}
+	client, _, err := f.ClientFor(ref.Host)
+	return client, ref, err
+}
+
+// OpenServerURL opens a URL Forgejo returned (such as html_url), refusing
+// anything that is not a plain http(s) URL because the value comes from the
+// server. what names the object in the error message.
+func OpenServerURL(f *app.Factory, link, what string) error {
+	u, err := url.Parse(link)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return fjoerr.New(fjoerr.KindGeneral, "Forgejo did not return a valid browser URL for the %s", what)
+	}
+	return OpenBrowser(f, u.String())
 }
