@@ -37,7 +37,7 @@ var RunFields = []string{
 func NewRun(r api.ActionRun) Run {
 	return Run{
 		DatabaseID: r.ID, Number: r.IndexInRepo, DisplayTitle: r.Title, Name: r.WorkflowID,
-		Event: r.Event, Status: r.Status, Conclusion: api.RunConclusion(r.Status),
+		Event: r.EventName(), Status: r.Status, Conclusion: api.RunConclusion(r.Status),
 		HeadSha: r.CommitSHA, HeadBranch: r.PrettyRef, URL: r.HTMLURL,
 		CreatedAt: r.Created, StartedAt: setTime(r.Started), UpdatedAt: r.Updated,
 		Actor: User{Login: r.TriggerUser.Login}, NeedApproval: r.NeedApproval,
