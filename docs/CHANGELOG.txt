@@ -27,7 +27,9 @@ Added:
   `{total_count, workflow_runs}`, not an array, and Forgejo sends no `Link`
   header for it, so `ListRuns` pages by `page` number until the limit, the
   reported total or an empty page (review of PR 38 found the first version
-  stopped after one page). A page that repeats a run ID is an error.
+  stopped after one page). Runs seen before are skipped, because a run
+  created mid-listing shifts later pages by one; a non-empty page with
+  nothing new is an error (server ignores `page`).
 - `fjo run list` and `fjo run view` (internal/cli/run) with the JSON model
   `output.Run`, unit tests, a golden JSON file and an integration test
   (test/integration/runs_test.go) on Forgejo 15.0.11 and 17.0.1.

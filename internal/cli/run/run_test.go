@@ -174,6 +174,28 @@ func TestListRefusesAServerThatIgnoresThePageNumber(t *testing.T) {
 	}
 }
 
+func TestListSurvivesARunCreatedWhileListing(t *testing.T) {
+	ids := []int{5, 4, 3, 2, 1}
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if err != nil || page < 1 {
+			t.Errorf("page = %q", r.URL.Query().Get("page"))
+		}
+		var runs []string
+		for _, id := range ids[min((page-1)*2, len(ids)):min(page*2, len(ids))] {
+			runs = append(runs, runJSON(id, "success"))
+		}
+		fmt.Fprintf(w, `{"total_count":%d,"workflow_runs":[%s]}`, len(ids), strings.Join(runs, ","))
+		if page == 1 {
+			ids = append([]int{6}, ids...)
+		}
+	}
+	got := run(t, handler, false, "list", "-L", "100", "--json", "databaseId", "--jq", "[.[].databaseId] | join(\",\")")
+	if got.code != 0 || got.stdout != "5,4,3,2,1\n" {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestListKeepsGoingWhenTheServerSendsNoTotal(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") == "1" {

@@ -126,12 +126,17 @@ func (c *Client) ListRuns(ctx context.Context, owner, repo string, options ListR
 		if err := c.JSON(ctx, epListRuns.Method, path+"?"+query.Encode(), nil, &body); err != nil {
 			return nil, err
 		}
+		added := 0
 		for _, run := range body.WorkflowRuns {
 			if seen[run.ID] {
-				return nil, fjoerr.New(fjoerr.KindGeneral, "server returned run %d twice while listing %s/%s runs", run.ID, owner, repo)
+				continue // a run created mid-listing shifts later pages by one
 			}
 			seen[run.ID] = true
 			runs = append(runs, run)
+			added++
+		}
+		if added == 0 && len(body.WorkflowRuns) > 0 {
+			return nil, fjoerr.New(fjoerr.KindGeneral, "server returned run %d twice while listing %s/%s runs", body.WorkflowRuns[0].ID, owner, repo)
 		}
 		switch {
 		case limit > 0 && len(runs) >= limit:
