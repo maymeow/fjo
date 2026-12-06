@@ -9,6 +9,7 @@ import (
 	"time"
 )
 
+// PullBranch describes the head or base branch of a pull request.
 type PullBranch struct {
 	Label string      `json:"label"`
 	Ref   string      `json:"ref"`
@@ -16,6 +17,7 @@ type PullBranch struct {
 	Repo  *Repository `json:"repo"`
 }
 
+// Owner returns the repository owner for b, falling back to the label prefix.
 func (b PullBranch) Owner() string {
 	if b.Repo != nil {
 		if owner, _, ok := strings.Cut(b.Repo.FullName, "/"); ok {
@@ -29,6 +31,7 @@ func (b PullBranch) Owner() string {
 	return owner
 }
 
+// PullRequest is a pull request returned by the Forgejo API.
 type PullRequest struct {
 	Number       int        `json:"number"`
 	Title        string     `json:"title"`
@@ -56,13 +59,16 @@ type PullRequest struct {
 	MergedAt     *time.Time `json:"merged_at"`
 }
 
+// IsMerged reports whether p has been merged.
 func (p PullRequest) IsMerged() bool { return p.Merged || (p.MergedAt != nil && !p.MergedAt.IsZero()) }
 
+// IsDraft reports whether p is marked as a draft or carries a WIP title prefix.
 func (p PullRequest) IsDraft() bool {
 	title := strings.ToUpper(p.Title)
 	return p.Draft || strings.HasPrefix(title, "WIP:") || strings.HasPrefix(title, "[WIP]")
 }
 
+// AssignedTo reports whether login is among p's assignees (case-insensitive).
 func (p PullRequest) AssignedTo(login string) bool {
 	for _, user := range p.Assignees {
 		if strings.EqualFold(user.Login, login) {
@@ -72,12 +78,14 @@ func (p PullRequest) AssignedTo(login string) bool {
 	return p.Assignee != nil && strings.EqualFold(p.Assignee.Login, login)
 }
 
+// PullSearch holds filter parameters for ListPulls.
 type PullSearch struct {
 	State, Author, Assignee, Base, Head, HeadOwner string
 	Labels                                         []int64
 	Draft                                          bool
 }
 
+// ListPulls returns pull requests in owner/repo matching s, up to limit.
 func (c *Client) ListPulls(ctx context.Context, owner, repo string, s PullSearch, limit int) ([]PullRequest, error) {
 	q := url.Values{}
 	state := s.State
@@ -123,6 +131,7 @@ func (c *Client) ListPulls(ctx context.Context, owner, repo string, s PullSearch
 	})
 }
 
+// GetPull fetches a single pull request by number.
 func (c *Client) GetPull(ctx context.Context, owner, repo string, number int) (*PullRequest, error) {
 	var pr PullRequest
 	err := c.JSON(ctx, epGetPull.Method, epGetPull.Expand(owner, repo, strconv.Itoa(number)), nil, &pr)
@@ -150,14 +159,17 @@ func (c *Client) PullDiff(ctx context.Context, owner, repo string, number int, p
 	return resp.Body, nil
 }
 
+// PullFile is a file changed by a pull request.
 type PullFile struct {
 	Name string `json:"filename"`
 }
 
+// ListPullFiles returns all files changed by a pull request.
 func (c *Client) ListPullFiles(ctx context.Context, owner, repo string, number int) ([]PullFile, error) {
 	return List[PullFile](ctx, c, epPullFiles.Expand(owner, repo, strconv.Itoa(number)), nil, 0)
 }
 
+// CommitStatus is a single status check reported on a commit.
 type CommitStatus struct {
 	ID          int64      `json:"id"`
 	Context     string     `json:"context"`
@@ -168,6 +180,7 @@ type CommitStatus struct {
 	UpdatedAt   *time.Time `json:"updated_at"`
 }
 
+// ListCommitStatuses returns all status checks reported for sha.
 func (c *Client) ListCommitStatuses(ctx context.Context, owner, repo, sha string) ([]CommitStatus, error) {
 	return List[CommitStatus](ctx, c, epCommitStatuses.Expand(owner, repo, sha), nil, 0)
 }

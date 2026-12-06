@@ -18,7 +18,7 @@ Verified by the B-10 spike (IMPLEMENTATION §5.7):
 |---|---|---|
 | List and view workflow runs | yes | yes |
 | Dispatch a workflow (`workflow run`) | yes | yes |
-| List jobs, run/job logs (zip), rerun, cancel, delete run, artifacts | no | yes |
+| List jobs, job logs (plain text), run logs (zip), rerun, cancel, delete run, artifacts | no | yes |
 | List/view workflows, enable/disable a workflow | no | no |
 
 ## GitHub CLI (gh) compatibility policy
@@ -148,7 +148,9 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh release upload/delete-asset` | same | done (Phase 4c) |
 | `gh release download` | same | done (Phase 4d) |
 | `gh run list/view` | same | done (Phase 5a), with differences below |
-| `gh run watch/rerun/cancel/delete/download`, `gh workflow run` | same | planned (Phase 5b-5e); rerun, cancel, delete and download need Forgejo 17 |
+| `gh run watch`, `gh workflow run` | same | done (Phase 5b), with differences below |
+| `gh run view --job/--log`, `gh run view` jobs | `run jobs`, `run logs`, jobs in `run view` | done (Phase 5c), Forgejo 17 only, with differences below |
+| `gh run rerun/cancel/delete/download` | same | planned (Phase 5d-5e); all need Forgejo 17 |
 | `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
 | `gh org`, `gh ssh-key`, `gh secret`, `gh variable` | same | planned (Phase 6) |
 | `gh label` | same | idea (BACKLOG B-22) |
@@ -310,6 +312,37 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
   success, including cancelled and skipped (gh also uses a plain 1). It exits
   with 0 while the run is still going. Exit code 2 stays reserved for "user
   cancelled" (see Exit codes).
-- The Forgejo run object has no workflow display name, attempt number or job
-  list, so `run view` shows no jobs yet. Jobs, logs, rerun, cancel, delete
-  and artifacts need Forgejo 17 and arrive in later releases.
+- `run watch` shows the run status only. gh also redraws the jobs and steps,
+  but Forgejo 15 has no job API and Forgejo has no log stream. It polls
+  `GET /actions/runs/{id}`; `--interval` is at least 1 s. gh's `--compact` is
+  not implemented. Without `--exit-status` the exit code is 0 for every
+  finished run, as in gh. `--timeout` (exit 16) is an fjo addition, and a run
+  that needs approval ends the watch with exit 1 because it cannot be
+  approved through the API.
+- `workflow run` takes the workflow file name only, not a workflow ID or
+  display name. Workflow inputs are strings (`-f`, `-F`, `--json`); `-F`
+  does not guess types and reads `@file` and `@-` like `fjo api`. Without
+  `--ref` it uses the default branch of the repository. It prints the new
+  run's ID to stdout. `--json` is a switch as in gh: it reads the inputs as
+  one JSON object of strings from stdin.
+- The Forgejo run object has no workflow display name or attempt number. Jobs
+  and logs need Forgejo 17: `run view` lists the jobs there (steps only with
+  `--json jobs`, or `run jobs --json steps`) and shows a note on Forgejo 15, `run jobs` and `run logs` exit with code 15 on
+  Forgejo 15. Rerun, cancel, delete and artifacts also need Forgejo 17 and
+  arrive in later releases.
+- gh has no `run jobs`; `gh run view --json jobs` is the equivalent and
+  works in `fjo run view` too. A job has `databaseId`, `name`, `status`,
+  `conclusion`, `attempt`, `needs`, `runsOn`, `url` and `steps`; a step has
+  `number`, `name`, `status`, `conclusion`, `startedAt` and `completedAt`.
+  There is no job-level `startedAt`/`completedAt`, because the Forgejo job
+  has no times, only its steps do.
+- `run logs` replaces `gh run view --log`. With `--job` it prints one job's
+  log (`--step`, `--attempt` and `--grep` are done by the server); without it
+  fjo saves the ZIP archive of the whole run or unpacks it with `--dir`,
+  instead of printing all logs to the terminal. The log lines begin with a
+  timestamp that Forgejo adds. There is no `--log-failed`; use
+  `fjo run jobs --json` to find the failed job and read its log. `-q` means
+  `--grep` here, not `--jq` as in the other commands, because `run logs` has
+  no JSON output.
+- Logs shown on a terminal are filtered for escape sequences (see
+  commands.md); gh prints them as they are.

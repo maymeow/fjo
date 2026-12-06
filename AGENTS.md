@@ -6,7 +6,7 @@ Instructions for AI coding agents working on `fjo`.
 
 - `fjo` is a Go CLI (module `github.com/maymeow/fjo`); the entry point is `cmd/fjo`.
 - All application code lives under `internal/` (`api`, `cli/...`, `config`, `git`, `iostreams`, `output`, ...).
-- `tools/fmtwrite` is a separate Go module holding a custom golangci-lint plugin. It is not part of the `fjo` build.
+- `tools/fmtwrite` and `tools/termsanitize` are separate Go modules holding custom golangci-lint plugins. They are not part of the `fjo` build.
 
 ## Commands
 
@@ -31,9 +31,10 @@ Instructions for AI coding agents working on `fjo`.
 
 ## Shared helpers
 
-- Helpers used by more than one command package live in `internal/cli/cmdutil` (`AddRepoFlag`, `JSONOptions`, `TableOptions`, `Page`, `OpenBrowser`, `OneLine`, ...); formatting helpers live in `internal/output`. Check both before writing a new helper.
+- Helpers used by more than one command package live in `internal/cli/cmdutil` (`AddRepoFlag`, `JSONOptions`, `TableOptions`, `Page`, `OpenBrowser`, `OneLine`, `ReadBody`, `ResolveMilestoneID`, `ResolveUserLogins`, ...); formatting helpers live in `internal/output`. Check both before writing a new helper.
 - Do not create a new command package by copying an existing one. Start from the shared helpers and add only what is specific to the new commands.
-- `TestNoDuplicateFunctions` (`internal/cli/duplicates_test.go`) fails when two functions in `internal/` have identical bodies. Move the helper to a shared package instead. Only when the functions must stay separate, add them to `allowedDuplicates` with a comment giving the reason.
+- `forbidigo` rejects direct `output.WriteOptions`, `output.TableOptions`, `output.ResolvePager`, and `os.{Stdout,Stderr,Stdin,Getenv,LookupEnv}` use in command packages outside `cmdutil`.
+- `TestNoDuplicateFunctions` (`internal/cli/duplicates_test.go`) fails when two functions in `internal/` have identical bodies (ignoring local variable and parameter names). Move the helper to a shared package instead. Only when the functions must stay separate, add them to `allowedDuplicates` with a comment giving the reason.
 
 ## Writing output and data
 
@@ -43,6 +44,7 @@ Instructions for AI coding agents working on `fjo`.
   - `io.Copy(dst, src)` and check the error,
   - a `bufio.Writer` (`fmt.Fprintf(bw, ...)` is allowed) followed by a checked `bw.Flush()`.
 - The `fmtwrite` linter enforces this. Test files are exempt (fake HTTP servers in tests may use `fmt.Fprint(w, ...)`).
+- Wrap server-provided strings from `internal/api` in `cmdutil.OneLine` or `output.Sanitize` before writing them to CLI output. The `termsanitize` linter enforces this in `internal/cli/`.
 
 ## Lint rules to keep in mind
 
@@ -71,9 +73,9 @@ Instructions for AI coding agents working on `fjo`.
 - **No workaround or "slop" comments:** Never leave `TODO`, `FIXME`, `HACK`, `WORKAROUND` or `TEMP` comments (enforced by godox), nor comments justifying anti-patterns, temporary fixes or race conditions. Fix the root cause or handle errors properly; record unfinished work in `docs/BACKLOG.txt`.
 - **No commented-out code:** Never leave dead or commented-out code in any file (enforced by gocritic `commentedOutCode`).
 - **Allowed comments:** Apart from the "why" comments above, only these are allowed:
-  - GoDoc comments directly above exported types, constants, variables, interfaces and functions, starting with the name (`// Client talks to ...`); required for every exported identifier,
+  - GoDoc comments directly above exported types, constants, variables, interfaces and functions, starting with the name (`// Client talks to ...`); required for every exported identifier (enforced by godoclint),
   - doc comments above unexported functions and types when their contract is not obvious from the name and signature (same `// name ...` form),
-  - package comments above the `package` clause (`// Package api implements ...`),
+  - package comments above the `package` clause (`// Package api implements ...`) (enforced by godoclint),
   - compiler directives (`//go:build`, `//go:generate`, `//go:embed`),
   - `//nolint:<linter> // <reason>`,
   - `// want ...` annotations in analyzer testdata (`tools/*/testdata`).
