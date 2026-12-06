@@ -25,6 +25,7 @@ type Run struct {
 	UpdatedAt    time.Time  `json:"updatedAt"`
 	Actor        User       `json:"actor"`
 	NeedApproval bool       `json:"needApproval"`
+	Jobs         []Job      `json:"jobs"`
 }
 
 // RunFields lists the selectable fields for run JSON output.
@@ -33,11 +34,14 @@ var RunFields = []string{
 	"name", "needApproval", "number", "startedAt", "status", "updatedAt", "url",
 }
 
+// RunViewFields adds the jobs of a run, which only run view can fetch.
+var RunViewFields = append(append([]string(nil), RunFields...), "jobs")
+
 // NewRun converts a Forgejo workflow run into its stable JSON schema.
 func NewRun(r api.ActionRun) Run {
 	return Run{
 		DatabaseID: r.ID, Number: r.IndexInRepo, DisplayTitle: r.Title, Name: r.WorkflowID,
-		Event: r.Event, Status: r.Status, Conclusion: api.RunConclusion(r.Status),
+		Event: r.EventName(), Status: r.Status, Conclusion: api.RunConclusion(r.Status),
 		HeadSha: r.CommitSHA, HeadBranch: r.PrettyRef, URL: r.HTMLURL,
 		CreatedAt: r.Created, StartedAt: setTime(r.Started), UpdatedAt: r.Updated,
 		Actor: User{Login: r.TriggerUser.Login}, NeedApproval: r.NeedApproval,

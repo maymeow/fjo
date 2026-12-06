@@ -80,6 +80,7 @@ type Error struct {
 	Silent bool
 }
 
+// Error returns the combined message and underlying error text.
 func (e *Error) Error() string {
 	switch {
 	case e.Message != "" && e.Err != nil:
@@ -93,6 +94,7 @@ func (e *Error) Error() string {
 	}
 }
 
+// Unwrap returns the underlying error for errors.Is and errors.As.
 func (e *Error) Unwrap() error { return e.Err }
 
 // New returns a classified error with a formatted message.

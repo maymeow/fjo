@@ -3,19 +3,14 @@ package release
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -243,34 +238,6 @@ func parseChecksumLine(line string) (string, []byte, bool) {
 	return name, sum, true
 }
 
-// safeAssetName rejects server-supplied names that are not a plain file
-// name. On Windows it also rejects reserved device names and characters.
-func safeAssetName(name string, windows bool) error {
-	bad := name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) ||
-		strings.ContainsFunc(name, unicode.IsControl) || filepath.IsAbs(name)
-	if windows && !bad {
-		stem, _, _ := strings.Cut(name, ".")
-		bad = strings.ContainsAny(name, `<>:"|?*`) || strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") ||
-			isReservedWindowsName(strings.TrimRight(stem, " "))
-	}
-	if bad {
-		return fjoerr.New(fjoerr.KindGeneral, "refusing to download asset with unsafe name %q", name)
-	}
-	return nil
-}
-
-func isReservedWindowsName(stem string) bool {
-	upper := strings.ToUpper(stem)
-	switch upper {
-	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
-		return true
-	}
-	if len(upper) == 4 && (strings.HasPrefix(upper, "COM") || strings.HasPrefix(upper, "LPT")) {
-		return upper[3] >= '0' && upper[3] <= '9'
-	}
-	return false
-}
-
 // downloader writes release files to disk or standard output.
 type downloader struct {
 	f         *app.Factory
@@ -284,7 +251,7 @@ func (d *downloader) download(ctx context.Context, target downloadTarget) error 
 	case "-":
 		return d.toStdout(ctx, target)
 	case "":
-		if err := safeAssetName(target.name, runtime.GOOS == "windows"); err != nil {
+		if err := cmdutil.SafeFileName(target.name, runtime.GOOS == "windows"); err != nil {
 			return err
 		}
 		return d.toFile(ctx, target, d.opts.dir, target.name)
@@ -301,117 +268,27 @@ func (d *downloader) toStdout(ctx context.Context, target downloadTarget) error 
 	return d.verify(target, result)
 }
 
-// toFile streams into a temporary file in dir and renames it only after
-// the size and checksum match, so no partial or corrupt file ever has the
-// final name. os.Root keeps every path inside dir, even through symlinks.
-func (d *downloader) toFile(ctx context.Context, target downloadTarget, dir, name string) (err error) {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return fjoerr.Wrap(fjoerr.KindGeneral, err, "create directory %s", dir)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return fjoerr.Wrap(fjoerr.KindGeneral, err, "open directory %s", dir)
-	}
-	defer func() { err = fjoerr.JoinCleanup(err, root.Close()) }()
-	exists, err := d.checkExisting(root, name)
-	if err != nil || exists {
-		return err
-	}
-	temporary, err := temporaryDownloadName()
-	if err != nil {
-		return err
-	}
-	file, err := root.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return fjoerr.Wrap(fjoerr.KindGeneral, err, "create a temporary file in %s", dir)
-	}
-	result, err := d.fetch(ctx, target, file)
-	if err == nil {
-		err = d.verify(target, result)
-	}
-	if err == nil {
-		err = wrapWriteErr(file.Sync(), name)
-	}
-	err = errors.Join(err, wrapWriteErr(file.Close(), name))
-	if err == nil {
-		err = d.place(root, temporary, name)
-	}
-	if err != nil {
-		return fjoerr.JoinCleanup(err, root.Remove(temporary))
-	}
-	return nil
-}
-
-// checkExisting applies --clobber and --skip-existing (B-54); it reports
-// true when the file exists and should be skipped.
-func (d *downloader) checkExisting(root *os.Root, name string) (bool, error) {
-	_, err := root.Lstat(name)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
-	case err != nil:
-		return false, fjoerr.Wrap(fjoerr.KindGeneral, err, "check %s", name)
-	case d.opts.skipExisting:
-		if d.f.IO.IsStderrTTY() {
-			fmt.Fprintf(d.f.IO.ErrOut, "Skipped %s: file exists\n", output.Sanitize(name))
-		}
-		return true, nil
-	case d.opts.clobber:
-		return false, nil
-	default:
-		return false, fjoerr.New(fjoerr.KindConflict, "%s already exists", output.Sanitize(name)).
-			WithHint("use --clobber to overwrite it or --skip-existing to keep it")
-	}
-}
-
-// place renames the finished download to its final name. Without
-// --clobber it checks again, because the file may have appeared during
-// the transfer.
-func (d *downloader) place(root *os.Root, temporary, name string) error {
-	if !d.opts.clobber {
-		if _, err := d.checkExisting(root, name); err != nil {
+// toFile saves the download through cmdutil.SaveFile, so no partial or
+// corrupt file ever has the final name: the size and checksum are verified
+// before the rename.
+func (d *downloader) toFile(ctx context.Context, target downloadTarget, dir, name string) error {
+	existing := cmdutil.ExistingFromFlags(d.opts.clobber, d.opts.skipExisting)
+	saved, err := cmdutil.SaveFile(dir, name, existing, func(w io.Writer) error {
+		result, err := d.fetch(ctx, target, w)
+		if err != nil {
 			return err
 		}
+		return d.verify(target, result)
+	})
+	if err == nil && !saved && d.f.IO.IsStderrTTY() {
+		fmt.Fprintf(d.f.IO.ErrOut, "Skipped %s: file exists\n", output.Sanitize(name))
 	}
-	if err := root.Rename(temporary, name); err != nil {
-		return fjoerr.Wrap(fjoerr.KindGeneral, err, "save %s", name)
-	}
-	return nil
-}
-
-func temporaryDownloadName() (string, error) {
-	random := make([]byte, 6)
-	if _, err := rand.Read(random); err != nil {
-		return "", fjoerr.Wrap(fjoerr.KindGeneral, err, "generate a temporary file name")
-	}
-	return ".fjo-download-" + hex.EncodeToString(random) + ".part", nil
+	return err
 }
 
 type fetchResult struct {
 	size   int64
 	digest []byte
-}
-
-// errWriter remembers write errors so they can be told apart from
-// network errors during the copy.
-type errWriter struct {
-	w   io.Writer
-	err error
-}
-
-func (e *errWriter) Write(b []byte) (int, error) {
-	n, err := e.w.Write(b)
-	if err != nil {
-		e.err = err
-	}
-	return n, err
-}
-
-func wrapWriteErr(err error, name string) error {
-	if err == nil {
-		return nil
-	}
-	return fjoerr.Wrap(fjoerr.KindGeneral, err, "write %s", name)
 }
 
 func (d *downloader) fetch(ctx context.Context, target downloadTarget, w io.Writer) (result fetchResult, err error) {
@@ -425,13 +302,13 @@ func (d *downloader) fetch(ctx context.Context, target downloadTarget, w io.Writ
 		total = resp.ContentLength
 	}
 	hash := sha256.New()
-	dst := &errWriter{w: w}
+	dst := cmdutil.NewErrWriter(w)
 	progress := newProgress(d.f, resp.Body, "Downloading", "Downloaded", target.name, total)
 	result.size, err = io.Copy(io.MultiWriter(dst, hash), progress.reader())
 	progress.finish(err == nil, d.verifiedNote(target, hash.Sum(nil)))
 	switch {
-	case dst.err != nil:
-		return result, wrapWriteErr(dst.err, target.name)
+	case dst.Err() != nil:
+		return result, cmdutil.WriteError(dst.Err(), target.name)
 	case ctx.Err() != nil:
 		return result, ctx.Err()
 	case err != nil:

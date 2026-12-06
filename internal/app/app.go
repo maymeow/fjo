@@ -4,10 +4,12 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/maymeow/fjo/internal/browser"
 	"github.com/maymeow/fjo/internal/build"
@@ -37,6 +39,9 @@ type Factory struct {
 	// Credentials overrides the credential manager (tests); nil means the
 	// OS keyring plus the opt-in file store in the config directory.
 	Credentials *credentials.Manager
+	// Wait pauses between two polls of a watch command; nil sleeps on a
+	// timer (tests replace it to run without delays).
+	Wait func(ctx context.Context, d time.Duration) error
 	// GitDir is the directory git commands run in; "" means the current
 	// working directory (tests point it at a temporary repository).
 	GitDir string

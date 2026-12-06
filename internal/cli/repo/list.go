@@ -128,17 +128,13 @@ func runList(ctx context.Context, f *app.Factory, o listOptions, owner string) e
 		for i := range repos {
 			items[i] = output.NewRepository(&repos[i])
 		}
-		return o.json.Write(ctx, f.IO.Out, items, output.WriteOptions{
-			TTY:   f.IO.IsStdoutTTY(),
-			Color: f.IO.ColorEnabled(),
-			Width: f.IO.TerminalWidth(),
-		})
+		return o.json.Write(ctx, f.IO.Out, items, cmdutil.JSONOptions(f))
 	}
 
 	tty := f.IO.IsStdoutTTY()
 	if len(repos) == 0 {
 		if tty {
-			fmt.Fprintf(f.IO.ErrOut, "No repositories match your search in @%s\n", who.Login)
+			fmt.Fprintf(f.IO.ErrOut, "No repositories match your search in @%s\n", cmdutil.OneLine(who.Login))
 		}
 		return nil
 	}
@@ -163,24 +159,11 @@ func runList(ctx context.Context, f *app.Factory, o listOptions, owner string) e
 	table := &output.Table{Headers: []string{"NAME", "DESCRIPTION", "INFO", "UPDATED"}, Rows: rows}
 	write := func(w io.Writer) error {
 		if tty {
-			fmt.Fprintf(w, "\nShowing %d of %d repositories in @%s\n\n", len(repos), total, who.Login)
+			fmt.Fprintf(w, "\nShowing %d of %d repositories in @%s\n\n", len(repos), total, cmdutil.OneLine(who.Login))
 		}
-		return table.Print(w, output.TableOptions{
-			TTY:   tty,
-			Width: f.IO.TerminalWidth(),
-			Color: f.IO.ColorEnabled(),
-		})
+		return table.Print(w, cmdutil.TableOptions(f))
 	}
-	pager := output.ResolvePager(f.Getenv, configPager(f))
-	return pager.Run(ctx, f.IO.Out, f.IO.ErrOut, output.PagerOptions{Disabled: o.noPager}, write)
-}
-
-func configPager(f *app.Factory) string {
-	cfg, err := f.Config()
-	if err != nil || cfg == nil {
-		return ""
-	}
-	return cfg.Defaults.Pager
+	return cmdutil.Page(ctx, f, o.noPager, write)
 }
 
 func info(r *api.Repository) string {

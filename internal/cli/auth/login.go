@@ -164,9 +164,9 @@ func runLogin(cmd *cobra.Command, f *app.Factory, o loginOptions) error {
 
 	w := f.IO.ErrOut
 	if version != "" {
-		fmt.Fprintf(w, "✓ Logged in to %s account %s (Forgejo %s)\n", host, user.Login, version)
+		fmt.Fprintf(w, "✓ Logged in to %s account %s (Forgejo %s)\n", host, cmdutil.OneLine(user.Login), cmdutil.OneLine(version))
 	} else {
-		fmt.Fprintf(w, "✓ Logged in to %s account %s\n", host, user.Login)
+		fmt.Fprintf(w, "✓ Logged in to %s account %s\n", host, cmdutil.OneLine(user.Login))
 	}
 	if src == credentials.SourceFile {
 		fmt.Fprintf(w, "! Token stored in plain text: %s\n", store.FilePath)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/git"
 )
@@ -65,7 +66,7 @@ func runClone(ctx context.Context, f *app.Factory, args []string) error {
 		return err
 	}
 	if f.IO.IsStderrTTY() {
-		fmt.Fprintf(f.IO.ErrOut, "✓ Cloned %s to %s\n", repo.FullName, dir)
+		fmt.Fprintf(f.IO.ErrOut, "✓ Cloned %s to %s\n", cmdutil.OneLine(repo.FullName), dir)
 	}
 	return nil
 }
