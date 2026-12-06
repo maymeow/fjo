@@ -10,6 +10,22 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Document and enforce JSON field catalogs in commands.md
+Phase: gardening
+Spec:  IMPLEMENTATION §14; AGENTS.md documentation rules
+
+Fixed:
+- Listed the full `--json` field catalogs for `pr` / `pr checks`,
+  `release`, and `run` in `docs/commands.md` (repo and issue were already
+  complete; the later schemas only showed a few example fields).
+- `TestJSONFieldsDocumented` fails when any name in `output.*Fields` is
+  missing from its `<!-- json-fields:Name -->` catalog paragraph in
+  `docs/commands.md` (each field must appear in backticks in that section).
+  `TestJSONFieldsCatalogTableComplete` fails when a new `*Fields` var is
+  not wired into the catalog table.
+
+---
+
 ## 2026-12-06 — Drop unused API options fields; enforce CLI wiring
 Phase: gardening
 Spec:  review pattern from Phase 3c / PR #38
