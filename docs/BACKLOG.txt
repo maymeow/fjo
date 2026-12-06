@@ -236,6 +236,15 @@ Decision:
   pinned specs. No persistent cache yet. `run list` and `run view` exist on
   15 and 17 and call nothing; the first command that calls `Capabilities` is
   `run jobs` (5c), which measures whether a cache is needed.
+- 2026-12-05 (Phase 5c): Measured with `run jobs` and `run logs` against a
+  Forgejo 17.0.1 container: `GET /version` is 34 bytes, swagger.v1.json is
+  868,965 bytes and Forgejo does not compress it, even when asked. On
+  loopback the whole command takes 37 ms (decoding the spec is about 10 ms),
+  so the cost is the transfer: about 0.35 s per command on a 20 Mbit/s link.
+  A cache would never be hit by a one-shot process, so still none. See B-63
+  for a cheaper order of the two sources. `run view` does not call
+  `Capabilities`: it has just read the run, so a 404 from the jobs endpoint
+  can only mean the endpoint is missing.
 
 ### B-10 — Forgejo Actions API spike
 Type:     question
@@ -1166,7 +1175,17 @@ Proposal / options:
   zip is used only for the whole run; update §5.7 and B-10 "Deferred".
   If it does not, keep the zip-only design.
 Decision:
--
+- 2026-12-05 (Phase 5c): Verified on a Forgejo 17.0.1 container with a
+  runner (`code.forgejo.org/forgejo/runner:12`, label `docker:host`). The
+  plain-text job log works: `GET /actions/jobs/{id}/logs` streams the log,
+  every line starts with a runner timestamp, ANSI colours are kept, and
+  `step`, `attempt`, `q` and `qi` filter on the server. `run logs --job`
+  streams it and `run logs` without `--job` saves or unpacks the zip. The
+  zip entry of a job that has not run is `<name>-<id>-attempt-<n>.MISSING`
+  with the text "job has not been executed yet", while the plain-text
+  endpoint answers 404 with the same text. B-10 "Deferred" and §5.7 are
+  updated. scripts/test-forgejo.sh now starts a runner so the integration
+  tests run real workflows.
 
 ### B-59 — Run result model without `conclusion`
 
@@ -1267,3 +1286,67 @@ Decision:
 - 2026-12-05: Accepted. Documented in compatibility.md. A `--number` lookup
   (the API has a `run_number` filter) can be added later without ambiguity.
 
+### B-63 — Cost of capability detection on every 17-only command
+
+Type:     decision
+Status:   open
+Added:    2026-12-05
+Phase:    Phase 5 (5c)
+
+Context:
+- `Client.Capabilities` always downloads swagger.v1.json (869 KB, not
+  compressed by Forgejo) after `GET /version`. `run jobs` and `run logs` pay
+  that on every call; 5d and 5e commands will too. B-9 says a cache cannot
+  help a one-shot process.
+Proposal / options:
+- A) Keep it: always the instance's own swagger, one extra request.
+- B) For the verified majors (15 and 17) use the version table first and
+     read swagger only for other versions, where the table gives Unknown. The
+     answers are the same for the pinned releases (the table is tested
+     against both specs) and the 869 KB download goes away. A patched build
+     of 15 or 17 with other endpoints would be misreported.
+- C) Persistent cache per host and version in the cache directory.
+- Recommendation: B.
+Decision:
+-
+
+### B-64 — Job names with a slash in the log archive
+
+Type:     question
+Status:   accepted -> Phase 5c
+Added:    2026-12-05
+Phase:    Phase 5 (5c)
+
+Context:
+- `run logs -D` refuses an archive entry whose name has a path in it. The
+  entries are named `<job-name>-<job-id>-attempt-<n>.log`; if Forgejo does
+  not replace a `/` in a job name (`name: checks/format`), the whole
+  archive would be refused because of one job.
+Proposal / options:
+- The integration test of 5c has a job named `checks/format` and unpacks the
+  logs; see the Decision for what Forgejo does.
+Decision:
+- 2026-12-05: Verified on Forgejo 15.0.11 and 17.0.1 with a runner (the
+  integration test unpacks the logs of a run that has a job named
+  `checks/format`): the archive had one file per job, three in all, so
+  Forgejo leaves no path in an entry name. Names with a path stay refused.
+
+### B-65 — Steps need one request per job
+
+Type:     idea
+Status:   open
+Added:    2026-12-05
+Phase:    Phase 5 (5c)
+
+Context:
+- `GET /actions/runs/{id}/jobs` leaves out `steps`; only
+  `GET /actions/jobs/{id}` has them. `run view` and `run jobs --json steps`
+  read every job one after another (`Client.LoadJobSteps`), so a matrix of
+  50 jobs costs 51 requests.
+- The human `run view` lists jobs only; steps are read for
+  `run view --json jobs` and `run jobs --json steps`.
+Proposal / options:
+- Read the jobs with a small fixed number of requests in parallel, or show
+  the steps of one job only on request (`run view --job <id>`).
+Decision:
+-

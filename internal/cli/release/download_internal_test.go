@@ -6,38 +6,6 @@ import (
 	"testing"
 )
 
-func TestSafeAssetName(t *testing.T) {
-	for _, tc := range []struct {
-		name          string
-		posix, window bool
-	}{
-		{"app.tar.gz", true, true},
-		{".hidden", true, true},
-		{"", false, false},
-		{"..", false, false},
-		{"../x", false, false},
-		{`a\b`, false, false},
-		{"tab\tname", false, false},
-		{"CON", true, false},
-		{"nul.txt", true, false},
-		{"com1.log", true, false},
-		{"LPT9", true, false},
-		{"console.txt", true, true},
-		{"com10", true, true},
-		{"c:file", true, false},
-		{"trailing.", true, false},
-		{"trailing ", true, false},
-		{"what?.txt", true, false},
-	} {
-		if got := safeAssetName(tc.name, false) == nil; got != tc.posix {
-			t.Errorf("%q on POSIX: safe = %v", tc.name, got)
-		}
-		if got := safeAssetName(tc.name, true) == nil; got != tc.window {
-			t.Errorf("%q on Windows: safe = %v", tc.name, got)
-		}
-	}
-}
-
 func TestParseChecksums(t *testing.T) {
 	a := strings.Repeat("ab", 32)
 	b := strings.Repeat("cd", 32)

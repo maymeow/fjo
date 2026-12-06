@@ -16,13 +16,15 @@ import (
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
+// workflowFile asks for a runner label nobody has, so its runs stay waiting
+// even when the test instance has a runner.
 const workflowFile = `name: ci
 on:
   push:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: docker
+    runs-on: nobody-has-this-label
     steps:
       - run: echo hello
 `
