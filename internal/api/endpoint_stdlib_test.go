@@ -28,29 +28,11 @@ func TestEndpointRegistryUsesStdlibMethods(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			name, methodArg, ok := endpointMethodArg(call)
-			if !ok {
-				return true
-			}
-			lit, ok := methodArg.(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING {
-				return true
-			}
-			method, err := strconv.Unquote(lit.Value)
-			if err != nil {
-				return true
-			}
-			p := fset.Position(call.Pos())
+		for _, lit := range literalMethodRegistrations(fset, file) {
 			violations = append(violations, fmt.Sprintf(
 				"%s:%d: %s(%q, ...); use http.Method%s (usestdlibvars does not see endpoint helpers)",
-				filepath.Base(path), p.Line, name, method, methodTitle(method)))
-			return true
-		})
+				filepath.Base(path), lit.line, lit.helper, lit.method, methodTitle(lit.method)))
+		}
 		return nil
 	})
 	if err != nil {
@@ -59,6 +41,41 @@ func TestEndpointRegistryUsesStdlibMethods(t *testing.T) {
 	if len(violations) > 0 {
 		t.Fatalf("endpoint registry uses string literal HTTP methods:\n%s", strings.Join(violations, "\n"))
 	}
+}
+
+type literalMethodReg struct {
+	helper string
+	method string
+	line   int
+}
+
+func literalMethodRegistrations(fset *token.FileSet, file *ast.File) []literalMethodReg {
+	var out []literalMethodReg
+	ast.Inspect(file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		name, methodArg, ok := endpointMethodArg(call)
+		if !ok {
+			return true
+		}
+		lit, ok := methodArg.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return true
+		}
+		method, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return true
+		}
+		out = append(out, literalMethodReg{
+			helper: name,
+			method: method,
+			line:   fset.Position(call.Pos()).Line,
+		})
+		return true
+	})
+	return out
 }
 
 func endpointMethodArg(call *ast.CallExpr) (name string, method ast.Expr, ok bool) {
@@ -101,26 +118,14 @@ var (
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		name, methodArg, ok := endpointMethodArg(call)
-		if !ok {
-			return true
-		}
-		lit, ok := methodArg.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
-			return true
-		}
-		method, _ := strconv.Unquote(lit.Value)
-		p := fset.Position(call.Pos())
-		got = append(got, fmt.Sprintf("%s:%d:%s:%s", filepath.Base(p.Filename), p.Line, name, method))
-		return true
-	})
+	got := literalMethodRegistrations(fset, file)
 	if len(got) != 2 {
-		t.Fatalf("want 2 literal registrations, got %v", got)
+		t.Fatalf("want 2 literal registrations, got %#v", got)
+	}
+	if got[0].helper != "endpoint" || got[0].method != "GET" || got[0].line != 4 {
+		t.Fatalf("first hit: %#v", got[0])
+	}
+	if got[1].helper != "endpointSince" || got[1].method != "POST" || got[1].line != 5 {
+		t.Fatalf("second hit: %#v", got[1])
 	}
 }
