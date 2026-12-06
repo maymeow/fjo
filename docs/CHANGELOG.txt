@@ -10,6 +10,27 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Enforce Endpoint.Method at JSON/NewRequest call sites
+Phase: gardening
+Spec:  IMPLEMENTATION §9.1 (endpoint registry)
+
+Fixed:
+- Call sites in `issues`, `pulls`, `repos` and `users` restated the HTTP
+  method as a string literal or `http.Method*` beside `ep.Expand`, while
+  later packages (`release_write`, `pull_write`, `actions`,
+  `release_assets`) already used `ep.Method`. All endpoint-backed calls now
+  take `ep.Method`.
+- `TestJSONUsesEndpointMethod` and `TestEndpointMethodDetectorFlagsLiteral`
+  (`internal/api/endpoint_method_test.go`) fail when a restated method sits
+  beside `Endpoint.Expand` (including via a local assigned from Expand).
+
+Notes / next steps:
+- Dynamic paths (pagination `next` links, swagger fetch, conditional create
+  paths once the Endpoint variable is chosen) may still use
+  `http.MethodGet` / free-form methods when no Expand is involved.
+
+---
+
 ## 2026-12-05 — Phase 5c: run jobs, run logs
 Phase: 5c (v0.3.0 in progress)
 Spec:  §5.7, §9.5, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-58, B-63, B-64, B-65

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"io"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -135,7 +134,7 @@ func (c *Client) ListPulls(ctx context.Context, owner, repo string, s PullSearch
 // GetPull fetches a single pull request by number.
 func (c *Client) GetPull(ctx context.Context, owner, repo string, number int) (*PullRequest, error) {
 	var pr PullRequest
-	err := c.JSON(ctx, http.MethodGet, epGetPull.Expand(owner, repo, strconv.Itoa(number)), nil, &pr)
+	err := c.JSON(ctx, epGetPull.Method, epGetPull.Expand(owner, repo, strconv.Itoa(number)), nil, &pr)
 	return &pr, err
 }
 
@@ -145,7 +144,7 @@ func (c *Client) PullDiff(ctx context.Context, owner, repo string, number int, p
 	if patch {
 		ext = "patch"
 	}
-	req, err := c.NewRequest(ctx, http.MethodGet, epPullDiff.Expand(owner, repo, strconv.Itoa(number), ext)+"?binary=true", nil)
+	req, err := c.NewRequest(ctx, epPullDiff.Method, epPullDiff.Expand(owner, repo, strconv.Itoa(number), ext)+"?binary=true", nil)
 	if err != nil {
 		return nil, err
 	}
