@@ -10,6 +10,24 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Drop unused API options fields; enforce CLI wiring
+Phase: gardening
+Spec:  review pattern from Phase 3c / PR #38
+
+Fixed:
+- Removed unused API option fields with no CLI assignment:
+  `CreateRepoOptions.Readme` (`--initialize` maps to `auto_init`),
+  `IssueSearch.MentionedBy` (no `--mention` flag), and
+  `EditReleaseOptions.HideArchiveLinks` (flag exists only on
+  `release create`). Same class as Phase 3c unused `PullSearch` fields
+  and the PR #38 `RunNumber` field.
+- `TestAPIOptionsFieldsUsedByCLI` fails when an exported `*Options` /
+  `*Search` field (except client `Options`) is never assigned from
+  `internal/cli`, keyed as `Type.Field` (composites, nested
+  `opts.payload.Field` flag bindings, and local copies).
+
+---
+
 ## 2026-12-06 — Enforce http.Method* in the endpoint registry
 Phase: gardening
 Spec:  IMPLEMENTATION §9.1; AGENTS.md usestdlibvars rule

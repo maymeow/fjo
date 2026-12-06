@@ -35,6 +35,7 @@ Instructions for AI coding agents working on `fjo`.
 - Do not create a new command package by copying an existing one. Start from the shared helpers and add only what is specific to the new commands.
 - `forbidigo` rejects direct `output.WriteOptions`, `output.TableOptions`, `output.ResolvePager`, and `os.{Stdout,Stderr,Stdin,Getenv,LookupEnv}` use in command packages outside `cmdutil`.
 - `TestNoDuplicateFunctions` (`internal/cli/duplicates_test.go`) fails when two functions in `internal/` have identical bodies (ignoring local variable and parameter names). Move the helper to a shared package instead. Only when the functions must stay separate, add them to `allowedDuplicates` with a comment giving the reason.
+- Do not add fields to `internal/api` `*Options` / `*Search` structs until a CLI command assigns them. `TestAPIOptionsFieldsUsedByCLI` fails on unused fields; allowlist only with a reason in `allowedUnusedOptionsFields`.
 
 ## Writing output and data
 

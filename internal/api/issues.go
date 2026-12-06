@@ -54,8 +54,8 @@ type Comment struct {
 
 // IssueSearch holds filter parameters for ListIssues.
 type IssueSearch struct {
-	State, Author, Assignee, MentionedBy, Milestone, Search string
-	Labels                                                  []string
+	State, Author, Assignee, Milestone, Search string
+	Labels                                     []string
 }
 
 // CreateIssueOptions holds the request payload for CreateIssue.
@@ -79,7 +79,7 @@ type EditIssueOptions struct {
 // ListIssues returns issues in owner/repo matching s, up to limit (0 means all).
 func (c *Client) ListIssues(ctx context.Context, owner, repo string, s IssueSearch, limit int) ([]Issue, error) {
 	q := url.Values{"type": {"issues"}}
-	for k, v := range map[string]string{"state": s.State, "created_by": s.Author, "assigned_by": s.Assignee, "mentioned_by": s.MentionedBy, "milestones": s.Milestone, "q": s.Search, "labels": strings.Join(s.Labels, ",")} {
+	for k, v := range map[string]string{"state": s.State, "created_by": s.Author, "assigned_by": s.Assignee, "milestones": s.Milestone, "q": s.Search, "labels": strings.Join(s.Labels, ",")} {
 		if v != "" {
 			q.Set(k, v)
 		}

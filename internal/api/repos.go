@@ -35,7 +35,6 @@ type CreateRepoOptions struct {
 	DefaultBranch string `json:"default_branch,omitempty"`
 	Gitignores    string `json:"gitignores,omitempty"`
 	License       string `json:"license,omitempty"`
-	Readme        string `json:"readme,omitempty"`
 }
 
 // EditRepoOptions is the body of PATCH /repos/{owner}/{repo}
