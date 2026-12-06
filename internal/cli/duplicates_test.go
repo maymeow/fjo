@@ -130,6 +130,8 @@ func funcFingerprint(fn *ast.FuncDecl) (string, error) {
 			return
 		case *ast.CompositeLit:
 			rewrite(x.Type)
+			// Syntactic only: named map types (type M map[K]V) and elided
+			// inner literals ([]map[K]V{{k: v}}) are treated as structs.
 			_, isMap := x.Type.(*ast.MapType)
 			for _, elt := range x.Elts {
 				kv, ok := elt.(*ast.KeyValueExpr)
