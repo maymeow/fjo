@@ -724,8 +724,9 @@ external storage, go without it. Progress is shown on stderr in a terminal.
 ## Actions runs
 
 Forgejo Actions runs are available on Forgejo 15 and 17. `run jobs`,
-`run logs`, `run rerun`, `run cancel` and `run delete`, and the job list in
-`run view`, need Forgejo 17 (see the table at the end of this section). All commands accept
+`run logs`, `run rerun`, `run cancel`, `run delete`, `run artifacts` and
+`run download`, and the job list in `run view`, need Forgejo 17 (see the table
+at the end of this section). All commands accept
 `-R, --repo [HOST/]OWNER/REPO`; `run list`, `run view` and `run jobs` also
 accept `--json`, `--jq`, `--template` and `--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
 `success`, `failure`, `cancelled`, `skipped`, `blocked`, `unknown`) and has
@@ -914,13 +915,56 @@ undone: on a terminal fjo asks for confirmation, and without a terminal
 rejected by the server. A run that does not exist exits with code 12; on
 Forgejo 15 the command exits with code 15 without sending the request.
 
+### `fjo run artifacts [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run artifacts 42
+fjo run artifacts 42 -n coverage
+fjo run artifacts 42 --json databaseId,name,sizeInBytes,expired
+```
+
+Lists the artifacts of a run: name, size in bytes, whether the artifact has
+expired, when it expires and its ID. `-n, --name` asks the server for one
+name only. Without a run ID a terminal offers the ten most recent runs; a
+script must pass the ID (exit 10). A run without artifacts is reported on
+stderr. JSON fields: `archiveUrl`, `createdAt`, `databaseId`, `expired`,
+`expiresAt`, `name`, `runId`, `sizeInBytes`, `updatedAt`. A run that does not
+exist exits with code 12; on Forgejo 15 the command exits with code 15
+without sending the request.
+
+### `fjo run download [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run download 42
+fjo run download 42 -n coverage -n report -D artifacts/
+fjo run download 42 --skip-existing
+```
+
+Downloads the artifacts of a run, each as `<name>.zip`, into `-D, --dir`
+(the current directory by default). `-n, --name` picks artifacts by exact
+name and can be repeated; without it every artifact of the run is downloaded.
+Existing files are not overwritten (exit 13) unless `--clobber` is given;
+`--skip-existing` keeps them and carries on. Without a run ID a terminal
+offers the ten most recent runs; a script must pass the ID (exit 10).
+
+Each archive is streamed to a temporary file in the target directory and
+gets its final name only when the transfer is complete and its size matches
+the `size_in_bytes` the server reported, so an interrupted download leaves no
+partial file. An artifact that has expired is a clear error (exit 13), and so
+is a server rejection of the download. Artifact names come from the server
+and are validated like release asset names: a name with a path, a reserved
+Windows name and similar are refused. A run or artifact that does not exist
+exits with code 12; on Forgejo 15 the command exits with code 15 without
+sending the request. The token is sent only to the Forgejo instance, also when
+the download redirects to the artifact storage on another host.
+
 ### What works on Forgejo 15 and 17
 
 | Command | Forgejo 15 | Forgejo 17 |
 |---|---|---|
 | `workflow run`, `run list`, `run view`, `run watch` | yes | yes |
 | Jobs in `run view`, `run jobs` | note in `run view`; `run jobs` exits 15 | yes |
-| `run logs`, `run rerun`, `run cancel`, `run delete` | exit 15 | yes |
+| `run logs`, `run rerun`, `run cancel`, `run delete`, `run artifacts`, `run download` | exit 15 | yes |
 
 ## Workflows
 

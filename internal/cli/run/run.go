@@ -24,7 +24,7 @@ const recentRunsInPrompt = 10
 func NewCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{Use: "run <command>", Short: "Work with Forgejo Actions runs"}
 	cmd.AddCommand(newListCmd(f), newViewCmd(f), newWatchCmd(f), newJobsCmd(f), newLogsCmd(f),
-		newRerunCmd(f), newCancelCmd(f), newDeleteCmd(f))
+		newRerunCmd(f), newCancelCmd(f), newDeleteCmd(f), newArtifactsCmd(f), newDownloadCmd(f))
 	return cmd
 }
 

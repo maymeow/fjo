@@ -232,44 +232,44 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 
 ## 5e — Artefakty, dokumentácia, uzavretie fázy (Forgejo 17)
 
-- [ ] `run artifacts [<run-id>]`: zoznam (`name`, `size_in_bytes`, `expired`,
+- [x] `run artifacts [<run-id>]`: zoznam (`name`, `size_in_bytes`, `expired`,
       `expires_at`), `-n/--name` filter, `--json/--jq/--template`.
-- [ ] `run download [<run-id>]`: `-n/--name` (opakovateľný), `-D/--dir`,
+- [x] `run download [<run-id>]`: `-n/--name` (opakovateľný), `-D/--dir`,
       `--clobber`, `--skip-existing`. Stream do dočasného súboru, kontrola
       veľkosti proti `size_in_bytes`, fsync, rename. Expirovaný artefakt
       je jasná chyba (exit 13). Názvy artefaktov zo servera sú nedôveryhodné
       (rovnaká validácia ako pri prílohách releasu).
-- [ ] Token sa posiela iba na vlastný host (§7.4); presmerovanie na úložisko
+- [x] Token sa posiela iba na vlastný host (§7.4); presmerovanie na úložisko
       artefaktov nesmie preniesť Authorization. Test.
-- [ ] Dokumentácia:
-  - [ ] `docs/commands.md`: `run` a `workflow`, flagy, príklady, tabuľka
+- [x] Dokumentácia:
+  - [x] `docs/commands.md`: `run` a `workflow`, flagy, príklady, tabuľka
         „čo funguje na 15 a čo na 17".
-  - [ ] `docs/compatibility.md`: parity tabuľka `run` a `workflow`, chýbajúce
+  - [x] `docs/compatibility.md`: parity tabuľka `run` a `workflow`, chýbajúce
         gh príkazy (`workflow list/view/enable/disable`, `run approve`),
         JSON polia behu, odchýlka `conclusion`.
-  - [ ] `CHANGELOG.md` `[Unreleased]` až do `[0.3.0]`.
-  - [ ] IMPLEMENTATION.txt §16 Phase 5: odškrtnúť úlohy, zapísať dátum.
-  - [ ] docs/CHANGELOG.txt: záznam a „Current status".
-  - [ ] BACKLOG: rozhodnutia B-58 až B-61, B-9, B-45.
+  - [x] `CHANGELOG.md` `[Unreleased]` až do `[0.3.0]`.
+  - [x] IMPLEMENTATION.txt §16 Phase 5: odškrtnúť úlohy, zapísať dátum.
+  - [x] docs/CHANGELOG.txt: záznam a „Current status".
+  - [x] BACKLOG: rozhodnutia B-58 až B-61, B-9, B-45.
 
 ---
 
 ## Kontrola pred uzavretím (acceptance criteria, Phase 5)
 
-- [ ] Podporované funkcie Actions fungujú na Forgejo 15 a 17 (integrácia
+- [x] Podporované funkcie Actions fungujú na Forgejo 15 a 17 (integrácia
       na oboch kontajneroch, 17-only príkazy iba na 17).
-- [ ] Nepodporované operácie na 15 končia jasne kódom 15, nikdy nepredstierajú
+- [x] Nepodporované operácie na 15 končia jasne kódom 15, nikdy nepredstierajú
       úspech.
-- [ ] Logy a artefakty sa streamujú, nenačítajú sa celé do pamäte (test
+- [x] Logy a artefakty sa streamujú, nenačítajú sa celé do pamäte (test
       s meraním alokácií). Prerušený prenos nenechá čiastočný súbor.
-- [ ] Príkazy nepredpokladajú zhodu s GitHub Actions API: `conclusion`
+- [x] Príkazy nepredpokladajú zhodu s GitHub Actions API: `conclusion`
       sa nečíta zo servera (odvodzuje sa zo `status` podľa B-59), žiadny
       workflow objekt.
-- [ ] `run list` a `run view` a `run artifacts` majú `--json/--jq/--template`.
-- [ ] Bez TTY nič nečaká na vstup. Deštruktívne príkazy vyžadujú `--yes`.
-- [ ] `run watch` sa dá prerušiť Ctrl+C (exit 130) bez zvyšných goroutín.
-- [ ] Token sa nikdy nedostane na iný host ani do `--debug` výstupu.
-- [ ] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
+- [x] `run list` a `run view` a `run artifacts` majú `--json/--jq/--template`.
+- [x] Bez TTY nič nečaká na vstup. Deštruktívne príkazy vyžadujú `--yes`.
+- [x] `run watch` sa dá prerušiť Ctrl+C (exit 130) bez zvyšných goroutín.
+- [x] Token sa nikdy nedostane na iný host ani do `--debug` výstupu.
+- [x] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
 - [ ] Tag v0.3.0 vytvorí release cez GoReleaser (po merge).
 
 ---

@@ -72,7 +72,9 @@ func seedFile(ctx context.Context, t *testing.T, client *api.Client, full, branc
 // workflowRepo is a repository with the chained and stuck workflows.
 type workflowRepo struct {
 	inst   instance
+	client *api.Client
 	full   string
+	branch string
 	invoke func(args ...string) result
 }
 
@@ -103,7 +105,7 @@ func newWorkflowRepo(t *testing.T) workflowRepo {
 	seedFile(ctx, t, client, full, repo.DefaultBranch, ".forgejo/workflows/stuck.yml", stuckWorkflow)
 
 	r, env := envRunner(t, inst)
-	return workflowRepo{inst: inst, full: full, invoke: func(args ...string) result {
+	return workflowRepo{inst: inst, client: client, full: full, branch: repo.DefaultBranch, invoke: func(args ...string) result {
 		t.Helper()
 		return r.run(env, "", append(args, "-R", full)...)
 	}}
@@ -397,5 +399,38 @@ func TestRunMutationsAgainstForgejo(t *testing.T) {
 	}
 	if res := w.invoke("run", "rerun", strconv.FormatInt(wholeRun, 10)); res.code != 0 {
 		t.Errorf("run rerun of a finished run: %+v", res)
+	}
+}
+
+// TestRunArtifactsAgainstForgejo covers the error paths on 17 and exit 15 on
+// 15. A real artifact cannot be produced here: the test runner executes in
+// host mode and the host has no node, so actions/upload-artifact@v4 fails
+// before it uploads anything (BACKLOG B-66).
+func TestRunArtifactsAgainstForgejo(t *testing.T) {
+	w := newWorkflowRepo(t)
+	id := strconv.FormatInt(w.dispatch(t, "stuck.yml"), 10)
+
+	if majorVersion(t, w.inst) < 17 {
+		for _, args := range [][]string{{"run", "artifacts", id}, {"run", "download", id}} {
+			res := w.invoke(args...)
+			if res.code != fjoerr.ExitUnsupported || !strings.Contains(res.stderr, "needs Forgejo 17") {
+				t.Errorf("%v on Forgejo %s: exit %d, stderr %q", args, w.inst.version, res.code, res.stderr)
+			}
+		}
+		return
+	}
+
+	// a run without artifacts
+	res := w.invoke("run", "artifacts", id)
+	if res.code != 0 || res.stdout != "" || !strings.Contains(res.stderr, "has no artifacts") {
+		t.Errorf("run artifacts of an empty run: %+v", res)
+	}
+	if res := w.invoke("run", "download", id, "-D", t.TempDir()); res.code != fjoerr.ExitNotFound {
+		t.Errorf("run download of an empty run: exit %d, stderr %q", res.code, res.stderr)
+	}
+	for _, args := range [][]string{{"run", "artifacts", "999999999"}, {"run", "download", "999999999", "-D", t.TempDir()}} {
+		if res := w.invoke(args...); res.code != fjoerr.ExitNotFound {
+			t.Errorf("%v: a bad ID on Forgejo 17 is not found, got exit %d, stderr %q", args, res.code, res.stderr)
+		}
 	}
 }

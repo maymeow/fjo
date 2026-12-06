@@ -10,6 +10,35 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Phase 5e: run artifacts, run download; Phase 5 closed
+Phase: 5e (v0.3.0 in progress)
+Spec:  §16 Phase 5; docs/PHASE5.txt; §7.4; BACKLOG B-66
+
+Added:
+- `fjo run artifacts [<run-id>]` (Forgejo 17): table of name, size, expired,
+  expiry and ID, `-n/--name` filter, `--json/--jq/--template`
+  (`output.ArtifactFields`).
+- `fjo run download [<run-id>]` (Forgejo 17): `-n/--name` (repeatable),
+  `-D/--dir`, `--clobber`, `--skip-existing`; each artifact streams into
+  `<name>.zip` through `cmdutil.SaveFile` (temporary file, fsync, rename),
+  the byte count is checked against `size_in_bytes` before the rename, an
+  expired artifact exits 13, unknown run/artifact IDs exit 12. Artifact
+  names from the server go through `cmdutil.SafeFileName`.
+- internal/api/actions_artifacts.go: `ActionArtifact`, `ListRunArtifacts`
+  (`api.List` pagination, `name` query), `ArtifactZip` (stream).
+- Tests: httptest (table, filter, JSON, 404/15/usage paths, download,
+  size mismatch leaves no file, --skip-existing, expired = 13, and a
+  redirect of the ZIP endpoint to another host that receives no
+  Authorization header); integration on 15.0.11 (exit 15) and 17.0.1
+  (empty run, bad IDs = 12). A real artifact is not producible in the test
+  setup (host runner has no node for upload-artifact@v4) — BACKLOG B-66.
+- Docs: commands.md (both commands, version table), compatibility.md
+  (parity rows, differences), CHANGELOG.md, IMPLEMENTATION.txt §16,
+  PHASE5.txt 5e and acceptance criteria. BACKLOG B-58 closed (verified in
+  5c); B-45 stays open.
+
+---
+
 ## 2026-12-06 — Phase 5d: run rerun, run cancel, run delete
 Phase: 5d (v0.3.0 in progress)
 Spec:  §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9
@@ -258,12 +287,13 @@ Changed:
 
 ## Current status
 
-- Phase:            Phase 5 - Actions, 5a to 5d done (capabilities, run
-                    list/view, workflow run, run watch, run jobs, run
-                    logs, run rerun/cancel/delete); Phase 4 complete,
-                    v0.2.1 released
-- Next target:      5e - artifacts (`run artifacts`, `run download`),
-                    documentation, closing of Phase 5 (docs/PHASE5.txt);
+- Phase:            Phase 5 - Actions complete (5a-5e: capabilities, run
+                    list/view/watch, workflow run, jobs, logs,
+                    rerun/cancel/delete, artifacts); Phase 4 complete,
+                    v0.2.1 released; v0.3.0 ready for review
+- Next target:      merge the Phase 5 PRs and tag v0.3.0; then Phase 6
+                    (docs/IMPLEMENTATION.txt §16); open BACKLOG items
+                    B-45, B-66 among others;
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike

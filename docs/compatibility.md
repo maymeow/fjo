@@ -151,7 +151,7 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh run watch`, `gh workflow run` | same | done (Phase 5b), with differences below |
 | `gh run view --job/--log`, `gh run view` jobs | `run jobs`, `run logs`, jobs in `run view` | done (Phase 5c), Forgejo 17 only, with differences below |
 | `gh run rerun/cancel/delete` | same | done (Phase 5d); all need Forgejo 17 |
-| `gh run download` | `run artifacts`, `run download` | planned (Phase 5e); needs Forgejo 17 |
+| `gh run download` | `run artifacts` (list), `run download` (ZIP per artifact) | done (Phase 5e); needs Forgejo 17 |
 | `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
 | `gh org`, `gh ssh-key`, `gh secret`, `gh variable` | same | planned (Phase 6) |
 | `gh label` | same | idea (BACKLOG B-22) |
@@ -329,8 +329,8 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 - The Forgejo run object has no workflow display name or attempt number. Jobs
   and logs need Forgejo 17: `run view` lists the jobs there (steps only with
   `--json jobs`, or `run jobs --json steps`) and shows a note on Forgejo 15, `run jobs` and `run logs` exit with code 15 on
-  Forgejo 15. Rerun, cancel and delete also need Forgejo 17 and exit with
-  code 15 on Forgejo 15; artifacts arrive in a later release.
+  Forgejo 15. Rerun, cancel, delete, artifacts and artifact download also
+  need Forgejo 17 and exit with code 15 on Forgejo 15.
 - gh has no `run jobs`; `gh run view --json jobs` is the equivalent and
   works in `fjo run view` too. A job has `databaseId`, `name`, `status`,
   `conclusion`, `attempt`, `needs`, `runsOn`, `url` and `steps`; a step has
@@ -356,3 +356,10 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
   anything (Forgejo answers 204); gh would not offer the run at all. Both
   `run cancel` and `run delete` ask for confirmation on a terminal and
   require `--yes` in a script (gh requires `--yes` only for `run delete`).
+- `run artifacts` replaces `gh run download --list`-style inspection of
+  artifacts; `run download` is `gh run download`. Forgejo delivers each
+  artifact as its own ZIP (`<name>.zip`), while gh unpacks or names them
+  differently. An expired artifact cannot be downloaded: fjo refuses it
+  before the request (exit 13), because the server deletes expired archives.
+  Artifact names come from the server and are validated like release asset
+  names. Artifacts need Forgejo 17; on Forgejo 15 both commands exit 15.
