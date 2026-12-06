@@ -161,14 +161,14 @@ func findTaint(pass *analysis.Pass, e ast.Expr, tainted map[types.Object]string)
 		}
 		switch node := n.(type) {
 		case *ast.CallExpr:
+			if t := pass.TypesInfo.TypeOf(node); t != nil && !canCarryText(t) {
+				return false
+			}
 			if src := apiCallSource(pass, node); src != "" {
 				hit, found = taintHit{pos: node.Pos(), src: src}, true
 				return false
 			}
 			if isSanitizerCall(pass, node) {
-				return false
-			}
-			if t := pass.TypesInfo.TypeOf(node); t != nil && !canCarryText(t) {
 				return false
 			}
 		case *ast.SelectorExpr:

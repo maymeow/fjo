@@ -42,6 +42,11 @@ type result struct {
 
 func run(t *testing.T, server *httptest.Server, gitDir string, out io.Writer, args ...string) result {
 	t.Helper()
+	return runStreams(t, server, gitDir, out, false, args...)
+}
+
+func runStreams(t *testing.T, server *httptest.Server, gitDir string, out io.Writer, stdoutTTY bool, args ...string) result {
+	t.Helper()
 	env := map[string]string{
 		"FJO_CONFIG_DIR": t.TempDir(), "FJO_HOST": strings.TrimPrefix(server.URL, "https://"),
 		"FJO_TOKEN": "test-credential", "FJO_REPO": "org/project",
@@ -49,6 +54,7 @@ func run(t *testing.T, server *httptest.Server, gitDir string, out io.Writer, ar
 	getenv := func(key string) string { return env[key] }
 	streams, _, stdout, stderr := iostreams.Test()
 	streams.SetGetenv(getenv)
+	streams.SetTTY(false, stdoutTTY, false)
 	if out != nil {
 		streams.Out = out
 	}
@@ -227,6 +233,25 @@ func TestDiffFilesAndPatch(t *testing.T) {
 				t.Fatalf("%s %v: %+v", selector, tc.args, res)
 			}
 		}
+	}
+}
+
+func TestDiffNameOnlySanitizesOnTTY(t *testing.T) {
+	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/version":
+			io.WriteString(w, `{"version":"15.0.11"}`)
+		case repoPath + "/pulls":
+			io.WriteString(w, "["+pull+"]")
+		case repoPath + "/pulls/42/files":
+			io.WriteString(w, `[{"filename":"esc\u001b.txt"}]`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	res := runStreams(t, server, t.TempDir(), nil, true, "diff", "42", "--name-only", "--no-pager")
+	if res.code != 0 || res.out != "esc^[.txt\n" {
+		t.Fatalf("%+v", res)
 	}
 }
 

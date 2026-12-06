@@ -52,6 +52,7 @@ func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 	fmt.Fprintln(w, cmdutil.OneLine(r.FullName))
 	fmt.Fprintf(w, "%s\n", output.Sanitize(r.Description))
 	fmt.Fprintf(w, "%s\n", cmdutil.OneLine(label(u.Login)))
+	fmt.Fprintf(w, "%t\n", c.HasFeature())
 	fmt.Fprintf(w, "%d %d %s\n", r.Stars, len(r.Topics), r.UpdatedAt.Format("2006-01-02"))
 
 	version, _ := c.ServerVersion()
