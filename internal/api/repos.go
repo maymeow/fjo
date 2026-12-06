@@ -12,16 +12,16 @@ import (
 )
 
 var (
-	epGetUser        = endpoint("GET", "/users/{username}")
-	epGetRepo        = endpoint("GET", "/repos/{owner}/{repo}")
-	epSearchRepo     = endpoint("GET", "/repos/search")
-	epCreateUserRepo = endpoint("POST", "/user/repos")
-	epCreateOrgRepo  = endpoint("POST", "/orgs/{org}/repos")
-	epEditRepo       = endpoint("PATCH", "/repos/{owner}/{repo}")
-	epDeleteRepo     = endpoint("DELETE", "/repos/{owner}/{repo}")
-	epForkRepo       = endpoint("POST", "/repos/{owner}/{repo}/forks")
-	epSyncFork       = endpoint("POST", "/repos/{owner}/{repo}/sync_fork")
-	epSyncForkBranch = endpoint("POST", "/repos/{owner}/{repo}/sync_fork/{branch}")
+	epGetUser        = endpoint(http.MethodGet, "/users/{username}")
+	epGetRepo        = endpoint(http.MethodGet, "/repos/{owner}/{repo}")
+	epSearchRepo     = endpoint(http.MethodGet, "/repos/search")
+	epCreateUserRepo = endpoint(http.MethodPost, "/user/repos")
+	epCreateOrgRepo  = endpoint(http.MethodPost, "/orgs/{org}/repos")
+	epEditRepo       = endpoint(http.MethodPatch, "/repos/{owner}/{repo}")
+	epDeleteRepo     = endpoint(http.MethodDelete, "/repos/{owner}/{repo}")
+	epForkRepo       = endpoint(http.MethodPost, "/repos/{owner}/{repo}/forks")
+	epSyncFork       = endpoint(http.MethodPost, "/repos/{owner}/{repo}/sync_fork")
+	epSyncForkBranch = endpoint(http.MethodPost, "/repos/{owner}/{repo}/sync_fork/{branch}")
 )
 
 // CreateRepoOptions is the body of POST /user/repos and /orgs/{org}/repos

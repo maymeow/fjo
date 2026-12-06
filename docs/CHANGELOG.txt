@@ -10,6 +10,20 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Enforce http.Method* in the endpoint registry
+Phase: gardening
+Spec:  IMPLEMENTATION §9.1; AGENTS.md usestdlibvars rule
+
+Fixed:
+- `endpoint()` / `endpointSince()` registrations in `endpoints.go` and
+  `repos.go` used string literals (`"GET"`), while Phase 3d `pull_write.go`
+  already used `http.Method*`. All registry entries now use the stdlib
+  constants.
+- `TestEndpointRegistryUsesStdlibMethods` fails when a new registration
+  passes a string literal method (usestdlibvars does not see these helpers).
+
+---
+
 ## 2026-12-05 — Phase 5a: capabilities, run list, run view
 Phase: 5a (v0.3.0 in progress)
 Spec:  §9.5, §10.2, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-59, B-60, B-62
