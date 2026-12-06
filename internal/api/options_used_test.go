@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -323,7 +324,38 @@ func apiTypeName(e ast.Expr) (string, bool) {
 }
 
 func TestOptionsUsedDetectorFlagsUnreadField(t *testing.T) {
-	src := `package issue
+	apiDir := t.TempDir()
+	apiSrc := `package api
+
+type RepoSearch struct {
+	Sort string
+}
+
+type PullSearch struct {
+	Sort   string
+	Labels []string
+}
+
+type CreateReleaseOptions struct {
+	Name    string
+	TagName string
+}
+
+type CreateRepoOptions struct {
+	Name   string
+	Readme bool
+}
+`
+	if err := os.WriteFile(filepath.Join(apiDir, "types.go"), []byte(apiSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := optionsSearchFields(apiDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cliDir := t.TempDir()
+	cliSrc := `package issue
 import "github.com/maymeow/fjo/internal/api"
 
 type createOptions struct {
@@ -342,27 +374,18 @@ func f() {
 	_ = api.CreateRepoOptions{Name: "x"}
 }
 `
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "sample.go", src, 0)
+	if err := os.WriteFile(filepath.Join(cliDir, "sample.go"), []byte(cliSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	used, err := cliAssignedAPIFields(cliDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	used := map[string]bool{}
-	recordCLIAssignments(file, used)
 
-	fields := map[string]string{
-		"RepoSearch.Sort":              "repos.go",
-		"PullSearch.Sort":              "pulls.go",
-		"PullSearch.Labels":            "pulls.go",
-		"CreateReleaseOptions.Name":    "releases.go",
-		"CreateReleaseOptions.TagName": "releases.go",
-		"CreateRepoOptions.Name":       "repos.go",
-		"CreateRepoOptions.Readme":     "repos.go",
-	}
 	unused := unusedOptionsFields(fields, used)
 	want := []string{
-		"CreateRepoOptions.Readme (repos.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
-		"PullSearch.Sort (pulls.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
+		"CreateRepoOptions.Readme (" + filepath.ToSlash(filepath.Join(apiDir, "types.go")) + ") — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
+		"PullSearch.Sort (" + filepath.ToSlash(filepath.Join(apiDir, "types.go")) + ") — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
 	}
 	if strings.Join(unused, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("unused:\n%s\nwant:\n%s\nused=%v", strings.Join(unused, "\n"), strings.Join(want, "\n"), used)
