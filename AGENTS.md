@@ -70,9 +70,9 @@ Instructions for AI coding agents working on `fjo`.
 - **No workaround or "slop" comments:** Never leave `TODO`, `FIXME`, `HACK`, `WORKAROUND` or `TEMP` comments (enforced by godox), nor comments justifying anti-patterns, temporary fixes or race conditions. Fix the root cause or handle errors properly; record unfinished work in `docs/BACKLOG.txt`.
 - **No commented-out code:** Never leave dead or commented-out code in any file (enforced by gocritic `commentedOutCode`).
 - **Allowed comments:** Apart from the "why" comments above, only these are allowed:
-  - GoDoc comments directly above exported types, constants, variables, interfaces and functions, starting with the name (`// Client talks to ...`); required for every exported identifier,
+  - GoDoc comments directly above exported types, constants, variables, interfaces and functions, starting with the name (`// Client talks to ...`); required for every exported identifier (enforced by godoclint),
   - doc comments above unexported functions and types when their contract is not obvious from the name and signature (same `// name ...` form),
-  - package comments above the `package` clause (`// Package api implements ...`),
+  - package comments above the `package` clause (`// Package api implements ...`) (enforced by godoclint),
   - compiler directives (`//go:build`, `//go:generate`, `//go:embed`),
   - `//nolint:<linter> // <reason>`,
   - `// want ...` annotations in analyzer testdata (`tools/*/testdata`).

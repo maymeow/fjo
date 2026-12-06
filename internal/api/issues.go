@@ -10,15 +10,20 @@ import (
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
+// Label is a repository label returned by the Forgejo API.
 type Label struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Color string `json:"color"`
 }
+
+// Milestone is a repository milestone returned by the Forgejo API.
 type Milestone struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 }
+
+// Issue is an issue returned by the Forgejo API.
 type Issue struct {
 	ID          int64      `json:"id"`
 	Number      int        `json:"number"`
@@ -36,6 +41,8 @@ type Issue struct {
 	ClosedAt    *time.Time `json:"closed_at"`
 	PullRequest *struct{}  `json:"pull_request"`
 }
+
+// Comment is an issue or pull request comment returned by the Forgejo API.
 type Comment struct {
 	ID        int64     `json:"id"`
 	Body      string    `json:"body"`
@@ -44,10 +51,14 @@ type Comment struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+// IssueSearch holds filter parameters for ListIssues.
 type IssueSearch struct {
 	State, Author, Assignee, MentionedBy, Milestone, Search string
 	Labels                                                  []string
 }
+
+// CreateIssueOptions holds the request payload for CreateIssue.
 type CreateIssueOptions struct {
 	Title     string   `json:"title"`
 	Body      string   `json:"body"`
@@ -55,6 +66,8 @@ type CreateIssueOptions struct {
 	Assignees []string `json:"assignees,omitempty"`
 	Milestone int64    `json:"milestone,omitempty"`
 }
+
+// EditIssueOptions holds the partial update payload for EditIssue.
 type EditIssueOptions struct {
 	Title     *string   `json:"title,omitempty"`
 	Body      *string   `json:"body,omitempty"`
@@ -63,6 +76,7 @@ type EditIssueOptions struct {
 	Milestone *int64    `json:"milestone,omitempty"`
 }
 
+// ListIssues returns issues in owner/repo matching s, up to limit (0 means all).
 func (c *Client) ListIssues(ctx context.Context, owner, repo string, s IssueSearch, limit int) ([]Issue, error) {
 	q := url.Values{"type": {"issues"}}
 	for k, v := range map[string]string{"state": s.State, "created_by": s.Author, "assigned_by": s.Assignee, "mentioned_by": s.MentionedBy, "milestones": s.Milestone, "q": s.Search, "labels": strings.Join(s.Labels, ",")} {
@@ -72,47 +86,69 @@ func (c *Client) ListIssues(ctx context.Context, owner, repo string, s IssueSear
 	}
 	return List[Issue](ctx, c, epListIssues.Expand(owner, repo), q, limit)
 }
+
+// GetIssue fetches a single issue by number.
 func (c *Client) GetIssue(ctx context.Context, owner, repo string, number int) (*Issue, error) {
 	var v Issue
 	err := c.JSON(ctx, "GET", epGetIssue.Expand(owner, repo, strconv.Itoa(number)), nil, &v)
 	return &v, err
 }
+
+// CreateIssue opens a new issue in owner/repo.
 func (c *Client) CreateIssue(ctx context.Context, owner, repo string, opt CreateIssueOptions) (*Issue, error) {
 	var v Issue
 	err := c.JSON(ctx, "POST", epCreateIssue.Expand(owner, repo), opt, &v)
 	return &v, err
 }
+
+// EditIssue updates an existing issue in owner/repo.
 func (c *Client) EditIssue(ctx context.Context, owner, repo string, number int, opt EditIssueOptions) (*Issue, error) {
 	var v Issue
 	err := c.JSON(ctx, "PATCH", epEditIssue.Expand(owner, repo, strconv.Itoa(number)), opt, &v)
 	return &v, err
 }
+
+// DeleteIssue permanently removes an issue from owner/repo.
 func (c *Client) DeleteIssue(ctx context.Context, owner, repo string, number int) error {
 	err := c.JSON(ctx, "DELETE", epDeleteIssue.Expand(owner, repo, strconv.Itoa(number)), nil, nil)
 	return err
 }
+
+// ListIssueComments returns all comments on an issue or pull request.
 func (c *Client) ListIssueComments(ctx context.Context, owner, repo string, number int) ([]Comment, error) {
 	return List[Comment](ctx, c, epListIssueComments.Expand(owner, repo, strconv.Itoa(number)), nil, 0)
 }
+
+// CreateIssueComment posts a comment on an issue or pull request.
 func (c *Client) CreateIssueComment(ctx context.Context, owner, repo string, number int, body string) (*Comment, error) {
 	var v Comment
 	err := c.JSON(ctx, "POST", epCreateIssueComment.Expand(owner, repo, strconv.Itoa(number)), map[string]string{"body": body}, &v)
 	return &v, err
 }
+
+// ListLabels returns all labels defined in owner/repo.
 func (c *Client) ListLabels(ctx context.Context, owner, repo string) ([]Label, error) {
 	return List[Label](ctx, c, epListLabels.Expand(owner, repo), nil, 0)
 }
+
+// ListMilestones returns all open and closed milestones in owner/repo.
 func (c *Client) ListMilestones(ctx context.Context, owner, repo string) ([]Milestone, error) {
 	return List[Milestone](ctx, c, epListMilestones.Expand(owner, repo), url.Values{"state": {"all"}}, 0)
 }
+
+// AddIssueLabels attaches label IDs to an issue or pull request.
 func (c *Client) AddIssueLabels(ctx context.Context, owner, repo string, number int, ids []int64) error {
 	err := c.JSON(ctx, "POST", epAddIssueLabels.Expand(owner, repo, strconv.Itoa(number)), map[string]any{"labels": ids}, nil)
 	return err
 }
+
+// RemoveIssueLabel detaches a single label ID from an issue or pull request.
 func (c *Client) RemoveIssueLabel(ctx context.Context, owner, repo string, number int, id int64) error {
 	err := c.JSON(ctx, "DELETE", epRemoveIssueLabel.Expand(owner, repo, strconv.Itoa(number), strconv.FormatInt(id, 10)), nil, nil)
 	return err
 }
+
+// PinIssue pins or unpins an issue in owner/repo.
 func (c *Client) PinIssue(ctx context.Context, owner, repo string, number int, pin bool) error {
 	ep := epPinIssue
 	if !pin {

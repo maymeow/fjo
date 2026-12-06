@@ -25,6 +25,7 @@ linters:
     - misspell
     - unconvert
     - usestdlibvars
+    - godoclint # Vynucuje GoDoc komentáre pre exportované symboly a balíčky
     - fmtwrite # Vlastný plugin: zákaz fmt.Fprint* do súborov a siete
 
   settings:
@@ -79,6 +80,12 @@ linters:
             - pkg: "github.com/maymeow/fjo/internal/cli"
               desc: "API klient nesmie závisieť od CLI vrstvy."
 
+    godoclint:
+      default: basic
+      enable:
+        - require-doc
+        - require-pkg-doc
+
   exclusions:
     rules:
       # Testy – menej prísne bezpečnostné a error kontroly
@@ -87,6 +94,9 @@ linters:
           - gosec
           - errcheck
           - noctx
+          # golangci-lint hardcodes require-doc to include tests; exclude here
+          # so Test* functions do not need GoDoc.
+          - godoclint
           - fmtwrite # testovacie HTTP servery píšu cez fmt.Fprint(w, ...)
       # Zámerné spúšťanie externých príkazov (git, prehliadač, editor, pager)
       - path: internal/(git|browser|output)/
