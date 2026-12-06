@@ -42,9 +42,9 @@ func newDiffCmd(f *app.Factory) *cobra.Command {
 				for _, file := range files {
 					name := file.Name
 					if f.IO.IsStdoutTTY() {
-						name = strings.ReplaceAll(name, "\n", "\\n")
+						name = output.Sanitize(strings.ReplaceAll(name, "\n", "\\n"))
 					}
-					if _, err := fmt.Fprintln(w, output.Sanitize(name)); err != nil {
+					if _, err := fmt.Fprintln(w, name); err != nil { //nolint:termsanitize // raw names for scripts when piped
 						return err
 					}
 				}

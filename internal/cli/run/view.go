@@ -79,7 +79,7 @@ func exitStatusError(enabled bool, status string) error {
 func printRun(w io.Writer, r api.ActionRun, now time.Time) error {
 	var text strings.Builder
 	status := statusLabel(r.Status)
-	fmt.Fprintf(&text, "%s  %s\n", status, cmdutil.OneLine(r.Title))
+	fmt.Fprintf(&text, "%s  %s\n", status, cmdutil.OneLine(r.Title)) //nolint:termsanitize // statusLabel sanitizes
 	writeField(&text, "Workflow", r.WorkflowID)
 	writeField(&text, "Event", r.Event)
 	writeField(&text, "Ref", r.PrettyRef)

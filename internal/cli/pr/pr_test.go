@@ -203,7 +203,7 @@ func TestDiffFilesAndPatch(t *testing.T) {
 		case repoPath + "/pulls":
 			io.WriteString(w, "["+pull+"]")
 		case repoPath + "/pulls/42/files":
-			io.WriteString(w, `[{"filename":"dir/a b.txt"}]`)
+			io.WriteString(w, `[{"filename":"dir/a b.txt"},{"filename":"esc\u001b.txt"}]`)
 		case repoPath + "/pulls/42.patch":
 			if r.URL.Query().Get("binary") != "true" {
 				t.Error("expected binary changes to be included")
@@ -217,7 +217,7 @@ func TestDiffFilesAndPatch(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--name-only"}, "dir/a b.txt\n"},
+		{[]string{"--name-only"}, "dir/a b.txt\nesc\x1b.txt\n"}, // piped output stays raw for scripts
 		{[]string{"--patch"}, "-old\n+new\n"},
 		{[]string{"--patch", "--color=always"}, "\x1b[31m-old\x1b[0m\n\x1b[32m+new\x1b[0m\n"},
 	} {

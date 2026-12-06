@@ -33,6 +33,19 @@ func bad(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 		ver2 = output.Sanitize(ver2)
 	}
 	fmt.Fprintln(w, ver2) // want `unsanitized server string ver2 \(from api\.Client\.ServerVersion\) written to output`
+
+	mixed := fmt.Sprintf("%s by %s", cmdutil.OneLine(r.FullName), u.Login)
+	_, _ = io.WriteString(w, mixed) // want `unsanitized server string mixed \(from User\.Login\) written to output`
+
+	topics := strings.Join(r.Topics, ", ")
+	fmt.Fprintln(w, topics) // want `unsanitized server string topics \(from Repository\.Topics\) written to output`
+
+	var declared = r.FullName
+	fmt.Fprintln(w, declared) // want `unsanitized server string declared \(from Repository\.FullName\) written to output`
+
+	for _, topic := range r.Topics {
+		fmt.Fprintln(w, topic) // want `unsanitized server string topic \(from Repository\.Topics\) written to output`
+	}
 }
 
 func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
@@ -49,4 +62,11 @@ func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 
 	msg := fmt.Sprintf("forked %s", cmdutil.OneLine(r.FullName))
 	_, _ = io.WriteString(w, msg)
+
+	var declared = cmdutil.OneLine(r.FullName)
+	fmt.Fprintln(w, declared)
+
+	for _, topic := range r.Topics {
+		fmt.Fprintln(w, cmdutil.OneLine(topic))
+	}
 }

@@ -70,96 +70,123 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// collectTaintedVars records local string variables whose value can carry an
-// unsanitized internal/api string (method result, string field, or another
-// tainted local). Propagation runs to a fixpoint so one-hop copies are caught.
-func collectTaintedVars(pass *analysis.Pass, ins *inspector.Inspector) map[types.Object]string {
-	tainted := map[types.Object]string{}
-	var assigns []*ast.AssignStmt
-	ins.Preorder([]ast.Node{(*ast.AssignStmt)(nil)}, func(n ast.Node) {
-		as, ok := n.(*ast.AssignStmt)
-		if ok {
-			assigns = append(assigns, as)
+// binding is one assignment of rhs to the local lhs.
+type binding struct {
+	lhs *ast.Ident
+	rhs ast.Expr
+}
+
+// collectBindings lists every `x = e`, `x := e`, `var x = e` and
+// `for _, x := range e` in the package. A single right-hand side that feeds
+// several variables (`v, err := c.Call()`) binds each of them to it.
+func collectBindings(ins *inspector.Inspector) []binding {
+	var out []binding
+	pair := func(lhs []ast.Expr, rhs []ast.Expr) {
+		for i, l := range lhs {
+			id, ok := l.(*ast.Ident)
+			if !ok || id.Name == "_" {
+				continue
+			}
+			switch {
+			case len(rhs) == len(lhs):
+				out = append(out, binding{id, rhs[i]})
+			case len(rhs) == 1:
+				out = append(out, binding{id, rhs[0]})
+			}
+		}
+	}
+	ins.Preorder([]ast.Node{(*ast.AssignStmt)(nil), (*ast.ValueSpec)(nil), (*ast.RangeStmt)(nil)}, func(n ast.Node) {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			pair(x.Lhs, x.Rhs)
+		case *ast.ValueSpec:
+			lhs := make([]ast.Expr, len(x.Names))
+			for i, name := range x.Names {
+				lhs[i] = name
+			}
+			pair(lhs, x.Values)
+		case *ast.RangeStmt:
+			if x.Value != nil {
+				pair([]ast.Expr{x.Value}, []ast.Expr{x.X})
+			}
 		}
 	})
+	return out
+}
 
+// collectTaintedVars records local string variables whose value can carry an
+// unsanitized internal/api string. It is flow-insensitive: a variable that is
+// tainted anywhere stays tainted everywhere, so wrap at the write site.
+// Propagation runs to a fixpoint so copies through several locals are caught.
+func collectTaintedVars(pass *analysis.Pass, ins *inspector.Inspector) map[types.Object]string {
+	tainted := map[types.Object]string{}
+	bindings := collectBindings(ins)
 	for changed := true; changed; {
 		changed = false
-		for _, as := range assigns {
-			for i, lhs := range as.Lhs {
-				id, ok := lhs.(*ast.Ident)
-				if !ok || id.Name == "_" {
-					continue
-				}
-				obj := pass.TypesInfo.ObjectOf(id)
-				if obj == nil || !isStringLike(obj.Type()) {
-					continue
-				}
-				if _, already := tainted[obj]; already {
-					continue
-				}
-				var rhs ast.Expr
-				if len(as.Rhs) == len(as.Lhs) {
-					rhs = as.Rhs[i]
-				} else if len(as.Rhs) == 1 {
-					rhs = as.Rhs[0]
-				}
-				if rhs == nil || containsSanitizer(pass, rhs) {
-					continue
-				}
-				if src := taintSource(pass, rhs, tainted); src != "" {
-					tainted[obj] = src
-					changed = true
-				}
+		for _, bd := range bindings {
+			obj := pass.TypesInfo.ObjectOf(bd.lhs)
+			if obj == nil || !isStringLike(obj.Type()) {
+				continue
+			}
+			if _, already := tainted[obj]; already {
+				continue
+			}
+			if hit, ok := findTaint(pass, bd.rhs, tainted); ok {
+				tainted[obj] = hit.src
+				changed = true
 			}
 		}
 	}
 	return tainted
 }
 
-func taintSource(pass *analysis.Pass, e ast.Expr, tainted map[types.Object]string) string {
-	if src := apiCallSource(pass, e); src != "" {
-		return src
-	}
-	switch x := ast.Unparen(e).(type) {
-	case *ast.SelectorExpr:
-		return apiStringField(pass, x)
-	case *ast.Ident:
-		if obj := pass.TypesInfo.Uses[x]; obj != nil {
-			return tainted[obj]
-		}
-	case *ast.CallExpr:
-		// Opaque calls may sanitize; only transparent string builders
-		// (fmt.Sprint*) propagate taint from their arguments.
-		if !isTransparentStringCall(pass, x) {
-			return ""
-		}
-		for _, arg := range x.Args {
-			if src := taintSource(pass, arg, tainted); src != "" {
-				return src
-			}
-		}
-	case *ast.BinaryExpr:
-		if x.Op == token.ADD {
-			if src := taintSource(pass, x.X, tainted); src != "" {
-				return src
-			}
-			return taintSource(pass, x.Y, tainted)
-		}
-	}
-	return ""
+// taintHit is the first unsanitized server string found in an expression.
+// ident is set when the string came through a tainted local variable.
+type taintHit struct {
+	pos   token.Pos
+	ident string
+	src   string
 }
 
-func isTransparentStringCall(pass *analysis.Pass, call *ast.CallExpr) bool {
-	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
-		return false
-	}
-	switch fn.Name() {
-	case "Sprint", "Sprintf", "Sprintln":
+// findTaint walks e and returns the first unsanitized server string that can
+// reach its value. Assignments and write sites both use it so the two cannot
+// disagree. It stops at sanitizer calls and at calls that cannot carry text
+// (len, strings.Contains, ...).
+func findTaint(pass *analysis.Pass, e ast.Expr, tainted map[types.Object]string) (taintHit, bool) {
+	var hit taintHit
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if found || n == nil {
+			return false
+		}
+		switch node := n.(type) {
+		case *ast.CallExpr:
+			if src := apiCallSource(pass, node); src != "" {
+				hit, found = taintHit{pos: node.Pos(), src: src}, true
+				return false
+			}
+			if isSanitizerCall(pass, node) {
+				return false
+			}
+			if t := pass.TypesInfo.TypeOf(node); t != nil && !canCarryText(t) {
+				return false
+			}
+		case *ast.SelectorExpr:
+			if field := apiStringField(pass, node); field != "" {
+				hit, found = taintHit{pos: node.Pos(), src: field}, true
+				return false
+			}
+		case *ast.Ident:
+			if obj := pass.TypesInfo.Uses[node]; obj != nil {
+				if src, ok := tainted[obj]; ok {
+					hit, found = taintHit{pos: node.Pos(), ident: node.Name, src: src}, true
+					return false
+				}
+			}
+		}
 		return true
-	}
-	return false
+	})
+	return hit, found
 }
 
 func outputArgs(pass *analysis.Pass, call *ast.CallExpr) []ast.Expr {
@@ -191,37 +218,19 @@ func checkExpr(pass *analysis.Pass, e ast.Expr, tainted map[types.Object]string)
 	if e == nil {
 		return
 	}
-	ast.Inspect(e, func(n ast.Node) bool {
-		if n == nil {
-			return false
-		}
-		switch node := n.(type) {
-		case *ast.CallExpr:
-			if isSanitizerCall(pass, node) {
-				return false
-			}
-			if t := pass.TypesInfo.TypeOf(node); t != nil && !canCarryText(t) {
-				return false
-			}
-		case *ast.SelectorExpr:
-			if field := apiStringField(pass, node); field != "" {
-				pass.Reportf(node.Pos(),
-					"unsanitized server string %s written to output; wrap in cmdutil.OneLine or output.Sanitize",
-					field)
-				return false
-			}
-		case *ast.Ident:
-			if obj := pass.TypesInfo.Uses[node]; obj != nil {
-				if src, ok := tainted[obj]; ok {
-					pass.Reportf(node.Pos(),
-						"unsanitized server string %s (from %s) written to output; wrap in cmdutil.OneLine or output.Sanitize",
-						node.Name, src)
-					return false
-				}
-			}
-		}
-		return true
-	})
+	hit, ok := findTaint(pass, e, tainted)
+	if !ok {
+		return
+	}
+	if hit.ident != "" {
+		pass.Reportf(hit.pos,
+			"unsanitized server string %s (from %s) written to output; wrap in cmdutil.OneLine or output.Sanitize",
+			hit.ident, hit.src)
+		return
+	}
+	pass.Reportf(hit.pos,
+		"unsanitized server string %s written to output; wrap in cmdutil.OneLine or output.Sanitize",
+		hit.src)
 }
 
 func isSanitizerCall(pass *analysis.Pass, call *ast.CallExpr) bool {
@@ -236,21 +245,6 @@ func isSanitizerCall(pass *analysis.Pass, call *ast.CallExpr) bool {
 		return fn.Name() == "OneLine"
 	}
 	return false
-}
-
-func containsSanitizer(pass *analysis.Pass, e ast.Expr) bool {
-	found := false
-	ast.Inspect(e, func(n ast.Node) bool {
-		if found {
-			return false
-		}
-		if call, ok := n.(*ast.CallExpr); ok && isSanitizerCall(pass, call) {
-			found = true
-			return false
-		}
-		return true
-	})
-	return found
 }
 
 func apiStringField(pass *analysis.Pass, sel *ast.SelectorExpr) string {
