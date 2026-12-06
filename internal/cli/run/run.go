@@ -63,12 +63,13 @@ func runIDFromArgs(ctx context.Context, f *app.Factory, client *api.Client, ref 
 }
 
 func runChoice(r api.ActionRun) string {
-	return fmt.Sprintf("%s  %s  (%s, %s)  %d", cmdutil.OneLine(statusLabel(r.Status)), cmdutil.OneLine(r.Title),
+	return fmt.Sprintf("%s  %s  (%s, %s)  %d", statusLabel(r.Status), cmdutil.OneLine(r.Title),
 		cmdutil.OneLine(r.PrettyRef), cmdutil.OneLine(r.Event), r.ID)
 }
 
 // statusLabel is the single word shown for a run: its conclusion once it has
-// finished, otherwise its status.
+// finished, otherwise its status. Unknown server values are sanitized here
+// so callers do not each have to wrap the result.
 func statusLabel(status string) string {
 	if conclusion := api.RunConclusion(status); conclusion != "" {
 		return conclusion
@@ -76,11 +77,11 @@ func statusLabel(status string) string {
 	if status == "" {
 		return api.RunStatusUnknown
 	}
-	return status
+	return cmdutil.OneLine(status)
 }
 
 func statusCell(status string) output.Cell {
-	label := cmdutil.OneLine(statusLabel(status))
+	label := statusLabel(status)
 	switch status {
 	case api.RunStatusSuccess:
 		return output.Styled(output.ColorGreen, label)

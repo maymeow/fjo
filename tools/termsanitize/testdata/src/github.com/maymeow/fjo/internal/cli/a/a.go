@@ -21,6 +21,18 @@ func bad(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 
 	version, _ := c.ServerVersion()
 	fmt.Fprintf(w, "Forgejo %s\n", version) // want `unsanitized server string version \(from api\.Client\.ServerVersion\) written to output`
+
+	name := r.FullName
+	fmt.Fprintln(w, name) // want `unsanitized server string name \(from Repository\.FullName\) written to output`
+
+	msg := fmt.Sprintf("forked %s", r.FullName)
+	_, _ = io.WriteString(w, msg) // want `unsanitized server string msg \(from Repository\.FullName\) written to output`
+
+	ver2, _ := c.ServerVersion()
+	if true {
+		ver2 = output.Sanitize(ver2)
+	}
+	fmt.Fprintln(w, ver2) // want `unsanitized server string ver2 \(from api\.Client\.ServerVersion\) written to output`
 }
 
 func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
@@ -32,9 +44,9 @@ func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 	version, _ := c.ServerVersion()
 	fmt.Fprintf(w, "Forgejo %s\n", cmdutil.OneLine(version))
 
-	ver2, _ := c.ServerVersion()
-	if true {
-		ver2 = output.Sanitize(ver2)
-	}
-	fmt.Fprintln(w, ver2)
+	name := cmdutil.OneLine(r.FullName)
+	fmt.Fprintln(w, name)
+
+	msg := fmt.Sprintf("forked %s", cmdutil.OneLine(r.FullName))
+	_, _ = io.WriteString(w, msg)
 }

@@ -5,8 +5,8 @@ package termsanitize
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
-	"strings"
 
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
@@ -70,50 +70,96 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// collectTaintedVars records local string variables assigned directly from an
-// internal/api method call (for example client.ServerVersion) unless later
-// reassigned through a sanitizer in the same package.
+// collectTaintedVars records local string variables whose value can carry an
+// unsanitized internal/api string (method result, string field, or another
+// tainted local). Propagation runs to a fixpoint so one-hop copies are caught.
 func collectTaintedVars(pass *analysis.Pass, ins *inspector.Inspector) map[types.Object]string {
 	tainted := map[types.Object]string{}
-	sanitized := map[types.Object]bool{}
-
+	var assigns []*ast.AssignStmt
 	ins.Preorder([]ast.Node{(*ast.AssignStmt)(nil)}, func(n ast.Node) {
 		as, ok := n.(*ast.AssignStmt)
-		if !ok {
-			return
-		}
-		for i, lhs := range as.Lhs {
-			id, ok := lhs.(*ast.Ident)
-			if !ok || id.Name == "_" {
-				continue
-			}
-			obj := pass.TypesInfo.ObjectOf(id)
-			if obj == nil || !isStringLike(obj.Type()) {
-				continue
-			}
-			var rhs ast.Expr
-			if len(as.Rhs) == len(as.Lhs) {
-				rhs = as.Rhs[i]
-			} else if len(as.Rhs) == 1 {
-				rhs = as.Rhs[0]
-			}
-			if rhs == nil {
-				continue
-			}
-			if containsSanitizer(pass, rhs) {
-				sanitized[obj] = true
-				continue
-			}
-			if src := apiCallSource(pass, rhs); src != "" {
-				tainted[obj] = src
-			}
+		if ok {
+			assigns = append(assigns, as)
 		}
 	})
 
-	for obj := range sanitized {
-		delete(tainted, obj)
+	for changed := true; changed; {
+		changed = false
+		for _, as := range assigns {
+			for i, lhs := range as.Lhs {
+				id, ok := lhs.(*ast.Ident)
+				if !ok || id.Name == "_" {
+					continue
+				}
+				obj := pass.TypesInfo.ObjectOf(id)
+				if obj == nil || !isStringLike(obj.Type()) {
+					continue
+				}
+				if _, already := tainted[obj]; already {
+					continue
+				}
+				var rhs ast.Expr
+				if len(as.Rhs) == len(as.Lhs) {
+					rhs = as.Rhs[i]
+				} else if len(as.Rhs) == 1 {
+					rhs = as.Rhs[0]
+				}
+				if rhs == nil || containsSanitizer(pass, rhs) {
+					continue
+				}
+				if src := taintSource(pass, rhs, tainted); src != "" {
+					tainted[obj] = src
+					changed = true
+				}
+			}
+		}
 	}
 	return tainted
+}
+
+func taintSource(pass *analysis.Pass, e ast.Expr, tainted map[types.Object]string) string {
+	if src := apiCallSource(pass, e); src != "" {
+		return src
+	}
+	switch x := ast.Unparen(e).(type) {
+	case *ast.SelectorExpr:
+		return apiStringField(pass, x)
+	case *ast.Ident:
+		if obj := pass.TypesInfo.Uses[x]; obj != nil {
+			return tainted[obj]
+		}
+	case *ast.CallExpr:
+		// Opaque calls may sanitize; only transparent string builders
+		// (fmt.Sprint*) propagate taint from their arguments.
+		if !isTransparentStringCall(pass, x) {
+			return ""
+		}
+		for _, arg := range x.Args {
+			if src := taintSource(pass, arg, tainted); src != "" {
+				return src
+			}
+		}
+	case *ast.BinaryExpr:
+		if x.Op == token.ADD {
+			if src := taintSource(pass, x.X, tainted); src != "" {
+				return src
+			}
+			return taintSource(pass, x.Y, tainted)
+		}
+	}
+	return ""
+}
+
+func isTransparentStringCall(pass *analysis.Pass, call *ast.CallExpr) bool {
+	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
+		return false
+	}
+	switch fn.Name() {
+	case "Sprint", "Sprintf", "Sprintln":
+		return true
+	}
+	return false
 }
 
 func outputArgs(pass *analysis.Pass, call *ast.CallExpr) []ast.Expr {
@@ -266,26 +312,10 @@ func isStringLike(t types.Type) bool {
 	return false
 }
 
+// canCarryText is true unless t is a non-string basic type. Pruning those
+// (len, strings.Contains, …) avoids false positives; everything else is
+// walked so wrappers like Stringer or fmt.Sprintf still expose api fields.
 func canCarryText(t types.Type) bool {
-	if isStringLike(t) {
-		return true
-	}
-	switch u := t.Underlying().(type) {
-	case *types.Slice:
-		if b, ok := u.Elem().Underlying().(*types.Basic); ok {
-			return b.Kind() == types.Byte
-		}
-	case *types.Interface:
-		if u.NumMethods() == 0 {
-			return true
-		}
-		for m := range u.Methods() {
-			if m.Name() == "String" || m.Name() == "Error" {
-				return true
-			}
-		}
-	case *types.Struct:
-		return strings.Contains(t.String(), "string")
-	}
-	return false
+	b, ok := t.Underlying().(*types.Basic)
+	return !ok || b.Info()&types.IsString != 0
 }
