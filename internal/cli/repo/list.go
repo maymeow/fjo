@@ -138,7 +138,7 @@ func runList(ctx context.Context, f *app.Factory, o listOptions, owner string) e
 	tty := f.IO.IsStdoutTTY()
 	if len(repos) == 0 {
 		if tty {
-			fmt.Fprintf(f.IO.ErrOut, "No repositories match your search in @%s\n", who.Login)
+			fmt.Fprintf(f.IO.ErrOut, "No repositories match your search in @%s\n", cmdutil.OneLine(who.Login))
 		}
 		return nil
 	}
@@ -163,7 +163,7 @@ func runList(ctx context.Context, f *app.Factory, o listOptions, owner string) e
 	table := &output.Table{Headers: []string{"NAME", "DESCRIPTION", "INFO", "UPDATED"}, Rows: rows}
 	write := func(w io.Writer) error {
 		if tty {
-			fmt.Fprintf(w, "\nShowing %d of %d repositories in @%s\n\n", len(repos), total, who.Login)
+			fmt.Fprintf(w, "\nShowing %d of %d repositories in @%s\n\n", len(repos), total, cmdutil.OneLine(who.Login))
 		}
 		return table.Print(w, output.TableOptions{
 			TTY:   tty,

@@ -139,6 +139,17 @@ func TestErrorMessagesAreRedacted(t *testing.T) {
 	}
 }
 
+func TestErrorMessagesAreSanitized(t *testing.T) {
+	io, _, _, errOut := iostreams.Test()
+	f := app.New(io, func(string) string { return "" }, testInfo)
+	err := fjoerr.New(fjoerr.KindGeneral, "server said \x1b[31mboom\x1b[0m").
+		WithHint("try \x1b]52;c;evil\x07")
+	printError(f, err)
+	if strings.ContainsRune(errOut.String(), '\x1b') || strings.ContainsRune(errOut.String(), '\x07') {
+		t.Errorf("raw control characters leaked in error output: %q", errOut.String())
+	}
+}
+
 func TestInterruptedExitCode(t *testing.T) {
 	io, _, _, _ := iostreams.Test()
 	f := app.New(io, func(k string) string {

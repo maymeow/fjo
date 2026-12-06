@@ -26,12 +26,16 @@ linters:
     - unconvert
     - usestdlibvars
     - fmtwrite # Vlastný plugin: zákaz fmt.Fprint* do súborov a siete
+    - termsanitize # Vlastný plugin: zákaz nesanitizovaných API reťazcov v CLI výstupe
 
   settings:
     custom:
       fmtwrite:
         type: module
         description: Zakazuje fmt.Fprint* do súborov a sieťových spojení.
+      termsanitize:
+        type: module
+        description: Zakazuje vypisovať nesanitizované reťazce z internal/api do CLI výstupu.
 
 
     # 1. Kontrola ignorovania chýb (aj pri podčiarkovníku _ = fn())
@@ -88,6 +92,10 @@ linters:
           - errcheck
           - noctx
           - fmtwrite # testovacie HTTP servery píšu cez fmt.Fprint(w, ...)
+          - termsanitize
+      - path-except: internal/cli/
+        linters:
+          - termsanitize
       # Zámerné spúšťanie externých príkazov (git, prehliadač, editor, pager)
       - path: internal/(git|browser|output)/
         linters:

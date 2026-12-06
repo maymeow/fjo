@@ -26,6 +26,7 @@ import (
 	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/iostreams"
 	"github.com/maymeow/fjo/internal/logging"
+	"github.com/maymeow/fjo/internal/output"
 )
 
 // Main runs fjo with the process environment and returns the exit code.
@@ -57,10 +58,10 @@ func printError(f *app.Factory, err error) {
 	if fjoerr.IsSilent(err) {
 		return
 	}
-	msg := f.Redactor.String(err.Error())
+	msg := output.Sanitize(f.Redactor.String(err.Error()))
 	fmt.Fprintf(f.IO.ErrOut, "error: %s\n", msg)
 	if hint := fjoerr.HintOf(err); hint != "" {
-		fmt.Fprintf(f.IO.ErrOut, "hint: %s\n", f.Redactor.String(hint))
+		fmt.Fprintf(f.IO.ErrOut, "hint: %s\n", output.Sanitize(f.Redactor.String(hint)))
 	}
 }
 

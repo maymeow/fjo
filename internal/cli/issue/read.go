@@ -103,7 +103,7 @@ func newListCmd(f *app.Factory) *cobra.Command {
 			return j.Write(ctx, f.IO.Out, out, cmdutil.JSONOptions(f))
 		}
 		if len(items) == 0 {
-			fmt.Fprintf(f.IO.ErrOut, "no %s issues in %s\n", s.State, ref.FullName())
+			fmt.Fprintf(f.IO.ErrOut, "no %s issues in %s\n", cmdutil.OneLine(s.State), ref.FullName())
 			return nil
 		}
 		table := output.Table{Headers: []string{"NUMBER", "TITLE", "LABELS", "UPDATED"}}

@@ -6,7 +6,7 @@ Instructions for AI coding agents working on `fjo`.
 
 - `fjo` is a Go CLI (module `github.com/maymeow/fjo`); the entry point is `cmd/fjo`.
 - All application code lives under `internal/` (`api`, `cli/...`, `config`, `git`, `iostreams`, `output`, ...).
-- `tools/fmtwrite` is a separate Go module holding a custom golangci-lint plugin. It is not part of the `fjo` build.
+- `tools/fmtwrite` and `tools/termsanitize` are separate Go modules holding custom golangci-lint plugins. They are not part of the `fjo` build.
 
 ## Commands
 
@@ -43,6 +43,7 @@ Instructions for AI coding agents working on `fjo`.
   - `io.Copy(dst, src)` and check the error,
   - a `bufio.Writer` (`fmt.Fprintf(bw, ...)` is allowed) followed by a checked `bw.Flush()`.
 - The `fmtwrite` linter enforces this. Test files are exempt (fake HTTP servers in tests may use `fmt.Fprint(w, ...)`).
+- Wrap server-provided strings from `internal/api` in `cmdutil.OneLine` or `output.Sanitize` before writing them to CLI output. The `termsanitize` linter enforces this in `internal/cli/`.
 
 ## Lint rules to keep in mind
 
