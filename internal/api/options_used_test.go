@@ -3,8 +3,10 @@ package api
 import (
 	"fmt"
 	"go/ast"
+	"go/importer"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -59,6 +61,9 @@ func optionsSearchFields(dir string) (map[string]string, error) {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
+		if strings.Contains(filepath.ToSlash(path), "/testdata/") {
+			return nil
+		}
 		file, err := parser.ParseFile(fset, path, nil, 0)
 		if err != nil {
 			return err
@@ -98,285 +103,204 @@ func optionsSearchFields(dir string) (map[string]string, error) {
 	return out, err
 }
 
-// cliAssignedAPIFields records "Type.Field" keys assigned in internal/cli via
-// api.Type{Field: ...} composites, writes to locals typed as api.Type (including
-// nested opts.payload.Field flag bindings), and copies of those locals.
+// cliAssignedAPIFields records "Type.Field" keys assigned in packages under dir
+// by type-checking each package with go/types (params, pointers, and nested
+// flag bindings like &opts.payload.Name).
 func cliAssignedAPIFields(dir string) (map[string]bool, error) {
 	fset := token.NewFileSet()
+	imp := importer.ForCompiler(fset, "source", nil)
 	used := map[string]bool{}
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		file, err := parser.ParseFile(fset, path, nil, 0)
 		if err != nil {
 			return err
 		}
-		recordCLIAssignments(file, used)
-		return nil
+		if !d.IsDir() {
+			return nil
+		}
+		if base := filepath.Base(path); base == "testdata" || base == "vendor" {
+			return filepath.SkipDir
+		}
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			return err
+		}
+		var names []string
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
+			}
+			names = append(names, filepath.Join(path, e.Name()))
+		}
+		if len(names) == 0 {
+			return nil
+		}
+		return recordPackageAssignments(fset, imp, path, names, used)
 	})
 	return used, err
 }
 
-func recordCLIAssignments(file *ast.File, used map[string]bool) {
-	// localStructFields[structName][field] = api type name (CreateReleaseOptions, …)
-	localStructFields := map[string]map[string]string{}
-	// locals[varName] = either "api:Type" or "local:StructName"
-	locals := map[string]string{}
-
-	for _, decl := range file.Decls {
-		gen, ok := decl.(*ast.GenDecl)
-		if !ok || gen.Tok != token.TYPE {
-			continue
+func recordPackageAssignments(fset *token.FileSet, imp types.Importer, dir string, files []string, used map[string]bool) error {
+	var parsed []*ast.File
+	for _, path := range files {
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			return err
 		}
-		for _, spec := range gen.Specs {
-			ts, ok := spec.(*ast.TypeSpec)
-			if !ok {
-				continue
-			}
-			st, ok := ts.Type.(*ast.StructType)
-			if !ok {
-				continue
-			}
-			fields := map[string]string{}
-			for _, field := range st.Fields.List {
-				apiType, ok := apiTypeName(field.Type)
-				if !ok {
-					continue
-				}
-				for _, name := range field.Names {
-					fields[name.Name] = apiType
-				}
-			}
-			if len(fields) > 0 {
-				localStructFields[ts.Name.Name] = fields
-			}
-		}
+		parsed = append(parsed, file)
 	}
 
-	mark := func(typ, field string) {
-		if typ != "" && field != "" {
-			used[typ+"."+field] = true
-		}
+	info := &types.Info{
+		Types:      make(map[ast.Expr]types.TypeAndValue),
+		Selections: make(map[*ast.SelectorExpr]*types.Selection),
+	}
+	conf := types.Config{Importer: imp}
+	importPath, err := importPathForDir(dir)
+	if err != nil {
+		return err
+	}
+	if _, err := conf.Check(importPath, fset, parsed, info); err != nil {
+		return fmt.Errorf("type-check %s: %w", importPath, err)
 	}
 
-	setLocal := func(name, kind string) {
-		if name != "" && kind != "" {
-			locals[name] = kind
-		}
+	for _, file := range parsed {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch node := n.(type) {
+			case *ast.CompositeLit:
+				recordTypedComposite(node, info, used)
+			case *ast.AssignStmt:
+				for _, lhs := range node.Lhs {
+					recordTypedAssignedExpr(lhs, info, used)
+				}
+			case *ast.UnaryExpr:
+				if node.Op == token.AND {
+					recordTypedAssignedExpr(node.X, info, used)
+				}
+			}
+			return true
+		})
 	}
-
-	apiKind := func(typ string) string { return "api:" + typ }
-	localKind := func(typ string) string { return "local:" + typ }
-
-	resolveAPIType := func(e ast.Expr) string {
-		switch v := e.(type) {
-		case *ast.Ident:
-			kind := locals[v.Name]
-			switch {
-			case strings.HasPrefix(kind, "api:"):
-				return strings.TrimPrefix(kind, "api:")
-			case strings.HasPrefix(kind, "local:"):
-				return ""
-			}
-		case *ast.SelectorExpr:
-			if apiType, ok := apiTypeName(v); ok {
-				return apiType
-			}
-			base, ok := v.X.(*ast.Ident)
-			if !ok {
-				return ""
-			}
-			kind := locals[base.Name]
-			if strings.HasPrefix(kind, "local:") {
-				structName := strings.TrimPrefix(kind, "local:")
-				return localStructFields[structName][v.Sel.Name]
-			}
-		case *ast.CompositeLit:
-			if apiType, ok := apiTypeName(v.Type); ok {
-				return apiType
-			}
-		}
-		return ""
-	}
-
-	recordComposite := func(lit *ast.CompositeLit) {
-		typ, ok := apiTypeName(lit.Type)
-		if !ok {
-			return
-		}
-		for _, elt := range lit.Elts {
-			kv, ok := elt.(*ast.KeyValueExpr)
-			if !ok {
-				continue
-			}
-			if id, ok := kv.Key.(*ast.Ident); ok && id.IsExported() {
-				mark(typ, id.Name)
-			}
-		}
-	}
-
-	recordAssignedSelector := func(sel *ast.SelectorExpr) {
-		if !sel.Sel.IsExported() {
-			return
-		}
-		if typ := resolveAPIType(sel.X); typ != "" {
-			mark(typ, sel.Sel.Name)
-		}
-	}
-
-	bindLocalFromTypeExpr := func(name string, typ ast.Expr) {
-		if apiType, ok := apiTypeName(typ); ok {
-			setLocal(name, apiKind(apiType))
-			return
-		}
-		if id, ok := typ.(*ast.Ident); ok {
-			if _, exists := localStructFields[id.Name]; exists {
-				setLocal(name, localKind(id.Name))
-			}
-		}
-	}
-
-	ast.Inspect(file, func(n ast.Node) bool {
-		switch node := n.(type) {
-		case *ast.ValueSpec:
-			for i, name := range node.Names {
-				if node.Type != nil {
-					bindLocalFromTypeExpr(name.Name, node.Type)
-				}
-				if i < len(node.Values) {
-					rhs := node.Values[i]
-					if lit, ok := rhs.(*ast.CompositeLit); ok {
-						recordComposite(lit)
-						bindLocalFromTypeExpr(name.Name, lit.Type)
-					}
-					if typ := resolveAPIType(rhs); typ != "" {
-						setLocal(name.Name, apiKind(typ))
-					}
-					if id, ok := rhs.(*ast.Ident); ok {
-						if kind := locals[id.Name]; kind != "" {
-							setLocal(name.Name, kind)
-						}
-					}
-				}
-			}
-		case *ast.AssignStmt:
-			for i, lhs := range node.Lhs {
-				var rhs ast.Expr
-				switch {
-				case len(node.Rhs) == len(node.Lhs):
-					rhs = node.Rhs[i]
-				case len(node.Rhs) == 1:
-					rhs = node.Rhs[0]
-				}
-				if id, ok := lhs.(*ast.Ident); ok && rhs != nil {
-					if lit, ok := rhs.(*ast.CompositeLit); ok {
-						recordComposite(lit)
-						bindLocalFromTypeExpr(id.Name, lit.Type)
-					}
-					if typ := resolveAPIType(rhs); typ != "" {
-						setLocal(id.Name, apiKind(typ))
-					}
-					if rid, ok := rhs.(*ast.Ident); ok {
-						if kind := locals[rid.Name]; kind != "" {
-							setLocal(id.Name, kind)
-						}
-					}
-					if sel, ok := rhs.(*ast.SelectorExpr); ok {
-						if typ := resolveAPIType(sel); typ != "" {
-							setLocal(id.Name, apiKind(typ))
-						}
-					}
-				}
-				if sel, ok := lhs.(*ast.SelectorExpr); ok {
-					recordAssignedSelector(sel)
-				}
-			}
-			for _, rhs := range node.Rhs {
-				if lit, ok := rhs.(*ast.CompositeLit); ok {
-					recordComposite(lit)
-				}
-			}
-		case *ast.CompositeLit:
-			recordComposite(node)
-		case *ast.UnaryExpr:
-			if node.Op != token.AND {
-				return true
-			}
-			if sel, ok := node.X.(*ast.SelectorExpr); ok {
-				recordAssignedSelector(sel)
-			}
-		}
-		return true
-	})
+	return nil
 }
 
-func apiTypeName(e ast.Expr) (string, bool) {
+func recordTypedComposite(lit *ast.CompositeLit, info *types.Info, used map[string]bool) {
+	tv, ok := info.Types[lit]
+	if !ok {
+		return
+	}
+	typName := apiOptionsTypeName(tv.Type)
+	if typName == "" {
+		return
+	}
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		id, ok := kv.Key.(*ast.Ident)
+		if ok && id.IsExported() {
+			used[typName+"."+id.Name] = true
+		}
+	}
+}
+
+func recordTypedAssignedExpr(e ast.Expr, info *types.Info, used map[string]bool) {
 	sel, ok := e.(*ast.SelectorExpr)
-	if !ok || sel.Sel == nil {
-		return "", false
+	if !ok || sel.Sel == nil || !sel.Sel.IsExported() {
+		return
 	}
-	pkg, ok := sel.X.(*ast.Ident)
-	if !ok || pkg.Name != "api" {
-		return "", false
+	selection, ok := info.Selections[sel]
+	if !ok || selection.Kind() != types.FieldVal {
+		return
 	}
-	return sel.Sel.Name, true
+	typName := apiOptionsTypeName(selection.Recv())
+	if typName == "" {
+		return
+	}
+	used[typName+"."+sel.Sel.Name] = true
+}
+
+func apiOptionsTypeName(t types.Type) string {
+	if t == nil {
+		return ""
+	}
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	named, ok := t.(*types.Named)
+	if !ok {
+		return ""
+	}
+	obj := named.Obj()
+	if obj == nil || obj.Pkg() == nil || obj.Pkg().Path() != "github.com/maymeow/fjo/internal/api" {
+		return ""
+	}
+	name := obj.Name()
+	if name == "Options" {
+		return ""
+	}
+	if !strings.HasSuffix(name, "Options") && !strings.HasSuffix(name, "Search") {
+		return ""
+	}
+	return name
+}
+
+func importPathForDir(dir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	root := abs
+	for {
+		if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+			break
+		}
+		parent := filepath.Dir(root)
+		if parent == root {
+			return "", fmt.Errorf("go.mod not found above %s", dir)
+		}
+		root = parent
+	}
+	modData, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return "", err
+	}
+	modPath := ""
+	for _, line := range strings.Split(string(modData), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "module ") {
+			modPath = strings.TrimSpace(strings.TrimPrefix(line, "module "))
+			break
+		}
+	}
+	if modPath == "" {
+		return "", fmt.Errorf("module path missing in %s", filepath.Join(root, "go.mod"))
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil {
+		return "", err
+	}
+	if rel == "." {
+		return modPath, nil
+	}
+	return modPath + "/" + filepath.ToSlash(rel), nil
 }
 
 func TestOptionsUsedDetectorFlagsUnreadField(t *testing.T) {
-	apiDir := t.TempDir()
-	apiSrc := `package api
-
-type RepoSearch struct {
-	Sort string
-}
-
-type PullSearch struct {
-	Sort   string
-	Labels []string
-}
-
-type CreateReleaseOptions struct {
-	Name    string
-	TagName string
-}
-
-type CreateRepoOptions struct {
-	Name   string
-	Readme bool
-}
-`
-	if err := os.WriteFile(filepath.Join(apiDir, "types.go"), []byte(apiSrc), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	fields, err := optionsSearchFields(apiDir)
-	if err != nil {
-		t.Fatal(err)
+	fields := map[string]string{
+		"RepoSearch.Sort":              "types.go",
+		"PullSearch.Sort":              "types.go",
+		"PullSearch.Labels":            "types.go",
+		"CreateReleaseOptions.Name":    "types.go",
+		"CreateReleaseOptions.TagName": "types.go",
+		"CreateRepoOptions.Name":       "types.go",
+		"CreateRepoOptions.Readme":     "types.go",
+		"EditIssueOptions.Title":       "types.go",
+		"EditIssueOptions.Body":        "types.go",
+		"EditIssueOptions.State":       "types.go",
+		"CreateIssueOptions.Title":     "types.go",
 	}
 
-	cliDir := t.TempDir()
-	cliSrc := `package issue
-import "github.com/maymeow/fjo/internal/api"
-
-type createOptions struct {
-	payload api.CreateReleaseOptions
-}
-
-func f() {
-	_ = api.RepoSearch{Sort: "updated"}
-	var search api.PullSearch
-	s := search
-	s.Labels = nil
-	var opts createOptions
-	_ = &opts.payload.Name
-	payload := opts.payload
-	payload.TagName = "v1"
-	_ = api.CreateRepoOptions{Name: "x"}
-}
-`
-	if err := os.WriteFile(filepath.Join(cliDir, "sample.go"), []byte(cliSrc), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	cliDir := filepath.Join("testdata", "optionsused", "cli")
 	used, err := cliAssignedAPIFields(cliDir)
 	if err != nil {
 		t.Fatal(err)
@@ -384,8 +308,9 @@ func f() {
 
 	unused := unusedOptionsFields(fields, used)
 	want := []string{
-		"CreateRepoOptions.Readme (" + filepath.ToSlash(filepath.Join(apiDir, "types.go")) + ") — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
-		"PullSearch.Sort (" + filepath.ToSlash(filepath.Join(apiDir, "types.go")) + ") — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
+		"CreateIssueOptions.Title (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
+		"CreateRepoOptions.Readme (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
+		"PullSearch.Sort (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
 	}
 	if strings.Join(unused, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("unused:\n%s\nwant:\n%s\nused=%v", strings.Join(unused, "\n"), strings.Join(want, "\n"), used)
