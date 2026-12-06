@@ -150,7 +150,8 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh run list/view` | same | done (Phase 5a), with differences below |
 | `gh run watch`, `gh workflow run` | same | done (Phase 5b), with differences below |
 | `gh run view --job/--log`, `gh run view` jobs | `run jobs`, `run logs`, jobs in `run view` | done (Phase 5c), Forgejo 17 only, with differences below |
-| `gh run rerun/cancel/delete/download` | same | planned (Phase 5d-5e); all need Forgejo 17 |
+| `gh run rerun/cancel/delete` | same | done (Phase 5d); all need Forgejo 17 |
+| `gh run download` | `run artifacts`, `run download` | planned (Phase 5e); needs Forgejo 17 |
 | `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
 | `gh org`, `gh ssh-key`, `gh secret`, `gh variable` | same | planned (Phase 6) |
 | `gh label` | same | idea (BACKLOG B-22) |
@@ -328,8 +329,8 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 - The Forgejo run object has no workflow display name or attempt number. Jobs
   and logs need Forgejo 17: `run view` lists the jobs there (steps only with
   `--json jobs`, or `run jobs --json steps`) and shows a note on Forgejo 15, `run jobs` and `run logs` exit with code 15 on
-  Forgejo 15. Rerun, cancel, delete and artifacts also need Forgejo 17 and
-  arrive in later releases.
+  Forgejo 15. Rerun, cancel and delete also need Forgejo 17 and exit with
+  code 15 on Forgejo 15; artifacts arrive in a later release.
 - gh has no `run jobs`; `gh run view --json jobs` is the equivalent and
   works in `fjo run view` too. A job has `databaseId`, `name`, `status`,
   `conclusion`, `attempt`, `needs`, `runsOn`, `url` and `steps`; a step has
@@ -346,3 +347,12 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
   no JSON output.
 - Logs shown on a terminal are filtered for escape sequences (see
   commands.md); gh prints them as they are.
+- `run rerun` has no `--failed` (rerun only the failed jobs): the Forgejo
+  API reruns the whole run or one job and has no failed-only variant, so
+  the flag does not exist rather than silently doing something else. gh's
+  `--debug` is not implemented either; rerun of a run that is still running
+  is rejected by the server and exits with code 13.
+- `run cancel` on a run that has already finished succeeds without changing
+  anything (Forgejo answers 204); gh would not offer the run at all. Both
+  `run cancel` and `run delete` ask for confirmation on a terminal and
+  require `--yes` in a script (gh requires `--yes` only for `run delete`).

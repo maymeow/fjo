@@ -82,6 +82,26 @@ func ResolveClient(ctx context.Context, f *app.Factory, repo string) (*api.Clien
 	return client, ref, err
 }
 
+// ConfirmAction asks for confirmation unless yes was given. Destructive
+// commands refuse to run without --yes when prompts are unavailable.
+func ConfirmAction(f *app.Factory, yes bool, action, subject string) error {
+	if yes {
+		return nil
+	}
+	if !f.IO.CanPrompt() {
+		return fjoerr.Usage("%s requires --yes when not running interactively", action)
+	}
+	answer, err := f.Prompter.Input(fmt.Sprintf("%s %s? (y/N)", action, subject))
+	if err != nil {
+		return err
+	}
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "y", "yes":
+		return nil
+	}
+	return fjoerr.New(fjoerr.KindCancelled, "not confirmed")
+}
+
 // OpenServerURL opens a URL Forgejo returned (such as html_url), refusing
 // anything that is not a plain http(s) URL because the value comes from the
 // server. what names the object in the error message.

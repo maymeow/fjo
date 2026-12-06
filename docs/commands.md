@@ -723,9 +723,9 @@ external storage, go without it. Progress is shown on stderr in a terminal.
 
 ## Actions runs
 
-Forgejo Actions runs are available on Forgejo 15 and 17. `run jobs` and
-`run logs`, and the job list in `run view`, need Forgejo 17 (see the table at
-the end of this section). All commands accept
+Forgejo Actions runs are available on Forgejo 15 and 17. `run jobs`,
+`run logs`, `run rerun`, `run cancel` and `run delete`, and the job list in
+`run view`, need Forgejo 17 (see the table at the end of this section). All commands accept
 `-R, --repo [HOST/]OWNER/REPO`; `run list`, `run view` and `run jobs` also
 accept `--json`, `--jq`, `--template` and `--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
 `success`, `failure`, `cancelled`, `skipped`, `blocked`, `unknown`) and has
@@ -872,13 +872,55 @@ A job or run that does not exist, or a job that has not run yet, exits with
 code 12; on Forgejo 15 the command exits with code 15 without sending the
 request.
 
+### `fjo run rerun [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run rerun 42
+fjo run rerun --job 71
+```
+
+Runs a workflow run again, or with `--job` only one job of it (job IDs come
+from `fjo run jobs`). Without a run ID a terminal offers the ten most recent
+runs; a script must pass the ID (exit 10), unless `--job` is given, because
+job IDs are unique on their own. Forgejo has no "rerun failed jobs only", so
+there is no `--failed` flag. Rerunning a run that is still running is
+rejected by the server and exits with code 13. A run or job that does not
+exist exits with code 12; on Forgejo 15 the command exits with code 15
+without sending the request.
+
+### `fjo run cancel [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run cancel 42
+fjo run cancel 42 --yes
+```
+
+Cancels a workflow run. On a terminal fjo asks for confirmation; without a
+terminal `--yes` is required (exit 10). Cancelling a run that has already
+finished is accepted by Forgejo and changes nothing. A run that does not
+exist exits with code 12; on Forgejo 15 the command exits with code 15
+without sending the request.
+
+### `fjo run delete [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run delete 42
+fjo run delete 42 --yes
+```
+
+Deletes a workflow run together with its jobs and logs. This cannot be
+undone: on a terminal fjo asks for confirmation, and without a terminal
+`--yes` is required (exit 10). Deleting a run that is still running is
+rejected by the server. A run that does not exist exits with code 12; on
+Forgejo 15 the command exits with code 15 without sending the request.
+
 ### What works on Forgejo 15 and 17
 
 | Command | Forgejo 15 | Forgejo 17 |
 |---|---|---|
 | `workflow run`, `run list`, `run view`, `run watch` | yes | yes |
 | Jobs in `run view`, `run jobs` | note in `run view`; `run jobs` exits 15 | yes |
-| `run logs` | exit 15 | yes |
+| `run logs`, `run rerun`, `run cancel`, `run delete` | exit 15 | yes |
 
 ## Workflows
 
