@@ -52,6 +52,7 @@ Instructions for AI coding agents working on `fjo`.
 - Pass a `context.Context` to HTTP requests and external commands (noctx); always close `resp.Body` (bodyclose).
 - Compare errors with `errors.Is` / `errors.As`, not `==` or type assertions (errorlint).
 - Use `http.MethodGet`, `http.StatusNotFound`, etc. instead of string and number literals (usestdlibvars).
+- When calling `Client.JSON` / `Client.NewRequest` with a registered `Endpoint`, pass `ep.Method` (not `"GET"` or `http.MethodGet`); `TestJSONUsesEndpointMethod` fails on restated methods beside `ep.Expand`.
 - `unsafe` is forbidden; `internal/api` must not import `internal/cli` (depguard).
 
 ## Documentation
