@@ -81,18 +81,19 @@ func TestUnpackLogArchiveWritesOneFilePerJob(t *testing.T) {
 func TestUnpackLogArchiveRejectsUnsafeArchivesBeforeWritingAnything(t *testing.T) {
 	good := zipEntry{name: "good.log", content: "fine"}
 	cases := map[string][]zipEntry{
-		"parent directory":   {good, {name: "../evil.log", content: "x"}},
-		"deep traversal":     {good, {name: "a/../../evil.log", content: "x"}},
-		"absolute path":      {good, {name: "/etc/cron.d/evil", content: "x"}},
-		"subdirectory":       {good, {name: "sub/evil.log", content: "x"}},
-		"directory entry":    {good, {name: "sub/", content: ""}},
-		"backslash":          {good, {name: `..\evil.log`, content: "x"}},
-		"dot name":           {good, {name: "..", content: "x"}},
-		"control character":  {good, {name: "bad\x1b[2Jname.log", content: "x"}},
-		"symlink":            {good, {name: "link.log", content: "/etc/passwd", mode: fs.ModeSymlink | 0o777}},
-		"repeated name":      {good, {name: "good.log", content: "again"}},
-		"too many files":     {good, {name: "2.log"}, {name: "3.log"}, {name: "4.log"}, {name: "5.log"}, {name: "6.log"}},
-		"declared size over": {good, {name: "big.log", content: strings.Repeat("a", 1<<17)}},
+		"parent directory":       {good, {name: "../evil.log", content: "x"}},
+		"deep traversal":         {good, {name: "a/../../evil.log", content: "x"}},
+		"absolute path":          {good, {name: "/etc/cron.d/evil", content: "x"}},
+		"subdirectory":           {good, {name: "sub/evil.log", content: "x"}},
+		"directory entry":        {good, {name: "sub/", content: ""}},
+		"backslash":              {good, {name: `..\evil.log`, content: "x"}},
+		"dot name":               {good, {name: "..", content: "x"}},
+		"control character":      {good, {name: "bad\x1b[2Jname.log", content: "x"}},
+		"symlink":                {good, {name: "link.log", content: "/etc/passwd", mode: fs.ModeSymlink | 0o777}},
+		"repeated name":          {good, {name: "good.log", content: "again"}},
+		"name differing in case": {good, {name: "Good.log", content: "again"}},
+		"too many files":         {good, {name: "2.log"}, {name: "3.log"}, {name: "4.log"}, {name: "5.log"}, {name: "6.log"}},
+		"declared size over":     {good, {name: "big.log", content: strings.Repeat("a", 1<<17)}},
 	}
 	for name, entries := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -246,5 +247,24 @@ func TestUnpackLogArchiveHonoursTheExistingFilePolicy(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "a.log")); string(got) != "new" {
 		t.Errorf("clobber kept the old file: %q", got)
+	}
+}
+
+func TestUnpackLogArchiveWritesNothingWhenALaterEntryAlreadyExists(t *testing.T) {
+	data := buildZip(t,
+		zipEntry{name: "a.log", content: "new"},
+		zipEntry{name: "b.log", content: "new"},
+		zipEntry{name: "c.log", content: "new"},
+	)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "c.log"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	written, err := unpackLogArchive(bytes.NewReader(data), dir, cmdutil.ExistingFail, testLimits)
+	if fjoerr.KindOf(err) != fjoerr.KindConflict || written != 0 {
+		t.Fatalf("written = %d, err = %v, want a conflict before any file", written, err)
+	}
+	if left := names(t, dir); len(left) != 1 || left[0] != "c.log" {
+		t.Errorf("directory holds %v, want only the old c.log", left)
 	}
 }

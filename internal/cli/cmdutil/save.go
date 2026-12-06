@@ -85,34 +85,78 @@ func SaveFileIn(root *os.Root, name string, existing ExistingFile, fill func(w i
 		err = WriteError(file.Sync(), name)
 	}
 	err = errors.Join(err, WriteError(file.Close(), name))
-	if err == nil && existing != ExistingOverwrite {
-		skip, err = checkTarget(root, name, existing)
-	}
-	if err == nil && !skip {
-		err = renameInto(root, temporary, name)
+	if err == nil {
+		skip, err = publish(root, temporary, name, existing)
 	}
 	if err != nil || skip {
-		return false, fjoerr.JoinCleanup(err, root.Remove(temporary))
+		return false, fjoerr.JoinCleanup(err, removeTemporary(root, temporary))
 	}
-	return true, nil
+	return true, removeTemporary(root, temporary)
+}
+
+// CheckTargets applies the ExistingFile policy to every name before anything
+// is written, so a save of several files fails as a whole instead of halfway.
+func CheckTargets(root *os.Root, names []string, existing ExistingFile) error {
+	for _, name := range names {
+		if _, err := checkTarget(root, name, existing); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkTarget applies the ExistingFile policy; it reports true when the file
 // exists and must be left alone.
 func checkTarget(root *os.Root, name string, existing ExistingFile) (bool, error) {
 	_, err := root.Lstat(name)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
-	case err != nil:
+	}
+	if err != nil {
 		return false, fjoerr.Wrap(fjoerr.KindGeneral, err, "check %s", output.Sanitize(name))
-	case existing == ExistingSkip:
+	}
+	return targetExists(name, existing)
+}
+
+func targetExists(name string, existing ExistingFile) (bool, error) {
+	switch existing {
+	case ExistingSkip:
 		return true, nil
-	case existing == ExistingOverwrite:
+	case ExistingOverwrite:
 		return false, nil
 	}
 	return false, fjoerr.New(fjoerr.KindConflict, "%s already exists", output.Sanitize(name)).
 		WithHint("use --clobber to overwrite it or --skip-existing to keep it")
+}
+
+// publish gives the finished temporary file its final name. Without
+// ExistingOverwrite it uses a hard link, which fails when the name is taken,
+// so a file that appeared during the transfer is never replaced. The
+// temporary name is left for removeTemporary. A file system without hard links
+// falls back to a check followed by a rename.
+func publish(root *os.Root, temporary, name string, existing ExistingFile) (skip bool, err error) {
+	if existing == ExistingOverwrite {
+		return false, renameInto(root, temporary, name)
+	}
+	err = root.Link(temporary, name)
+	switch {
+	case err == nil:
+		return false, nil
+	case errors.Is(err, fs.ErrExist):
+		return targetExists(name, existing)
+	}
+	skip, err = checkTarget(root, name, existing)
+	if err != nil || skip {
+		return skip, err
+	}
+	return false, renameInto(root, temporary, name)
+}
+
+func removeTemporary(root *os.Root, temporary string) error {
+	if err := root.Remove(temporary); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fjoerr.Wrap(fjoerr.KindGeneral, err, "remove the temporary file %s", temporary)
+	}
+	return nil
 }
 
 func renameInto(root *os.Root, temporary, name string) error {

@@ -49,6 +49,19 @@ Changed:
 - BACKLOG: B-58 decided (plain text works), B-9 cost measured (swagger is
   869 KB, uncompressed), new B-63, B-64, B-65. IMPLEMENTATION §5.7 and §16
   updated.
+Fixed (review of PR 40):
+- LogWriter: a UTF-8 lead byte followed by an ASCII byte (tab, newline,
+  ESC) no longer lets a later 0x80-0x9f byte through raw.
+- `run logs --dir`: existing files and names that differ only in case are
+  found before the first file is written (`cmdutil.CheckTargets`).
+- `SaveFileIn`: without `--clobber` the file gets its name by hard link
+  (`os.Root.Link`), which fails when the name is taken, so a file created
+  at the last moment is never replaced; rename stays for `--clobber` and
+  for file systems without links.
+- `run view`: a failed step request lists the jobs without steps and says
+  so instead of failing the view; `--json jobs` still fails. The one request
+  per job stays (B-65).
+
 Notes / next steps:
 - Found with the runner: the job list has no steps; a job that has not run
   is `*.MISSING` in the zip and 404 on the plain-text endpoint; log lines

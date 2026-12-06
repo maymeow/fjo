@@ -772,8 +772,12 @@ success (failure, cancelled or skipped); a run that is still going exits with
 On Forgejo 17 the summary also lists the jobs of the run with their steps.
 Each step is shown with its number, which is what `fjo run logs --step`
 takes; `--json jobs` adds the jobs, with their steps, to the JSON output (the
-jobs are fetched only when asked for). On Forgejo 15 the summary says that
-jobs and steps are not available, and `--json jobs` exits with code 15.
+jobs are fetched only when asked for). Forgejo returns the steps one job at a
+time, so a run with many jobs needs one extra request per job. If a step
+request fails, the summary still lists the jobs and says that the steps could
+not be read; with `--json jobs` the failure is an error. On Forgejo 15 the
+summary says that jobs and steps are not available, and `--json jobs` exits
+with code 15.
 
 ### `fjo run watch [<run-id>]`
 
@@ -860,8 +864,11 @@ leaves no partial file. Existing files are not overwritten (exit 13) unless
 
 fjo does not trust the file names in the archive. An archive with a name that
 has a path in it (`..`, an absolute path, a subdirectory), a link, a repeated
-name, a reserved Windows name, more than 1000 files or more than 1 GiB of
-logs is refused before anything is written.
+name (names that differ only in case count as repeated, because macOS and
+Windows treat them as one file), a reserved Windows name, more than 1000
+files or more than 1 GiB of logs is refused before anything is written. The
+same holds for a file in `--dir` that already exists: without `--clobber` or
+`--skip-existing` the command exits 13 before it writes the first file.
 
 A job or run that does not exist, or a job that has not run yet, exits with
 code 12; on Forgejo 15 the command exits with code 15 without sending the

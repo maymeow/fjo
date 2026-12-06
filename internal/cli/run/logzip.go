@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"strings"
 
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
@@ -69,6 +70,9 @@ func unpackLogArchive(body io.Reader, dir string, existing cmdutil.ExistingFile,
 	if err := checkEntries(reader.File, runtime.GOOS == "windows", limits); err != nil {
 		return 0, err
 	}
+	if err := cmdutil.CheckTargets(root, entryNames(reader.File), existing); err != nil {
+		return 0, err
+	}
 	budget := limits.unpackedBytes
 	for _, entry := range reader.File {
 		saved, used, err := unpackEntry(root, entry, existing, budget, limits)
@@ -118,9 +122,18 @@ func openLogArchive(file *os.File) (*zip.Reader, error) {
 	return reader, nil
 }
 
+func entryNames(files []*zip.File) []string {
+	names := make([]string, 0, len(files))
+	for _, entry := range files {
+		names = append(names, entry.Name)
+	}
+	return names
+}
+
 // checkEntries rejects an archive with too many entries, entries that are not
 // plain files with a plain file name (no path, so no "..", absolute path or
-// directory), repeated names, or a declared size above the limit.
+// directory), names that repeat or differ only in case (they would be one
+// file on macOS and Windows), or a declared size above the limit.
 func checkEntries(files []*zip.File, windows bool, limits archiveLimits) error {
 	if len(files) > limits.entries {
 		return fjoerr.New(fjoerr.KindGeneral, "the log archive has %d files, more than the limit of %d", len(files), limits.entries)
@@ -134,10 +147,11 @@ func checkEntries(files []*zip.File, windows bool, limits archiveLimits) error {
 		if entry.Mode()&fs.ModeType != 0 {
 			return fjoerr.New(fjoerr.KindGeneral, "refusing to unpack %q: it is not a regular file", entry.Name)
 		}
-		if seen[entry.Name] {
+		key := strings.ToLower(entry.Name)
+		if seen[key] {
 			return fjoerr.New(fjoerr.KindGeneral, "the log archive holds %q twice", entry.Name)
 		}
-		seen[entry.Name] = true
+		seen[key] = true
 		if entry.UncompressedSize64 > math.MaxInt64 {
 			return fjoerr.New(fjoerr.KindGeneral, "the logs would unpack to more than %s", formatLimit(limits.unpackedBytes))
 		}

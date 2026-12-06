@@ -53,11 +53,8 @@ func newViewCmd(f *app.Factory) *cobra.Command {
 		}
 		details := runDetails{run: *item}
 		if !jsonFlags.Changed() || slices.ContainsFunc(jsonFlags.Fields(), isJobsField) {
-			if details.jobs, details.jobsAvailable, err = loadJobsOfViewedRun(ctx, client, ref, id); err != nil {
+			if err := details.loadJobs(ctx, client, ref, id, jsonFlags.Changed()); err != nil {
 				return err
-			}
-			if jsonFlags.Changed() && !details.jobsAvailable {
-				return unsupportedError("run view --json jobs", "")
 			}
 		}
 		if err := writeRun(cmd, f, jsonFlags, noPager, details); err != nil {
@@ -75,20 +72,34 @@ type runDetails struct {
 	run           api.ActionRun
 	jobs          []api.ActionRunJob
 	jobsAvailable bool
+	stepsMissing  bool
 }
 
-// loadJobsOfViewedRun fetches the jobs of a run that was just read. The run
-// exists, so a 404 can only mean that the server has no jobs endpoint (Forgejo
-// 15); that is why run view needs no capability check, unlike run jobs.
-func loadJobsOfViewedRun(ctx context.Context, client *api.Client, ref reporef.Ref, id int64) ([]api.ActionRunJob, bool, error) {
+// loadJobs fetches the jobs of a run that was just read. The run exists, so a
+// 404 can only mean that the server has no jobs endpoint (Forgejo 15); that is
+// why run view needs no capability check, unlike run jobs. The summary
+// survives a failed step request (the jobs are shown without steps); JSON
+// output would otherwise hand out empty steps as if they were real, so there
+// the failure is an error.
+func (d *runDetails) loadJobs(ctx context.Context, client *api.Client, ref reporef.Ref, id int64, asJSON bool) error {
 	jobs, err := client.ListRunJobs(ctx, ref.Owner, ref.Name, id)
 	if fjoerr.KindOf(err) == fjoerr.KindNotFound {
-		return nil, false, nil
+		if asJSON {
+			return unsupportedError("run view --json jobs", "")
+		}
+		return nil
 	}
 	if err != nil {
-		return nil, false, err
+		return err
 	}
-	return jobs, true, client.LoadJobSteps(ctx, ref.Owner, ref.Name, jobs)
+	d.jobs, d.jobsAvailable = jobs, true
+	if err := client.LoadJobSteps(ctx, ref.Owner, ref.Name, jobs); err != nil {
+		if asJSON || ctx.Err() != nil {
+			return err
+		}
+		d.stepsMissing = true
+	}
+	return nil
 }
 
 func writeRun(cmd *cobra.Command, f *app.Factory, jsonFlags *output.JSONFlags, noPager bool, details runDetails) error {
@@ -160,8 +171,14 @@ func writeJobs(b *strings.Builder, details runDetails) {
 			attempt = fmt.Sprintf(", attempt %d", job.Attempt)
 		}
 		fmt.Fprintf(b, "  %s  %s  (job %d%s)\n", statusLabel(job.Status), cmdutil.OneLine(job.Name), job.ID, attempt)
+		if details.stepsMissing {
+			continue
+		}
 		for _, step := range job.Steps {
 			fmt.Fprintf(b, "    %d  %s  %s\n", step.Number, statusLabel(step.Status), cmdutil.OneLine(step.Name))
 		}
+	}
+	if details.stepsMissing {
+		b.WriteString("\nThe steps could not be read from the server.\n")
 	}
 }

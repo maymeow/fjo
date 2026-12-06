@@ -136,6 +136,9 @@ func (l *LogWriter) text(b byte) {
 		l.out = append(l.out, byteC2)
 		l.trailing = 1
 	}
+	if b < 0x80 {
+		l.trailing = 0
+	}
 	switch {
 	case b == byteESC:
 		l.state = logEscape

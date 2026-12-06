@@ -1343,6 +1343,8 @@ Context:
   `GET /actions/jobs/{id}` has them. `run view` and `run jobs --json steps`
   read every job one after another (`Client.LoadJobSteps`), so a matrix of
   50 jobs costs 51 requests.
+- A failed step request makes `run view` list the jobs without steps and say
+  so; `--json jobs` and `run jobs --json steps` still fail.
 Proposal / options:
 - Read the jobs with a small fixed number of requests in parallel, or show
   the steps of one job only on request (`run view --job <id>`).

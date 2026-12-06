@@ -191,6 +191,16 @@ func TestSaveFileDoesNotOverwriteAFileThatAppearedDuringTheTransfer(t *testing.T
 	}
 }
 
+func TestSaveFileLeavesNoTemporaryFileAfterLinking(t *testing.T) {
+	dir := t.TempDir()
+	if saved, err := SaveFile(dir, "log.txt", ExistingFail, writeString("data")); !saved || err != nil {
+		t.Fatalf("saved = %v, err = %v", saved, err)
+	}
+	if names := leftovers(t, dir); len(names) != 1 || names[0] != "log.txt" {
+		t.Errorf("directory holds %v", names)
+	}
+}
+
 func TestSaveFileStaysInsideTheDirectory(t *testing.T) {
 	outside := t.TempDir()
 	dir := t.TempDir()

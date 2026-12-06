@@ -39,6 +39,10 @@ func TestLogWriterNeutralisesControls(t *testing.T) {
 		"nul\x00 del\x7f bell\a":           "nul^@ del^? bell^G",
 		"c1 \u0085 and \u009b[2J":          "c1 � and �[2J",
 		"lone \x9b byte":                   "lone � byte",
+		"\xe2\n\x9b[2J":                    "\xe2\n�[2J",
+		"\xe2\x1b[m\x9b":                   "\xe2\x1b[m�",
+		"\xe2\t\x9b":                       "\xe2\t�",
+		"\xc2\n\x9b":                       "\xc2\n�",
 	}
 	for in, want := range cases {
 		if got := filterLog(t, true, in); got != want {
