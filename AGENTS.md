@@ -53,7 +53,7 @@ Instructions for AI coding agents working on `fjo`.
 - Every `//nolint` must name the linter and give a reason: `//nolint:gosec // reason`.
 - Pass a `context.Context` to HTTP requests and external commands (noctx); always close `resp.Body` (bodyclose).
 - Compare errors with `errors.Is` / `errors.As`, not `==` or type assertions (errorlint).
-- Use `http.MethodGet`, `http.StatusNotFound`, etc. instead of string and number literals (usestdlibvars).
+- Use `http.MethodGet`, `http.StatusNotFound`, etc. instead of string and number literals (usestdlibvars). Register API endpoints with `endpoint(http.MethodGet, …)` / `endpointSince(major, http.MethodGet, …)` — `TestEndpointRegistryUsesStdlibMethods` fails on `"GET"` literals there because usestdlibvars does not see those helpers.
 - When calling `Client.JSON` / `Client.NewRequest` with a registered `Endpoint`, pass `ep.Method` (not `"GET"` or `http.MethodGet`); `TestJSONUsesEndpointMethod` fails on restated methods beside `ep.Expand`.
 - `unsafe` is forbidden; `internal/api` must not import `internal/cli` (depguard).
 
