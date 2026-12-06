@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -91,7 +92,7 @@ func TestResolveUserLogins(t *testing.T) {
 	if err != nil {
 		t.Fatalf("api.New: %v", err)
 	}
-	got, err := ResolveUserLogins(context.Background(), client, []string{" @me ", "bob"})
+	got, err := ResolveUserLogins(context.Background(), client, "assignee", []string{" @me ", "bob"})
 	if err != nil {
 		t.Fatalf("ResolveUserLogins error: %v", err)
 	}
@@ -99,7 +100,18 @@ func TestResolveUserLogins(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("ResolveUserLogins = %v, want %v", got, want)
 	}
-	if _, err := ResolveUserLogins(context.Background(), client, []string{"   "}); err == nil {
+	_, err = ResolveUserLogins(context.Background(), client, "assignee", []string{"   "})
+	if err == nil {
 		t.Fatal("expected error for blank login")
+	}
+	if got := err.Error(); !strings.Contains(got, "assignee cannot be empty") {
+		t.Fatalf("blank assignee error = %q, want assignee cannot be empty", got)
+	}
+	_, err = ResolveUserLogins(context.Background(), client, "reviewer", []string{""})
+	if err == nil {
+		t.Fatal("expected error for blank reviewer")
+	}
+	if got := err.Error(); !strings.Contains(got, "reviewer cannot be empty") {
+		t.Fatalf("blank reviewer error = %q, want reviewer cannot be empty", got)
 	}
 }

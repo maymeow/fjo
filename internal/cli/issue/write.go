@@ -75,7 +75,7 @@ func newCreateCmd(f *app.Factory) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		users, err := cmdutil.ResolveUserLogins(ctx, c, assignees)
+		users, err := cmdutil.ResolveUserLogins(ctx, c, "assignee", assignees)
 		if err != nil {
 			return err
 		}
@@ -256,11 +256,11 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 				return fjoerr.Usage("cannot add and remove the same label")
 			}
 		}
-		add, err := cmdutil.ResolveUserLogins(ctx, c, addUsers)
+		add, err := cmdutil.ResolveUserLogins(ctx, c, "assignee", addUsers)
 		if err != nil {
 			return err
 		}
-		remove, err := cmdutil.ResolveUserLogins(ctx, c, removeUsers)
+		remove, err := cmdutil.ResolveUserLogins(ctx, c, "assignee", removeUsers)
 		if err != nil {
 			return err
 		}

@@ -115,11 +115,11 @@ func applyEdit(ctx context.Context, f *app.Factory, target pullTarget, current *
 			return fjoerr.Usage("cannot add and remove the same label")
 		}
 	}
-	addAssignees, removeAssignees, err := resolveUserChanges(ctx, c, opts.addAssignees, opts.removeAssignees)
+	addAssignees, removeAssignees, err := resolveUserChanges(ctx, c, "assignee", opts.addAssignees, opts.removeAssignees)
 	if err != nil {
 		return err
 	}
-	addReviewers, removeReviewers, err := resolveUserChanges(ctx, c, opts.addReviewers, opts.removeReviewers)
+	addReviewers, removeReviewers, err := resolveUserChanges(ctx, c, "reviewer", opts.addReviewers, opts.removeReviewers)
 	if err != nil {
 		return err
 	}
@@ -154,12 +154,12 @@ func applyEdit(ctx context.Context, f *app.Factory, target pullTarget, current *
 	return nil
 }
 
-func resolveUserChanges(ctx context.Context, c *api.Client, add, remove []string) ([]string, []string, error) {
-	add, err := cmdutil.ResolveUserLogins(ctx, c, add)
+func resolveUserChanges(ctx context.Context, c *api.Client, noun string, add, remove []string) ([]string, []string, error) {
+	add, err := cmdutil.ResolveUserLogins(ctx, c, noun, add)
 	if err != nil {
 		return nil, nil, err
 	}
-	remove, err = cmdutil.ResolveUserLogins(ctx, c, remove)
+	remove, err = cmdutil.ResolveUserLogins(ctx, c, noun, remove)
 	if err != nil {
 		return nil, nil, err
 	}

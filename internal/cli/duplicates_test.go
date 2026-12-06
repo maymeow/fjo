@@ -129,6 +129,7 @@ func funcFingerprint(fn *ast.FuncDecl) (string, error) {
 			rewrite(x.X)
 			return
 		case *ast.KeyValueExpr:
+			rewrite(x.Key)
 			rewrite(x.Value)
 			return
 		case *ast.Field:
@@ -180,6 +181,12 @@ func c(y int) int {
 	out := y + 2
 	return out
 }
+func d(k string) map[string]int {
+	return map[string]int{k: 1}
+}
+func e(n string) map[string]int {
+	return map[string]int{n: 1}
+}
 `
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "p.go", src, 0)
@@ -198,5 +205,8 @@ func c(y int) int {
 	}
 	if fp(0) == fp(2) {
 		t.Fatalf("different bodies must not share a fingerprint")
+	}
+	if fp(3) != fp(4) {
+		t.Fatalf("renamed map-literal keys should share a fingerprint:\n%s\nvs\n%s", fp(3), fp(4))
 	}
 }

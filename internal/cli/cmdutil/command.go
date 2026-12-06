@@ -127,13 +127,14 @@ func ResolveMilestoneID(ctx context.Context, c *api.Client, ref reporef.Ref, val
 }
 
 // ResolveUserLogins trims logins, rejects empty entries, and expands "@me"
-// to the authenticated user's login.
-func ResolveUserLogins(ctx context.Context, c *api.Client, names []string) ([]string, error) {
+// to the authenticated user's login. noun is the flag name used in the empty
+// error (for example "assignee" or "reviewer").
+func ResolveUserLogins(ctx context.Context, c *api.Client, noun string, names []string) ([]string, error) {
 	out := make([]string, 0, len(names))
 	for _, name := range names {
 		name = strings.TrimSpace(name)
 		if name == "" {
-			return nil, fjoerr.Usage("user login cannot be empty")
+			return nil, fjoerr.Usage("%s cannot be empty", noun)
 		}
 		if name == "@me" {
 			u, err := c.CurrentUser(ctx)

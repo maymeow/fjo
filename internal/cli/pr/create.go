@@ -107,7 +107,7 @@ func createPull(ctx context.Context, f *app.Factory, opts *createOptions) error 
 	if err != nil {
 		return err
 	}
-	reviewers, err := cmdutil.ResolveUserLogins(ctx, client, opts.reviewers)
+	reviewers, err := cmdutil.ResolveUserLogins(ctx, client, "reviewer", opts.reviewers)
 	if err != nil {
 		return err
 	}
@@ -318,7 +318,7 @@ func createPayload(ctx context.Context, f *app.Factory, target pullTarget, opts 
 	if err != nil {
 		return payload, err
 	}
-	payload.Assignees, err = cmdutil.ResolveUserLogins(ctx, target.client, opts.assignees)
+	payload.Assignees, err = cmdutil.ResolveUserLogins(ctx, target.client, "assignee", opts.assignees)
 	if err != nil {
 		return payload, err
 	}
