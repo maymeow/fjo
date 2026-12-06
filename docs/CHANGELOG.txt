@@ -10,6 +10,58 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-05 — Phase 5b: workflow run, run watch
+Phase: 5b (v0.3.0 in progress)
+Spec:  §5.7, §10.4, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-45, B-61
+
+Added:
+- `fjo workflow run [<file>]` (internal/cli/workflow): `--ref` (default
+  branch from `GET /repos`), `-f/--raw-field`, `-F/--field` (`@file`, `@-`),
+  `--json` (object of strings from stdin). `api.DispatchWorkflow` always
+  sends `return_run_info`, returns the run or nil for a 204; the run ID goes
+  to stdout, the confirmation to stderr. 404 is exit 12 with a hint, 400
+  (unknown ref) is exit 13.
+- `fjo run watch [<run-id>]`: polls `GET /actions/runs/{id}`, `--interval`
+  (min 1 s), `--timeout` (exit 16, names the last status), `--exit-status`.
+  `need_approval` stops it at once (exit 1, URL in the hint), `blocked` is
+  polled like `waiting`, Ctrl+C is exit 130. One redrawn line on a TTY, one
+  line per status change otherwise.
+- `cmdutil.Poll` (B-45 can reuse it): interval, timeout, interrupt and
+  consecutive transient failures (`KindUnavailable`, 5 in a row); other
+  errors end the loop at once. `Factory.Wait` lets tests skip the sleeps.
+- `ActionRun.EventName`: a dispatched run has an empty `event` and the event
+  only in `trigger_event`; list, view and JSON now show it.
+- Tests: poll helper (transient limit and reset, timeout, interrupt without
+  goroutine leak), watch (every status, blocked, unknown status, approval,
+  timeout, interrupt, 5xx, 401/403/404, TTY redraw), workflow run (inputs,
+  JSON, usage errors, error mapping), `DispatchWorkflow`, integration
+  (test/integration/workflow_test.go) on Forgejo 15.0.11 and 17.0.1.
+
+Changed:
+- BACKLOG: B-61 accepted (see below), B-45 notes the shared helper.
+- IMPLEMENTATION §16 Phase 5: watch and dispatch tasks ticked.
+Review fixes (PR #39):
+- `run watch --timeout` that fires before the first status arrived named
+  "run 0"; it now says "no status of run N before the timeout".
+- `cmdutil.Poll` retried every `KindUnavailable` error, including an
+  untrusted or mismatched TLS certificate, five times. `api.IsTransient`
+  (typed certificate checks, not a string match) now decides for both the
+  client's own retry and Poll.
+Notes / next steps:
+- B-61 probe on 15.0.11 and 17.0.1: both answer 201 `{id, run_number, jobs}`
+  with `return_run_info`. Neither checks for a `workflow_dispatch` trigger
+  (a push-only workflow starts a run); a missing file is 404, an unknown
+  ref 400. PHASE5.txt had assumed a 400 for a missing trigger; corrected.
+- `workflow run --watch` is not added; `fjo run watch "$(fjo workflow run
+  ci.yml)"` does the same.
+- Containers have no runner, so a run never finishes there: the integration
+  test proves dispatch, the run ID and a `--timeout` exit on a `waiting` run,
+  and the `blocked` to `success` path is covered by httptest only.
+- Next: 5c (`run jobs`, `run logs`, 17 only), the first command that calls
+  `Capabilities`.
+
+---
+
 ## 2026-12-05 — Phase 5a: capabilities, run list, run view
 Phase: 5a (v0.3.0 in progress)
 Spec:  §9.5, §10.2, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-59, B-60, B-62
@@ -116,9 +168,10 @@ Changed:
 
 ## Current status
 
-- Phase:            Phase 5 - Actions, 5a done (capabilities, run list,
-                    run view); Phase 4 complete, v0.2.1 released
-- Next target:      5b - `workflow run` and `run watch` (docs/PHASE5.txt);
+- Phase:            Phase 5 - Actions, 5a and 5b done (capabilities, run
+                    list/view, workflow run, run watch); Phase 4
+                    complete, v0.2.1 released
+- Next target:      5c - `run jobs` and `run logs`, Forgejo 17 (docs/PHASE5.txt);
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike

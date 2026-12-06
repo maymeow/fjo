@@ -10,6 +10,9 @@ Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
 
 ### Added
 
+- `fjo workflow run` triggers a workflow that has a `workflow_dispatch` trigger, with `--ref` and inputs from `-f`, `-F` or `--json`, and prints the ID of the new run.
+- `fjo run watch` follows a workflow run until it finishes, with `--interval`, `--timeout` and `--exit-status`.
+
 - `fjo run list` and `fjo run view` show Forgejo Actions workflow runs on Forgejo 15 and 17. `run list` filters by event, status, branch, workflow file and commit; both support `--json`, `--jq` and `--template`, and `run view` supports `--web` and `--exit-status`.
 
 ## [0.2.1] - 2026-12-04

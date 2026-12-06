@@ -723,9 +723,9 @@ external storage, go without it. Progress is shown on stderr in a terminal.
 
 ## Actions runs
 
-Forgejo Actions runs are available on Forgejo 15 and 17. Both commands accept
-`-R, --repo [HOST/]OWNER/REPO`, `--json`, `--jq`, `--template` and
-`--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
+Forgejo Actions runs are available on Forgejo 15 and 17. All commands accept
+`-R, --repo [HOST/]OWNER/REPO`; `run list` and `run view` also accept
+`--json`, `--jq`, `--template` and `--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
 `success`, `failure`, `cancelled`, `skipped`, `blocked`, `unknown`) and has
 no separate conclusion. fjo derives `conclusion` from `status`: it is empty
 until the run has finished and then equals the final status.
@@ -766,4 +766,67 @@ is required (exit 10). `-w, --web` opens the run in a browser.
 `--exit-status` exits with status 1 when the run has finished without
 success (failure, cancelled or skipped); a run that is still going exits with
 0 because it has no result yet. A run that does not exist exits with code 12.
+
+### `fjo run watch [<run-id>]`
+
+```bash
+fjo run watch 42
+fjo run watch 42 --exit-status --timeout 30m
+fjo run watch "$(fjo workflow run ci.yml)" --exit-status
+```
+
+Checks the run every `--interval` (default 3 s, at least 1 s) until it has
+finished. Forgejo has no log stream, so fjo polls the run and shows only its
+status. On a terminal one status line is redrawn; elsewhere each change of
+status is printed on its own line to stdout. Without a run ID, a terminal
+offers the ten most recent runs and a script must pass the ID (exit 10).
+
+- A run that has finished ends the watch. By default the exit code is 0 for
+  every result; `--exit-status` exits with 1 when the run did not succeed
+  (failure, cancelled or skipped).
+- `--timeout` (default: wait for ever) ends the watch with exit code 16 and
+  names the last status.
+- A `blocked` run keeps being watched like a `waiting` one: it can be
+  waiting for a job it `needs`.
+- A run that needs approval (`need_approval`) will not start by itself. The
+  watch stops at once with exit code 1 and the URL where it can be approved,
+  because Forgejo has no API to approve a run.
+- Ctrl+C stops the watch with exit code 130.
+- A failed check is retried up to five times in a row when the server is
+  unreachable or answers 5xx. Authentication errors and a missing run end the
+  watch at once (exit 4, 11 or 12).
+
+## Workflows
+
+### `fjo workflow run [<workflow-file>]`
+
+```bash
+fjo workflow run ci.yml
+fjo workflow run ci.yml --ref release/1.0 -f environment=staging
+fjo workflow run deploy.yml -F notes=@notes.txt
+echo '{"environment":"staging"}' | fjo workflow run deploy.yml --json
+```
+
+Triggers a workflow run (the workflow should have an `on: workflow_dispatch` trigger). Forgejo has
+no workflow objects, so the workflow is its file name inside
+`.forgejo/workflows`; fjo does not check the name, the server does (exit 12
+with a hint if the workflow file does not exist, exit 13 if the branch or tag
+does not exist or the inputs are rejected). Forgejo 15 and 17 do not check
+for the `workflow_dispatch` trigger and start a run of any workflow file they
+find, so fjo cannot warn about it.
+
+- `-r, --ref` is the branch or tag to run on; the default is the default
+  branch of the repository.
+- `-f, --raw-field key=value` sets a workflow input and can be repeated.
+  `-F, --field key=value` does the same, and `@file` or `@-` as the value
+  reads it from a file or standard input. Values stay strings, because
+  Forgejo workflow inputs are strings.
+- `--json` reads all inputs from standard input as one JSON object of
+  strings; it cannot be combined with `-f` or `-F`.
+- A terminal asks for the file name when it is missing; a script must pass it
+  (exit 10).
+- On success the new run's ID is printed to stdout and a confirmation to
+  stderr, so `fjo run watch "$(fjo workflow run ci.yml)"` follows the run.
+  If a server answers without run information, only the confirmation is
+  printed.
 

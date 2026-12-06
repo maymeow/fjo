@@ -22,6 +22,7 @@ import (
 	"github.com/maymeow/fjo/internal/cli/repo"
 	runcmd "github.com/maymeow/fjo/internal/cli/run"
 	"github.com/maymeow/fjo/internal/cli/version"
+	"github.com/maymeow/fjo/internal/cli/workflow"
 	"github.com/maymeow/fjo/internal/config"
 	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/iostreams"
@@ -110,7 +111,7 @@ func NewRootCmd(f *app.Factory) *cobra.Command {
 	}
 	cmd.RunE = func(c *cobra.Command, _ []string) error { return c.Help() }
 
-	cmd.AddCommand(version.NewCmd(f), auth.NewCmd(f), repo.NewCmd(f), issue.NewCmd(f), pr.NewCmd(f), release.NewCmd(f), runcmd.NewCmd(f), apicmd.NewCmd(f))
+	cmd.AddCommand(version.NewCmd(f), auth.NewCmd(f), repo.NewCmd(f), issue.NewCmd(f), pr.NewCmd(f), release.NewCmd(f), runcmd.NewCmd(f), workflow.NewCmd(f), apicmd.NewCmd(f))
 
 	classifyArgErrors(cmd)
 	return cmd

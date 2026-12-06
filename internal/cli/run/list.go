@@ -104,7 +104,7 @@ func runTable(runs []api.ActionRun, now time.Time) output.Table {
 	for _, r := range runs {
 		table.Rows = append(table.Rows, []output.Cell{
 			statusCell(r.Status), output.Text(cmdutil.OneLine(r.Title)), output.Text(cmdutil.OneLine(r.WorkflowID)),
-			output.Text(cmdutil.OneLine(r.PrettyRef)), output.Text(cmdutil.OneLine(r.Event)),
+			output.Text(cmdutil.OneLine(r.PrettyRef)), output.Text(cmdutil.OneLine(r.EventName())),
 			output.Text(strconv.FormatInt(r.ID, 10)), output.Text(formatElapsed(r, now)),
 		})
 	}
