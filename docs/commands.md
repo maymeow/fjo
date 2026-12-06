@@ -483,6 +483,15 @@ branch.
 `pr list`, `pr view` and `pr checks` support `--json`, `--jq` and
 `--template`. Pass `--json` without a field list to see the available fields.
 
+JSON fields for `pr list` / `pr view`: `additions`, `assignees`, `author`,
+`baseRefName`, `body`, `changedFiles`, `closedAt`, `comments`, `createdAt`,
+`deletions`, `headRefName`, `headRepository`, `isCrossRepository`, `isDraft`,
+`labels`, `mergeable`, `mergedAt`, `milestone`, `number`, `reviewers`,
+`state`, `title`, `updatedAt`, `url`. The `comments` field is a count.
+
+JSON fields for `pr checks`: `bucket`, `completedAt`, `description`, `name`,
+`startedAt`, `state`, `url`.
+
 ### `fjo pr create`
 
 ```bash
@@ -575,6 +584,10 @@ Body flags are `--body`, `--body-file` (use `-` for standard input) and
 All release commands accept `-R, --repo [HOST/]OWNER/REPO`.
 `release list` and `release view` support `--json`, `--jq`, `--template`
 and `--no-pager`.
+
+JSON fields: `assets`, `author`, `body`, `createdAt`, `id`, `isDraft`,
+`isPrerelease`, `name`, `publishedAt`, `tagName`, `tarballUrl`,
+`targetCommitish`, `url`, `zipballUrl`.
 
 ### `fjo release list`
 
@@ -733,6 +746,10 @@ until the run has finished and then equals the final status.
 Commands take the run ID, which is the `ID` column of `fjo run list` and the
 `databaseId` JSON field. It is not the per-repository run number shown in
 the web interface; that number is the `number` JSON field.
+
+JSON fields: `actor`, `conclusion`, `createdAt`, `databaseId`, `displayTitle`,
+`event`, `headBranch`, `headSha`, `name`, `needApproval`, `number`,
+`startedAt`, `status`, `updatedAt`, `url`.
 
 ### `fjo run list`
 

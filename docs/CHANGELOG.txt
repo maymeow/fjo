@@ -10,6 +10,19 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Document and enforce JSON field catalogs in commands.md
+Phase: gardening
+Spec:  IMPLEMENTATION §14; AGENTS.md documentation rules
+
+Fixed:
+- Listed the full `--json` field catalogs for `pr` / `pr checks`,
+  `release`, and `run` in `docs/commands.md` (repo and issue were already
+  complete; the later schemas only showed a few example fields).
+- `TestJSONFieldsDocumented` fails when any name in `output.*Fields` is
+  missing from `docs/commands.md` (each field must appear in backticks).
+
+---
+
 ## 2026-12-05 — Phase 5a: capabilities, run list, run view
 Phase: 5a (v0.3.0 in progress)
 Spec:  §9.5, §10.2, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-59, B-60, B-62
