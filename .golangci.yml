@@ -81,11 +81,10 @@ linters:
               desc: "API klient nesmie závisieť od CLI vrstvy."
 
     godoclint:
-      default: none
+      default: basic
       enable:
-        - pkg-doc
         - require-doc
-        - start-with-name
+        - require-pkg-doc
 
   exclusions:
     rules:
@@ -95,6 +94,8 @@ linters:
           - gosec
           - errcheck
           - noctx
+          # golangci-lint hardcodes require-doc to include tests; exclude here
+          # so Test* functions do not need GoDoc.
           - godoclint
           - fmtwrite # testovacie HTTP servery píšu cez fmt.Fprint(w, ...)
       # Zámerné spúšťanie externých príkazov (git, prehliadač, editor, pager)
