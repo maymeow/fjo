@@ -19,7 +19,10 @@ Fixed:
   `release`, and `run` in `docs/commands.md` (repo and issue were already
   complete; the later schemas only showed a few example fields).
 - `TestJSONFieldsDocumented` fails when any name in `output.*Fields` is
-  missing from `docs/commands.md` (each field must appear in backticks).
+  missing from its `<!-- json-fields:Name -->` catalog paragraph in
+  `docs/commands.md` (each field must appear in backticks in that section).
+  `TestJSONFieldsCatalogTableComplete` fails when a new `*Fields` var is
+  not wired into the catalog table.
 
 ---
 

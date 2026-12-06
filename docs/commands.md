@@ -167,6 +167,7 @@ reported, not guessed).
 | `-t, --template TPL` | Format JSON output with a Go template (requires `--json`) |
 | `--no-pager` | Disable the pager |
 
+<!-- json-fields:RepositoryFields -->
 JSON fields: `name`, `nameWithOwner`, `description`, `isPrivate`,
 `isInternal`, `isFork`, `isMirror`, `isTemplate`, `isArchived`, `isEmpty`,
 `defaultBranch`, `primaryLanguage`, `topics`, `url`, `cloneUrl`, `sshUrl`,
@@ -327,7 +328,9 @@ and repository even when `--repo` or `FJO_REPO` selects something else.
 | `issue pin <number\|url>` / `unpin` | Supported by both Forgejo 15 and 17 |
 
 `list` and `view` support `--json FIELDS`, `--jq`, `--template` and
-`--no-pager`. JSON fields: `number`, `title`, `state`, `author`, `url`,
+`--no-pager`.
+<!-- json-fields:IssueFields -->
+JSON fields: `number`, `title`, `state`, `author`, `url`,
 `body`, `labels`, `milestone`, `assignees`, `comments`, `createdAt`,
 `updatedAt`, `closedAt`. The `comments` field is a count; `view --comments`
 prints the discussion as text and cannot be combined with `--json`.
@@ -483,12 +486,14 @@ branch.
 `pr list`, `pr view` and `pr checks` support `--json`, `--jq` and
 `--template`. Pass `--json` without a field list to see the available fields.
 
+<!-- json-fields:PullRequestFields -->
 JSON fields for `pr list` / `pr view`: `additions`, `assignees`, `author`,
 `baseRefName`, `body`, `changedFiles`, `closedAt`, `comments`, `createdAt`,
 `deletions`, `headRefName`, `headRepository`, `isCrossRepository`, `isDraft`,
 `labels`, `mergeable`, `mergedAt`, `milestone`, `number`, `reviewers`,
 `state`, `title`, `updatedAt`, `url`. The `comments` field is a count.
 
+<!-- json-fields:CheckFields -->
 JSON fields for `pr checks`: `bucket`, `completedAt`, `description`, `name`,
 `startedAt`, `state`, `url`.
 
@@ -585,6 +590,7 @@ All release commands accept `-R, --repo [HOST/]OWNER/REPO`.
 `release list` and `release view` support `--json`, `--jq`, `--template`
 and `--no-pager`.
 
+<!-- json-fields:ReleaseFields -->
 JSON fields: `assets`, `author`, `body`, `createdAt`, `id`, `isDraft`,
 `isPrerelease`, `name`, `publishedAt`, `tagName`, `tarballUrl`,
 `targetCommitish`, `url`, `zipballUrl`.
@@ -747,6 +753,7 @@ Commands take the run ID, which is the `ID` column of `fjo run list` and the
 `databaseId` JSON field. It is not the per-repository run number shown in
 the web interface; that number is the `number` JSON field.
 
+<!-- json-fields:RunFields -->
 JSON fields: `actor`, `conclusion`, `createdAt`, `databaseId`, `displayTitle`,
 `event`, `headBranch`, `headSha`, `name`, `needApproval`, `number`,
 `startedAt`, `status`, `updatedAt`, `url`.
