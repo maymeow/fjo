@@ -15,13 +15,16 @@ Phase: gardening
 Spec:  review pattern from Phase 3c / PR #38
 
 Fixed:
-- Removed `CreateRepoOptions.Readme` (never wired to a `repo create` flag;
-  `--initialize` already maps to `auto_init`) and `IssueSearch.MentionedBy`
-  (no `--mention` flag; same class as the Phase 3c unused `PullSearch`
-  fields and the PR #38 `RunNumber` field).
+- Removed unused API option fields with no CLI assignment:
+  `CreateRepoOptions.Readme` (`--initialize` maps to `auto_init`),
+  `IssueSearch.MentionedBy` (no `--mention` flag), and
+  `EditReleaseOptions.HideArchiveLinks` (flag exists only on
+  `release create`). Same class as Phase 3c unused `PullSearch` fields
+  and the PR #38 `RunNumber` field.
 - `TestAPIOptionsFieldsUsedByCLI` fails when an exported `*Options` /
   `*Search` field (except client `Options`) is never assigned from
-  `internal/cli`.
+  `internal/cli`, keyed as `Type.Field` (composites, nested
+  `opts.payload.Field` flag bindings, and local copies).
 
 ---
 
