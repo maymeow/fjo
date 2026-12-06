@@ -254,7 +254,7 @@ func viewHandler(t *testing.T, status string) http.HandlerFunc {
 		switch r.URL.Path {
 		case runsPath + "/7":
 			io.WriteString(w, runJSON(7, status))
-		case runsPath + "/404":
+		case runsPath + "/404", runsPath + "/7/jobs":
 			http.NotFound(w, r)
 		default:
 			t.Errorf("unexpected request %s", r.URL)

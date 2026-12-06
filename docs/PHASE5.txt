@@ -156,38 +156,59 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       failure, cancelled, skipped, blocked), Ctrl+C, `--timeout`, zlyhanie
       siete, `need_approval`, integrácia 15 a 17 (dispatch, sledovanie na
       `waiting` s `--timeout`, workflow s dvoma jobmi a `needs:`). Kontajnery
-      nemajú runner, takže beh nikdy nedobehne: prechod `blocked` na
-      `success` pokrýva iba test s httptest, nie integrácia.
+      nemali runner, takže beh nikdy nedobehol: prechod `blocked` na
+      `success` pokrýval iba test s httptest. Od 5c integračný skript
+      spúšťa runner a `run watch` sa overuje aj až do `success`.
 
 ---
 
 ## 5c — Joby a logy (Forgejo 17)
 
-- [ ] `internal/api`: `ListRunJobs`, `GetJob`, `JobLog` (stream plaintext,
-      `step`, `attempt`, `q`, `qi`), `RunLogsZip` (stream). Modely `ActionRunJob`
-      (`steps`).
-- [ ] `run view` rozšíriť o joby a kroky na 17. Na 15 vypísať iba zhrnutie
-      behu a poznámku, že joby nie sú dostupné (nie chybu).
-- [ ] `run jobs [<run-id>]`: tabuľka alebo `--json`. Na 15 exit 15.
-- [ ] `run logs [<run-id>]`:
-  - [ ] `--job <id>` streamuje plaintext log jobu na stdout (podľa B-58),
-        `--step <n>`, `--attempt <n>`, `-q/--grep`. Bez `--job` sa stiahne
-        zip celého behu.
-  - [ ] Zip sa streamuje do dočasného súboru v cieľovom adresári, potom
+- [x] `internal/api`: `ListRunJobs`, `GetJob`, `JobLog` (stream plaintext,
+      `step`, `attempt`, `q`, `qi`), `RunLogs` (stream). Modely `ActionRunJob`
+      (`steps`). Zoznam jobov `steps` nevracia, iba `GET /actions/jobs/{id}`:
+      `LoadJobSteps` číta každý job zvlášť (B-65).
+- [x] `run view` rozšíriť o joby na 17 (kroky iba s `--json jobs`, B-65). Na 15 vypísať iba zhrnutie
+      behu a poznámku, že joby nie sú dostupné (nie chybu). `--json jobs`
+      na 15 je exit 15. `run view` nevolá `Capabilities`: beh práve prečítal,
+      takže 404 z jobov môže znamenať iba chýbajúci endpoint.
+- [x] `run jobs [<run-id>]`: tabuľka alebo `--json` (`steps` sa dočíta iba
+      keď je medzi poľami). Na 15 exit 15.
+- [x] `run logs [<run-id>]`:
+  - [x] `--job <id>` streamuje plaintext log jobu na stdout (B-58 overené
+        s runnerom), `--step <n>`, `--attempt <n>`, `-q/--grep` (+ `-i`).
+        Bez `--job` sa stiahne zip celého behu.
+  - [x] Zip sa streamuje do dočasného súboru v cieľovom adresári, potom
         fsync a rename (rovnaká logika ako `release download`, B-53), nikdy
-        sa nedrží celý v pamäti. `-D/--dir` rozbalí po jobe. Názvy súborov
-        v zipe sú nedôveryhodné: odmietnuť `..`, absolútne cesty, symlinky
-        a na Windows rezervované mená; zip bomb obmedziť stropom rozbalenej
-        veľkosti a počtu súborov.
-  - [ ] Job, ktorý ešte nebežal, vracia 404 „job has not been executed yet".
+        sa nedrží celý v pamäti. `-D/--dir` rozbalí po jobe (bez `-D` sa
+        zip uloží ako `run-<id>-logs.zip` do aktuálneho adresára). Názvy
+        súborov v zipe sú nedôveryhodné: odmietnuť `..`, absolútne cesty,
+        symlinky a na Windows rezervované mená; zip bomb obmedziť stropom
+        rozbalenej veľkosti (1 GiB) a počtu súborov (1000). Archív sa
+        skontroluje celý pred prvým zápisom.
+  - [x] Job, ktorý ešte nebežal, vracia 404 „job has not been executed yet".
         Namapovať na exit 12 s jasnou správou, nie na „log neexistuje".
-  - [ ] Opätovné použitie spoločného kódu pre bezpečné ukladanie z
-        `release download` (`cmdutil`), nekopírovať.
-- [ ] Testy: stream veľkého logu s meraním alokácií, path traversal v zipe,
-      zip bomb, prerušenie nenechá čiastočný súbor, job bez behu, 15 = exit 15,
-      integrácia 17. Rozhodnutie B-9 (5a) sa tu overí dvoma testami: zlé ID
-      na 17 = exit 12, chýbajúci endpoint na 15 = exit 15; `run jobs` je prvý
-      príkaz, ktorý volá `Capabilities`.
+        V zipe je taký job súbor `*.MISSING`.
+  - [x] Opätovné použitie spoločného kódu pre bezpečné ukladanie z
+        `release download` (`cmdutil.SaveFile`, `SafeFileName`,
+        `ErrWriter`), nekopírovať. `release download` ho teraz používa tiež;
+        oprava: `--skip-existing` neprepíše súbor, ktorý sa objaví počas
+        sťahovania.
+  - [x] Log na termináli prechádza filtrom (`output.LogWriter`): farby
+        zostanú, ostatné escape sekvencie sa zobrazia ako text. Nie je v
+        pôvodnom pláne; log píše ten, kto môže pushnúť workflow.
+- [x] Testy: stream veľkého logu s meraním alokácií (64 MiB, menej ako
+      2 MiB), path traversal v zipe, zip bomb, prerušenie nenechá čiastočný
+      súbor, job bez behu, 15 = exit 15, integrácia 17. Rozhodnutie B-9 (5a)
+      sa tu overí dvoma testami: zlé ID na 17 = exit 12, chýbajúci endpoint
+      na 15 = exit 15; `run jobs` je prvý príkaz, ktorý volá `Capabilities`.
+- [x] Integračný skript spúšťa runner (`code.forgejo.org/forgejo/runner`,
+      label `docker:host`), takže workflowy naozaj dobehnú: `run watch` až do
+      `success`, logy a kroky skutočného behu. Workflowy, ktoré majú ostať
+      `waiting`, žiadajú label, ktorý nikto nemá. Opravuje poznámku z 5b, že
+      prechod na `success` pokrýva iba httptest.
+- [x] Meranie ceny `Capabilities` pre B-9: swagger má 869 KB a Forgejo ho
+      nekomprimuje; zapísané v BACKLOG B-9, návrh B-63 čaká na rozhodnutie.
 
 ---
 

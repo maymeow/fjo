@@ -723,9 +723,11 @@ external storage, go without it. Progress is shown on stderr in a terminal.
 
 ## Actions runs
 
-Forgejo Actions runs are available on Forgejo 15 and 17. All commands accept
-`-R, --repo [HOST/]OWNER/REPO`; `run list` and `run view` also accept
-`--json`, `--jq`, `--template` and `--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
+Forgejo Actions runs are available on Forgejo 15 and 17. `run jobs` and
+`run logs`, and the job list in `run view`, need Forgejo 17 (see the table at
+the end of this section). All commands accept
+`-R, --repo [HOST/]OWNER/REPO`; `run list`, `run view` and `run jobs` also
+accept `--json`, `--jq`, `--template` and `--no-pager`. Forgejo reports a run `status` (`waiting`, `running`,
 `success`, `failure`, `cancelled`, `skipped`, `blocked`, `unknown`) and has
 no separate conclusion. fjo derives `conclusion` from `status`: it is empty
 until the run has finished and then equals the final status.
@@ -767,6 +769,14 @@ is required (exit 10). `-w, --web` opens the run in a browser.
 success (failure, cancelled or skipped); a run that is still going exits with
 0 because it has no result yet. A run that does not exist exits with code 12.
 
+On Forgejo 17 the summary also lists the jobs of the run (status, name, job
+ID and attempt). It does not list the steps: Forgejo returns them one job at a
+time, so they cost one request per job. `fjo run jobs --json steps` shows them
+with their numbers, which is what `fjo run logs --step` takes. `--json jobs`
+adds the jobs to the JSON output, with their steps; the jobs and steps are
+fetched only when asked for. On Forgejo 15 the summary says that jobs are not
+available, and `--json jobs` exits with code 15.
+
 ### `fjo run watch [<run-id>]`
 
 ```bash
@@ -795,6 +805,80 @@ offers the ten most recent runs and a script must pass the ID (exit 10).
 - A failed check is retried up to five times in a row when the server is
   unreachable or answers 5xx. Authentication errors and a missing run end the
   watch at once (exit 4, 11 or 12).
+
+### `fjo run jobs [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run jobs 42
+fjo run jobs 42 --json databaseId,name,conclusion
+fjo run jobs 42 --json name,steps --jq '.[] | .name, (.steps[] | "  " + .name)'
+```
+
+Lists the jobs of a run: status (the conclusion once a job has finished), job
+name, job ID, attempt and the jobs it `needs`. The job ID is what
+`fjo run logs --job` takes. Without a run ID a terminal offers the ten most
+recent runs; a script must pass the ID (exit 10). A run with no jobs is
+reported on stderr. JSON fields: `attempt`, `conclusion`, `databaseId`,
+`name`, `needs`, `runId`, `runsOn`, `status`, `steps`, `url`. Forgejo does not
+list steps with the jobs, so fjo reads each job once more, and only when
+`steps` is among the requested fields. A job that no runner has taken has no
+steps. A run that does not exist exits with code 12; on Forgejo 15 the
+command exits with code 15 without sending the request.
+
+### `fjo run logs [<run-id>]` (Forgejo 17)
+
+```bash
+fjo run logs --job 71
+fjo run logs --job 71 --step 2
+fjo run logs --job 71 --grep error --ignore-case
+fjo run logs 42
+fjo run logs 42 --dir logs/
+```
+
+With `--job` it prints the log of one job to stdout as it arrives; it takes
+no run ID. Every line starts with the time the runner wrote it. `--step N`
+prints only that step (the number from `fjo run jobs --json steps`; 0 is "Set up
+job"), `--attempt N` an earlier attempt instead of the latest, and
+`-q, --grep TEXT` only the lines that contain the text (`-i, --ignore-case`
+ignores case; the server does the filtering, and it is a plain text match,
+not a regular expression). Job IDs come from `fjo run jobs`.
+
+On a terminal the log is filtered, because anyone who can push a workflow
+controls its text: colours are kept (or removed when colour is off), every
+other escape sequence is printed as visible text such as `^[]52`, and
+control characters are shown in caret notation. When stdout is redirected the
+log is passed through unchanged.
+
+Without `--job` it downloads the logs of the whole run, which Forgejo
+delivers as one ZIP archive with a log file per job
+(`<job-name>-<job-id>-attempt-<n>.log`). By default the archive is saved as
+`run-<id>-logs.zip` in the current directory; `-D, --dir DIRECTORY` unpacks it
+into that directory instead, one file per job. A job that has not run yet is
+in the archive as `<job-name>-<job-id>-attempt-<n>.MISSING`. Nothing is held
+in memory: the download goes to a temporary file in the target directory and
+gets its final name only when it is complete, so an interrupted download
+leaves no partial file. Existing files are not overwritten (exit 13) unless
+`--clobber` is given; `--skip-existing` keeps them and carries on.
+
+fjo does not trust the file names in the archive. An archive with a name that
+has a path in it (`..`, an absolute path, a subdirectory), a link, a repeated
+name (names that differ only in case count as repeated, because macOS and
+Windows treat them as one file), a reserved Windows name, more than 1000
+files or more than 1 GiB of logs is refused before anything is written. The
+same holds for a file in `--dir` that already exists: without `--clobber` or
+`--skip-existing` the command exits 13 before it writes the first file.
+
+A job or run that does not exist, or a job that has not run yet, exits with
+code 12; on Forgejo 15 the command exits with code 15 without sending the
+request.
+
+### What works on Forgejo 15 and 17
+
+| Command | Forgejo 15 | Forgejo 17 |
+|---|---|---|
+| `workflow run`, `run list`, `run view`, `run watch` | yes | yes |
+| Jobs in `run view`, `run jobs` | note in `run view`; `run jobs` exits 15 | yes |
+| `run logs` | exit 15 | yes |
 
 ## Workflows
 
