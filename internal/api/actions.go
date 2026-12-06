@@ -1,7 +1,11 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/url"
 	"strconv"
 	"time"
@@ -66,6 +70,15 @@ type ActionRun struct {
 	Updated           time.Time     `json:"updated"`
 	Duration          time.Duration `json:"duration"`
 	TriggerUser       User          `json:"trigger_user"`
+}
+
+// EventName is the event that started the run. Forgejo leaves `event` empty
+// for a dispatched workflow and reports it only in `trigger_event`.
+func (r ActionRun) EventName() string {
+	if r.Event != "" {
+		return r.Event
+	}
+	return r.TriggerEvent
 }
 
 // ListRunsOptions filters GET /actions/runs. Empty fields are not sent.
@@ -154,6 +167,51 @@ func (c *Client) GetRun(ctx context.Context, owner, repo string, runID int64) (*
 	path := epGetRun.Expand(owner, repo, strconv.FormatInt(runID, 10))
 	if err := c.JSON(ctx, epGetRun.Method, path, nil, &run); err != nil {
 		return nil, err
+	}
+	return &run, nil
+}
+
+// DispatchedRun is the run Forgejo reports when it honours return_run_info.
+type DispatchedRun struct {
+	ID        int64    `json:"id"`
+	RunNumber int64    `json:"run_number"`
+	Jobs      []string `json:"jobs"`
+}
+
+type dispatchBody struct {
+	Ref           string            `json:"ref"`
+	Inputs        map[string]string `json:"inputs,omitempty"`
+	ReturnRunInfo bool              `json:"return_run_info"`
+}
+
+// DispatchWorkflow triggers the workflow file on ref. It asks for the new run
+// and returns it, or nil when the server answers 204 without run info.
+func (c *Client) DispatchWorkflow(ctx context.Context, owner, repo, workflow, ref string, inputs map[string]string) (_ *DispatchedRun, err error) {
+	payload, err := json.Marshal(dispatchBody{Ref: ref, Inputs: inputs, ReturnRunInfo: true})
+	if err != nil {
+		return nil, fjoerr.Wrap(fjoerr.KindGeneral, err, "encode workflow dispatch request")
+	}
+	req, err := c.NewRequest(ctx, epDispatchRun.Method, epDispatchRun.Expand(owner, repo, workflow), bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckResponse(resp); err != nil {
+		return nil, err
+	}
+	defer func() { err = fjoerr.JoinCleanup(err, resp.Body.Close()) }()
+	var run DispatchedRun
+	switch decodeErr := json.NewDecoder(io.LimitReader(resp.Body, maxErrorBody)).Decode(&run); {
+	case errors.Is(decodeErr, io.EOF):
+		return nil, nil
+	case decodeErr != nil:
+		return nil, fjoerr.Wrap(fjoerr.KindGeneral, decodeErr, "invalid response from %s %s", req.Method, SanitizeURL(req.URL))
+	case run.ID < 1:
+		return nil, nil
 	}
 	return &run, nil
 }

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/browser"
@@ -48,6 +49,13 @@ func runWithInput(t *testing.T, handler http.HandlerFunc, tty bool, input string
 
 func runContext(ctx context.Context, t *testing.T, handler http.HandlerFunc, tty bool, input string, args ...string) result {
 	t.Helper()
+	return runWithWait(ctx, t, handler, tty, input, immediately, args...)
+}
+
+func immediately(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+
+func runWithWait(ctx context.Context, t *testing.T, handler http.HandlerFunc, tty bool, input string, wait func(context.Context, time.Duration) error, args ...string) result {
+	t.Helper()
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
 	env := map[string]string{
@@ -60,6 +68,7 @@ func runContext(ctx context.Context, t *testing.T, handler http.HandlerFunc, tty
 	streams.SetTTY(tty, tty, tty)
 	f := app.New(streams, getenv, build.Info{Version: "test"})
 	f.HTTPTransport = server.Client().Transport
+	f.Wait = wait
 	f.Browser = func(string) error { return browser.ErrNoBrowser }
 	command := append(append([]string{"run"}, args...), "-R", "org/project")
 	code := cli.Run(ctx, f, command)
@@ -245,7 +254,7 @@ func viewHandler(t *testing.T, status string) http.HandlerFunc {
 		switch r.URL.Path {
 		case runsPath + "/7":
 			io.WriteString(w, runJSON(7, status))
-		case runsPath + "/404":
+		case runsPath + "/404", runsPath + "/7/jobs":
 			http.NotFound(w, r)
 		default:
 			t.Errorf("unexpected request %s", r.URL)

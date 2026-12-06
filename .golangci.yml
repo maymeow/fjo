@@ -26,6 +26,7 @@ linters:
     - unconvert
     - usestdlibvars
     - forbidigo # Vynucuje používanie zdieľaných cmdutil a Factory pomocníkov v CLI
+    - godoclint # Vynucuje GoDoc komentáre pre exportované symboly a balíčky
     - fmtwrite # Vlastný plugin: zákaz fmt.Fprint* do súborov a siete
 
   settings:
@@ -89,6 +90,11 @@ linters:
         - pattern: '^os\.(Stdout|Stderr|Stdin|Getenv|LookupEnv)$'
           pkg: '^os$'
           msg: "use *app.Factory (f.IO, f.Getenv) instead of process globals"
+    godoclint:
+      default: basic
+      enable:
+        - require-doc
+        - require-pkg-doc
 
   exclusions:
     rules:
@@ -99,6 +105,9 @@ linters:
           - errcheck
           - noctx
           - forbidigo
+          # golangci-lint hardcodes require-doc to include tests; exclude here
+          # so Test* functions do not need GoDoc.
+          - godoclint
           - fmtwrite # testovacie HTTP servery píšu cez fmt.Fprint(w, ...)
       # forbidigo pravidlá pre CLI platia iba pre príkazové balíčky (mimo cmdutil a root.Main)
       - path-except: internal/cli/

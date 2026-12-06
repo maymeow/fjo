@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// NewCmd returns the `fjo issue` command group.
 func NewCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{Use: "issue <command>", Short: "Work with Forgejo issues"}
 	cmd.AddCommand(newListCmd(f), newViewCmd(f), newCreateCmd(f), newEditCmd(f))

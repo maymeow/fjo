@@ -314,11 +314,10 @@ func isRetryableStatus(code int) bool {
 	return false
 }
 
+// isTransientNetErr is true for plain network errors (connection reset or
+// refused, DNS hiccups); TLS and redirect-policy errors are permanent.
 func isTransientNetErr(err error) bool {
-	// TLS and redirect-policy errors are permanent; plain network errors
-	// (connection reset/refused, DNS hiccups) are worth one more try.
-	c := classifyTransport(err, "")
-	return fjoerr.KindOf(c) == fjoerr.KindUnavailable && !strings.Contains(c.Error(), "TLS")
+	return IsTransient(classifyTransport(err, ""))
 }
 
 // retryAfter parses a Retry-After header in seconds, capped at 10s.
