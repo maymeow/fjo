@@ -26,6 +26,7 @@ type APIError struct {
 	RequestID  string
 }
 
+// Error formats the HTTP status, message, validation errors and request target.
 func (e *APIError) Error() string {
 	var b strings.Builder
 	msg := e.Message
@@ -111,17 +112,11 @@ func classifyTransport(err error, host string) error {
 		err = ue.Err // drop the URL; it is reported separately and sanitized
 	}
 
-	var (
-		unknownCA *x509.UnknownAuthorityError
-		hostErr   x509.HostnameError
-		certErr   *tls.CertificateVerificationError
-		invalid   x509.CertificateInvalidError
-	)
 	switch {
-	case errors.As(err, &unknownCA), errors.As(err, &certErr), errors.As(err, &invalid):
+	case isUntrustedCertificate(err):
 		return fjoerr.Wrap(fjoerr.KindUnavailable, err, "TLS certificate of %s is not trusted", host).
 			WithHint("for an internal CA set ca_file for this host in the fjo config")
-	case errors.As(err, &hostErr):
+	case isHostnameMismatch(err):
 		return fjoerr.Wrap(fjoerr.KindUnavailable, err, "TLS certificate does not match %s", host)
 	}
 
@@ -133,6 +128,28 @@ func classifyTransport(err error, host string) error {
 		return fjoerr.Wrap(fjoerr.KindGeneral, err, "request to %s failed", host)
 	}
 	return fjoerr.Wrap(fjoerr.KindUnavailable, err, "cannot reach %s", host)
+}
+
+func isUntrustedCertificate(err error) bool {
+	var (
+		unknownCA *x509.UnknownAuthorityError
+		certErr   *tls.CertificateVerificationError
+		invalid   x509.CertificateInvalidError
+	)
+	return errors.As(err, &unknownCA) || errors.As(err, &certErr) || errors.As(err, &invalid)
+}
+
+func isHostnameMismatch(err error) bool {
+	var hostErr x509.HostnameError
+	return errors.As(err, &hostErr)
+}
+
+// IsTransient reports whether err is a failure that may go away by itself:
+// the instance cannot be reached or answered 429 or 5xx. A certificate that
+// is not trusted or does not match the host exits like "unavailable" too,
+// but it is as wrong on the next try, so it is not transient.
+func IsTransient(err error) bool {
+	return fjoerr.KindOf(err) == fjoerr.KindUnavailable && !isUntrustedCertificate(err) && !isHostnameMismatch(err)
 }
 
 // SanitizeURL renders u without user info, query or fragment.

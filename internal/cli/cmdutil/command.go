@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -91,4 +92,58 @@ func OpenServerURL(f *app.Factory, link, what string) error {
 		return fjoerr.New(fjoerr.KindGeneral, "Forgejo did not return a valid browser URL for the %s", what)
 	}
 	return OpenBrowser(f, u.String())
+}
+
+// ReadBody reads --body, --body-file or --editor input using the configured
+// editor and terminal state from f.
+func ReadBody(ctx context.Context, f *app.Factory, opts *output.BodyOptions) (string, error) {
+	cfg, err := f.Config()
+	if err != nil {
+		return "", err
+	}
+	return opts.Read(ctx, output.BodyContext{
+		Stdin: f.IO.In, Getenv: f.Getenv, ConfigEditor: cfg.Defaults.Editor, CanPrompt: f.IO.CanPrompt(),
+	})
+}
+
+// ResolveMilestoneID resolves a milestone by title first and then numeric ID.
+func ResolveMilestoneID(ctx context.Context, c *api.Client, ref reporef.Ref, value string) (int64, error) {
+	items, err := c.ListMilestones(ctx, ref.Owner, ref.Name)
+	if err != nil {
+		return 0, err
+	}
+	// Match names first, as the issue-list API does, then fall back to IDs.
+	for _, m := range items {
+		if m.Title == value {
+			return m.ID, nil
+		}
+	}
+	for _, m := range items {
+		if strconv.FormatInt(m.ID, 10) == value {
+			return m.ID, nil
+		}
+	}
+	return 0, fjoerr.New(fjoerr.KindNotFound, "milestone %q not found in %s", value, ref.FullName())
+}
+
+// ResolveUserLogins trims logins, rejects empty entries, and expands "@me"
+// to the authenticated user's login. noun is the flag name used in the empty
+// error (for example "assignee" or "reviewer").
+func ResolveUserLogins(ctx context.Context, c *api.Client, noun string, names []string) ([]string, error) {
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return nil, fjoerr.Usage("%s cannot be empty", noun)
+		}
+		if name == "@me" {
+			u, err := c.CurrentUser(ctx)
+			if err != nil {
+				return nil, err
+			}
+			name = u.Login
+		}
+		out = append(out, name)
+	}
+	return out, nil
 }

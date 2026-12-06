@@ -39,7 +39,7 @@ func newCreateCmd(f *app.Factory) *cobra.Command {
 				return fjoerr.Usage("title cannot be empty")
 			}
 		}
-		text, err := bodyRead(ctx, f, &body)
+		text, err := cmdutil.ReadBody(ctx, f, &body)
 		if err != nil {
 			return err
 		}
@@ -75,13 +75,13 @@ func newCreateCmd(f *app.Factory) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		users, err := resolveUsers(ctx, c, assignees)
+		users, err := cmdutil.ResolveUserLogins(ctx, c, "assignee", assignees)
 		if err != nil {
 			return err
 		}
 		var mid int64
 		if cmd.Flags().Changed("milestone") {
-			mid, err = milestoneID(ctx, c, ref, milestone)
+			mid, err = cmdutil.ResolveMilestoneID(ctx, c, ref, milestone)
 			if err != nil {
 				return err
 			}
@@ -123,7 +123,7 @@ func newActionCmd(f *app.Factory, action string) *cobra.Command {
 			if !body.Provided() && !f.IO.CanPrompt() {
 				return fjoerr.Usage("provide --body or --body-file without a terminal")
 			}
-			text, err = bodyRead(ctx, f, &body)
+			text, err = cmdutil.ReadBody(ctx, f, &body)
 			if err != nil {
 				return err
 			}
@@ -239,7 +239,7 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		text, err := bodyRead(ctx, f, &body)
+		text, err := cmdutil.ReadBody(ctx, f, &body)
 		if err != nil {
 			return err
 		}
@@ -256,11 +256,11 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 				return fjoerr.Usage("cannot add and remove the same label")
 			}
 		}
-		add, err := resolveUsers(ctx, c, addUsers)
+		add, err := cmdutil.ResolveUserLogins(ctx, c, "assignee", addUsers)
 		if err != nil {
 			return err
 		}
-		remove, err := resolveUsers(ctx, c, removeUsers)
+		remove, err := cmdutil.ResolveUserLogins(ctx, c, "assignee", removeUsers)
 		if err != nil {
 			return err
 		}
@@ -281,7 +281,7 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 			opt.Milestone = &zero
 		}
 		if fl.Changed("milestone") {
-			id, err := milestoneID(ctx, c, ref, milestone)
+			id, err := cmdutil.ResolveMilestoneID(ctx, c, ref, milestone)
 			if err != nil {
 				return err
 			}

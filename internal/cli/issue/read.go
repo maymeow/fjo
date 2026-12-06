@@ -55,7 +55,7 @@ func newListCmd(f *app.Factory) *cobra.Command {
 			return err
 		}
 		if s.Milestone != "" {
-			id, err := milestoneID(ctx, c, ref, s.Milestone)
+			id, err := cmdutil.ResolveMilestoneID(ctx, c, ref, s.Milestone)
 			if err != nil {
 				return err
 			}

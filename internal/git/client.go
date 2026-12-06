@@ -49,6 +49,7 @@ type Error struct {
 	Stderr   string
 }
 
+// Error formats the failed git command, exit code and trimmed stderr.
 func (e *Error) Error() string {
 	msg := fmt.Sprintf("git %s failed (exit %d)", strings.Join(e.Args, " "), e.ExitCode)
 	if e.Stderr != "" {

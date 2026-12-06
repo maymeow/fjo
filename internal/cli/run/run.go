@@ -23,7 +23,7 @@ const recentRunsInPrompt = 10
 // NewCmd returns the run command group.
 func NewCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{Use: "run <command>", Short: "Work with Forgejo Actions runs"}
-	cmd.AddCommand(newListCmd(f), newViewCmd(f))
+	cmd.AddCommand(newListCmd(f), newViewCmd(f), newWatchCmd(f), newJobsCmd(f), newLogsCmd(f))
 	return cmd
 }
 
@@ -64,7 +64,7 @@ func runIDFromArgs(ctx context.Context, f *app.Factory, client *api.Client, ref 
 
 func runChoice(r api.ActionRun) string {
 	return fmt.Sprintf("%s  %s  (%s, %s)  %d", statusLabel(r.Status), cmdutil.OneLine(r.Title),
-		cmdutil.OneLine(r.PrettyRef), cmdutil.OneLine(r.Event), r.ID)
+		cmdutil.OneLine(r.PrettyRef), cmdutil.OneLine(r.EventName()), r.ID)
 }
 
 // statusLabel is the single word shown for a run: its conclusion once it has

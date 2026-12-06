@@ -25,6 +25,8 @@ linters:
     - misspell
     - unconvert
     - usestdlibvars
+    - forbidigo # Vynucuje používanie zdieľaných cmdutil a Factory pomocníkov v CLI
+    - godoclint # Vynucuje GoDoc komentáre pre exportované symboly a balíčky
     - fmtwrite # Vlastný plugin: zákaz fmt.Fprint* do súborov a siete
     - termsanitize # Vlastný plugin: zákaz nesanitizovaných API reťazcov v CLI výstupe
 
@@ -83,6 +85,21 @@ linters:
             - pkg: "github.com/maymeow/fjo/internal/cli"
               desc: "API klient nesmie závisieť od CLI vrstvy."
 
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: '^output\.(ResolvePager|WriteOptions|TableOptions)$'
+          pkg: '^github\.com/maymeow/fjo/internal/output$'
+          msg: "use cmdutil.Page, cmdutil.JSONOptions, or cmdutil.TableOptions instead of constructing output options directly"
+        - pattern: '^os\.(Stdout|Stderr|Stdin|Getenv|LookupEnv)$'
+          pkg: '^os$'
+          msg: "use *app.Factory (f.IO, f.Getenv) instead of process globals"
+    godoclint:
+      default: basic
+      enable:
+        - require-doc
+        - require-pkg-doc
+
   exclusions:
     rules:
       # Testy – menej prísne bezpečnostné a error kontroly
@@ -91,11 +108,26 @@ linters:
           - gosec
           - errcheck
           - noctx
+          - forbidigo
+          # golangci-lint hardcodes require-doc to include tests; exclude here
+          # so Test* functions do not need GoDoc.
+          - godoclint
           - fmtwrite # testovacie HTTP servery píšu cez fmt.Fprint(w, ...)
           - termsanitize
       - path-except: internal/cli/
         linters:
           - termsanitize
+      # forbidigo pravidlá pre CLI platia iba pre príkazové balíčky (mimo cmdutil a root.Main)
+      - path-except: internal/cli/
+        linters:
+          - forbidigo
+      - path: internal/cli/cmdutil/
+        linters:
+          - forbidigo
+      - path: internal/cli/root\.go
+        linters:
+          - forbidigo
+        text: 'os\.Getenv'
       # Zámerné spúšťanie externých príkazov (git, prehliadač, editor, pager)
       - path: internal/(git|browser|output)/
         linters:

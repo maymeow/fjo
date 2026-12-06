@@ -75,7 +75,7 @@ func newMergeCmd(f *app.Factory) *cobra.Command {
 		if !auto && pull.Mergeable != nil && !*pull.Mergeable {
 			return fjoerr.New(fjoerr.KindConflict, "pull request #%d is not mergeable at %s", target.number, pull.Head.SHA)
 		}
-		text, err := readBody(ctx, f, &body)
+		text, err := cmdutil.ReadBody(ctx, f, &body)
 		if err != nil {
 			return err
 		}
