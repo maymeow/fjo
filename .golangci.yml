@@ -28,12 +28,16 @@ linters:
     - forbidigo # Vynucuje používanie zdieľaných cmdutil a Factory pomocníkov v CLI
     - godoclint # Vynucuje GoDoc komentáre pre exportované symboly a balíčky
     - fmtwrite # Vlastný plugin: zákaz fmt.Fprint* do súborov a siete
+    - termsanitize # Vlastný plugin: zákaz nesanitizovaných API reťazcov v CLI výstupe
 
   settings:
     custom:
       fmtwrite:
         type: module
         description: Zakazuje fmt.Fprint* do súborov a sieťových spojení.
+      termsanitize:
+        type: module
+        description: Zakazuje vypisovať nesanitizované reťazce z internal/api do CLI výstupu.
 
 
     # 1. Kontrola ignorovania chýb (aj pri podčiarkovníku _ = fn())
@@ -109,6 +113,10 @@ linters:
           # so Test* functions do not need GoDoc.
           - godoclint
           - fmtwrite # testovacie HTTP servery píšu cez fmt.Fprint(w, ...)
+          - termsanitize
+      - path-except: internal/cli/
+        linters:
+          - termsanitize
       # forbidigo pravidlá pre CLI platia iba pre príkazové balíčky (mimo cmdutil a root.Main)
       - path-except: internal/cli/
         linters:

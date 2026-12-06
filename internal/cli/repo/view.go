@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -92,6 +93,33 @@ func runView(ctx context.Context, f *app.Factory, o viewOptions, args []string) 
 	return cmdutil.Page(ctx, f, o.noPager, write)
 }
 
+// repoView holds sanitized repository fields safe for terminal and line-based
+// output. Keeping it distinct from *api.Repository ensures printRepoTTY and
+// printRepoRaw cannot be called with unsanitized API data.
+type repoView struct {
+	fullName       string
+	description    string
+	visibility     string
+	parentFullName string
+	fork           bool
+	mirror         bool
+	template       bool
+	archived       bool
+	empty          bool
+	defaultBranch  string
+	language       string
+	topics         []string
+	stars          int
+	forks          int
+	openIssues     int
+	openPulls      int
+	website        string
+	updatedAt      time.Time
+	htmlURL        string
+	cloneURL       string
+	sshURL         string
+}
+
 func visibility(r *api.Repository) string {
 	switch {
 	case r.Private:
@@ -102,99 +130,107 @@ func visibility(r *api.Repository) string {
 	return "public"
 }
 
-func printRepoTTY(w io.Writer, r *api.Repository) {
-	fmt.Fprintln(w, r.FullName)
-	if r.Description != "" {
-		fmt.Fprintln(w, r.Description)
+func printRepoTTY(w io.Writer, r repoView) {
+	fmt.Fprintln(w, r.fullName)
+	if r.description != "" {
+		fmt.Fprintln(w, r.description)
 	} else {
 		fmt.Fprintln(w, "No description provided")
 	}
 	fmt.Fprintln(w)
 
-	tags := []string{capitalize(visibility(r))}
-	if r.Fork && r.Parent != nil {
-		tags = append(tags, "Fork of "+r.Parent.FullName)
-	} else if r.Fork {
+	tags := []string{capitalize(r.visibility)}
+	if r.fork && r.parentFullName != "" {
+		tags = append(tags, "Fork of "+r.parentFullName)
+	} else if r.fork {
 		tags = append(tags, "Fork")
 	}
-	if r.Mirror {
+	if r.mirror {
 		tags = append(tags, "Mirror")
 	}
-	if r.Template {
+	if r.template {
 		tags = append(tags, "Template")
 	}
-	if r.Archived {
+	if r.archived {
 		tags = append(tags, "Archived")
 	}
-	if r.Empty {
+	if r.empty {
 		tags = append(tags, "Empty")
 	}
 	fmt.Fprintf(w, "  %s\n", strings.Join(tags, " · "))
-	if r.DefaultBranch != "" {
-		fmt.Fprintf(w, "  Default branch: %s\n", r.DefaultBranch)
+	if r.defaultBranch != "" {
+		fmt.Fprintf(w, "  Default branch: %s\n", r.defaultBranch)
 	}
-	if r.Language != "" {
-		fmt.Fprintf(w, "  Language: %s\n", r.Language)
+	if r.language != "" {
+		fmt.Fprintf(w, "  Language: %s\n", r.language)
 	}
-	if len(r.Topics) > 0 {
-		fmt.Fprintf(w, "  Topics: %s\n", strings.Join(r.Topics, ", "))
+	if len(r.topics) > 0 {
+		fmt.Fprintf(w, "  Topics: %s\n", strings.Join(r.topics, ", "))
 	}
 	fmt.Fprintf(w, "  %d stars · %d forks · %d open issues · %d open pull requests\n",
-		r.Stars, r.Forks, r.OpenIssues, r.OpenPulls)
-	if r.Website != "" {
-		fmt.Fprintf(w, "  Website: %s\n", r.Website)
+		r.stars, r.forks, r.openIssues, r.openPulls)
+	if r.website != "" {
+		fmt.Fprintf(w, "  Website: %s\n", r.website)
 	}
-	if !r.UpdatedAt.IsZero() {
-		fmt.Fprintf(w, "  Updated: %s\n", r.UpdatedAt.Format("2006-01-02"))
+	if !r.updatedAt.IsZero() {
+		fmt.Fprintf(w, "  Updated: %s\n", r.updatedAt.Format("2006-01-02"))
 	}
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "View this repository on Forgejo: %s\n", r.HTMLURL)
+	fmt.Fprintf(w, "View this repository on Forgejo: %s\n", r.htmlURL)
 }
 
-// sanitizeRepo returns a copy of r whose server-provided text cannot inject
-// terminal escape sequences or break the one-line "key:\tvalue" format.
-func sanitizeRepo(r *api.Repository) *api.Repository {
-	c := *r
-	for _, p := range []*string{
-		&c.FullName, &c.Description, &c.DefaultBranch, &c.Language,
-		&c.Website, &c.HTMLURL, &c.CloneURL, &c.SSHURL,
-	} {
-		*p = (cmdutil.OneLine(*p))
+// sanitizeRepo copies r into a repoView whose server-provided text cannot
+// inject terminal escape sequences or break the one-line "key:\tvalue" format.
+func sanitizeRepo(r *api.Repository) repoView {
+	v := repoView{
+		fullName:      cmdutil.OneLine(r.FullName),
+		description:   cmdutil.OneLine(r.Description),
+		visibility:    visibility(r),
+		fork:          r.Fork,
+		mirror:        r.Mirror,
+		template:      r.Template,
+		archived:      r.Archived,
+		empty:         r.Empty,
+		defaultBranch: cmdutil.OneLine(r.DefaultBranch),
+		language:      cmdutil.OneLine(r.Language),
+		topics:        make([]string, len(r.Topics)),
+		stars:         r.Stars,
+		forks:         r.Forks,
+		openIssues:    r.OpenIssues,
+		openPulls:     r.OpenPulls,
+		website:       cmdutil.OneLine(r.Website),
+		updatedAt:     r.UpdatedAt,
+		htmlURL:       cmdutil.OneLine(r.HTMLURL),
+		cloneURL:      cmdutil.OneLine(r.CloneURL),
+		sshURL:        cmdutil.OneLine(r.SSHURL),
 	}
-	c.Topics = make([]string, len(r.Topics))
 	for i, t := range r.Topics {
-		c.Topics[i] = (cmdutil.OneLine(t))
+		v.topics[i] = cmdutil.OneLine(t)
 	}
 	if r.Parent != nil {
-		parent := *r.Parent
-		parent.FullName = (cmdutil.OneLine(parent.FullName))
-		c.Parent = &parent
+		v.parentFullName = cmdutil.OneLine(r.Parent.FullName)
 	}
-	return &c
+	return v
 }
 
 // printRepoRaw prints stable "key:\tvalue" lines for scripts (gh style).
-func printRepoRaw(w io.Writer, r *api.Repository) {
-	parent := ""
-	if r.Parent != nil {
-		parent = r.Parent.FullName
-	}
+func printRepoRaw(w io.Writer, r repoView) {
 	for _, kv := range [][2]string{
-		{"name", r.FullName},
-		{"description", r.Description},
-		{"visibility", visibility(r)},
-		{"default_branch", r.DefaultBranch},
-		{"fork", fmt.Sprint(r.Fork)},
-		{"parent", parent},
-		{"mirror", fmt.Sprint(r.Mirror)},
-		{"archived", fmt.Sprint(r.Archived)},
-		{"stars", fmt.Sprint(r.Stars)},
-		{"forks", fmt.Sprint(r.Forks)},
-		{"open_issues", fmt.Sprint(r.OpenIssues)},
-		{"open_pull_requests", fmt.Sprint(r.OpenPulls)},
-		{"url", r.HTMLURL},
-		{"clone_url", r.CloneURL},
-		{"ssh_url", r.SSHURL},
+		{"name", r.fullName},
+		{"description", r.description},
+		{"visibility", r.visibility},
+		{"default_branch", r.defaultBranch},
+		{"fork", fmt.Sprint(r.fork)},
+		{"parent", r.parentFullName},
+		{"mirror", fmt.Sprint(r.mirror)},
+		{"archived", fmt.Sprint(r.archived)},
+		{"stars", fmt.Sprint(r.stars)},
+		{"forks", fmt.Sprint(r.forks)},
+		{"open_issues", fmt.Sprint(r.openIssues)},
+		{"open_pull_requests", fmt.Sprint(r.openPulls)},
+		{"url", r.htmlURL},
+		{"clone_url", r.cloneURL},
+		{"ssh_url", r.sshURL},
 	} {
 		fmt.Fprintf(w, "%s:\t%s\n", kv[0], kv[1])
 	}
