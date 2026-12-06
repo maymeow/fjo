@@ -102,7 +102,7 @@ func runArchive(ctx context.Context, f *app.Factory, o archiveOptions, args []st
 		return err
 	}
 	if archive {
-		if err := confirmAction(f, o.yes, "Archive repository", ref.String()); err != nil {
+		if err := cmdutil.ConfirmAction(f, o.yes, "Archive repository", ref.String()); err != nil {
 			return err
 		}
 	}

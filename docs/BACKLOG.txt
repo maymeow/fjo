@@ -1158,7 +1158,7 @@ Source of B-58 .. B-61: Phase 5 planning, 2026-12-05 (docs/PHASE5.txt).
 ### B-58 — Plain-text job logs on Forgejo 17
 
 Type:     question
-Status:   open
+Status:   accepted -> Phase 5c (verified 2026-12-05)
 Added:    2026-12-05
 Phase:    Phase 5 (5c)
 
@@ -1348,5 +1348,27 @@ Context:
 Proposal / options:
 - Read the jobs with a small fixed number of requests in parallel, or show
   the steps of one job only on request (`run view --job <id>`).
+Decision:
+-
+
+### B-66 — No real artifact in the integration tests
+
+Type:     limitation
+Status:   open
+Added:    2026-12-06
+Phase:    Phase 5 (5e)
+
+Context:
+- `run artifacts` and `run download` are covered by httptest unit tests
+  (listing, filtering, JSON, size check, expired artifact, redirect without
+  the token) and by integration error paths on Forgejo 17 and exit 15 on 15.
+- A finished run with a real artifact cannot be produced by
+  scripts/test-forgejo.sh: the runner executes in host mode and the host has
+  no `node` in PATH, so `actions/upload-artifact@v4` fails with "Cannot find:
+  node in PATH" before uploading. Forgejo has no API to create an artifact
+  directly; only a runner uploads them.
+Proposal / options:
+- Run the integration runner in a container with node, or add a workflow
+  that uploads an artifact through a runner image that bundles node.
 Decision:
 -
