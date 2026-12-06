@@ -7,16 +7,14 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 )
 
 // TestJSONUsesEndpointMethod fails when Client.JSON or Client.NewRequest is
-// called with a restated HTTP method (string literal or http.Method*) while
-// the path comes from a registered Endpoint.Expand. The method belongs on the
-// Endpoint; restating it at the call site drifted across phases (issues used
-// "GET", repos/pulls used http.MethodGet, later packages used ep.Method).
+// called with a path from Endpoint.Expand but the method is not that same
+// endpoint's .Method. Restating the method (literals, http.Method*, or a
+// different endpoint's Method) drifted across phases.
 func TestJSONUsesEndpointMethod(t *testing.T) {
 	fset := token.NewFileSet()
 	var violations []string
@@ -41,7 +39,7 @@ func TestJSONUsesEndpointMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(violations) > 0 {
-		t.Fatalf("HTTP method restated beside Endpoint.Expand:\n%s", strings.Join(violations, "\n"))
+		t.Fatalf("HTTP method does not match Endpoint.Expand:\n%s", strings.Join(violations, "\n"))
 	}
 }
 
@@ -74,16 +72,13 @@ func findRestatedMethods(fset *token.FileSet, path string, fn *ast.FuncDecl) []s
 				return true
 			}
 			methodArg, pathArg := node.Args[1], node.Args[2]
-			if methodFromEndpoint(methodArg) || !restatedHTTPMethod(methodArg) {
-				return true
-			}
 			epName, ok := pathEndpoint(pathArg, expanded)
-			if !ok {
+			if !ok || methodOf(methodArg, epName) {
 				return true
 			}
 			p := fset.Position(node.Pos())
 			out = append(out, fmt.Sprintf(
-				"%s:%d: Client.%s restates the HTTP method; use %s.Method (Endpoint carries the method from endpoint())",
+				"%s:%d: Client.%s method must be %s.Method (same endpoint as the Expand path)",
 				filepath.Base(path), p.Line, name, epName))
 		}
 		return true
@@ -115,33 +110,9 @@ func pathEndpoint(pathArg ast.Expr, expanded map[string]string) (string, bool) {
 	return ep, ok
 }
 
-func methodFromEndpoint(e ast.Expr) bool {
+func methodOf(e ast.Expr, epName string) bool {
 	sel, ok := e.(*ast.SelectorExpr)
-	return ok && sel.Sel.Name == "Method"
-}
-
-func restatedHTTPMethod(e ast.Expr) bool {
-	switch v := e.(type) {
-	case *ast.BasicLit:
-		if v.Kind != token.STRING {
-			return false
-		}
-		s, err := strconv.Unquote(v.Value)
-		if err != nil {
-			return false
-		}
-		switch s {
-		case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
-			return true
-		}
-	case *ast.SelectorExpr:
-		if v.Sel == nil || !strings.HasPrefix(v.Sel.Name, "Method") {
-			return false
-		}
-		id, ok := v.X.(*ast.Ident)
-		return ok && id.Name == "http"
-	}
-	return false
+	return ok && sel.Sel.Name == "Method" && exprString(sel.X) == epName
 }
 
 func endpointExpandIn(e ast.Expr) (string, bool) {
@@ -182,6 +153,7 @@ func bad(c *Client) {
 	_ = c.JSON(nil, http.MethodPost, epCreateIssue.Expand("a", "b"), nil, nil)
 	path := epCreateUserRepo.Expand()
 	_ = c.JSON(nil, http.MethodPost, path, nil, nil)
+	_ = c.JSON(nil, epGetIssue.Method, epDeleteIssue.Expand("a", "b", "1"), nil, nil)
 	_ = c.JSON(nil, epGetIssue.Method, epGetIssue.Expand("a", "b", "1"), nil, nil)
 	_ = c.NewRequest(nil, http.MethodGet, next, nil)
 }
@@ -199,11 +171,11 @@ func bad(c *Client) {
 		}
 		got = append(got, findRestatedMethods(fset, "sample.go", fn)...)
 	}
-	if len(got) != 3 {
-		t.Fatalf("want 3 violations, got %d:\n%s", len(got), strings.Join(got, "\n"))
+	if len(got) != 4 {
+		t.Fatalf("want 4 violations, got %d:\n%s", len(got), strings.Join(got, "\n"))
 	}
 	for _, v := range got {
-		if !strings.Contains(v, "restates the HTTP method") {
+		if !strings.Contains(v, "method must be") {
 			t.Fatalf("unexpected violation: %s", v)
 		}
 	}
