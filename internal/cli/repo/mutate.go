@@ -6,6 +6,7 @@ import (
 
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
@@ -55,10 +56,10 @@ func confirmByName(f *app.Factory, yes bool, want, full string) error {
 // the output is a terminal (scripts get a stable URL).
 func reportRepo(f *app.Factory, action string, r *api.Repository) {
 	if f.IO.IsStderrTTY() && r.FullName != "" {
-		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, r.FullName)
+		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, cmdutil.OneLine(r.FullName))
 	}
 	if r.HTMLURL != "" {
-		fmt.Fprintln(f.IO.Out, r.HTMLURL)
+		fmt.Fprintln(f.IO.Out, cmdutil.OneLine(r.HTMLURL))
 	}
 }
 

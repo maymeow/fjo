@@ -85,7 +85,7 @@ func runFork(ctx context.Context, f *app.Factory, o forkOptions, args []string) 
 			return err
 		}
 		if f.IO.IsStderrTTY() {
-			fmt.Fprintf(f.IO.ErrOut, "✓ Cloned %s to %s\n", fork.FullName, dir)
+			fmt.Fprintf(f.IO.ErrOut, "✓ Cloned %s to %s\n", cmdutil.OneLine(fork.FullName), dir)
 		}
 	}
 	reportRepo(f, "Forked repository", fork)
