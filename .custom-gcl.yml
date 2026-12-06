@@ -6,3 +6,5 @@ destination: ./bin
 plugins:
   - module: github.com/maymeow/fjo/tools/fmtwrite
     path: ./tools/fmtwrite
+  - module: github.com/maymeow/fjo/tools/termsanitize
+    path: ./tools/termsanitize

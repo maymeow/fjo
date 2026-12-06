@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -58,74 +59,74 @@ func (e Endpoint) Expand(args ...string) string {
 
 // Endpoints used by the client.
 var (
-	epCurrentUser   = endpoint("GET", "/user")
-	epServerVersion = endpoint("GET", "/version")
+	epCurrentUser   = endpoint(http.MethodGet, "/user")
+	epServerVersion = endpoint(http.MethodGet, "/version")
 )
 
 var (
-	epListIssues         = endpoint("GET", "/repos/{owner}/{repo}/issues")
-	epCreateIssue        = endpoint("POST", "/repos/{owner}/{repo}/issues")
-	epGetIssue           = endpoint("GET", "/repos/{owner}/{repo}/issues/{index}")
-	epEditIssue          = endpoint("PATCH", "/repos/{owner}/{repo}/issues/{index}")
-	epDeleteIssue        = endpoint("DELETE", "/repos/{owner}/{repo}/issues/{index}")
-	epListIssueComments  = endpoint("GET", "/repos/{owner}/{repo}/issues/{index}/comments")
-	epCreateIssueComment = endpoint("POST", "/repos/{owner}/{repo}/issues/{index}/comments")
-	epListLabels         = endpoint("GET", "/repos/{owner}/{repo}/labels")
-	epListMilestones     = endpoint("GET", "/repos/{owner}/{repo}/milestones")
-	epAddIssueLabels     = endpoint("POST", "/repos/{owner}/{repo}/issues/{index}/labels")
-	epRemoveIssueLabel   = endpoint("DELETE", "/repos/{owner}/{repo}/issues/{index}/labels/{identifier}")
-	epPinIssue           = endpoint("POST", "/repos/{owner}/{repo}/issues/{index}/pin")
-	epUnpinIssue         = endpoint("DELETE", "/repos/{owner}/{repo}/issues/{index}/pin")
+	epListIssues         = endpoint(http.MethodGet, "/repos/{owner}/{repo}/issues")
+	epCreateIssue        = endpoint(http.MethodPost, "/repos/{owner}/{repo}/issues")
+	epGetIssue           = endpoint(http.MethodGet, "/repos/{owner}/{repo}/issues/{index}")
+	epEditIssue          = endpoint(http.MethodPatch, "/repos/{owner}/{repo}/issues/{index}")
+	epDeleteIssue        = endpoint(http.MethodDelete, "/repos/{owner}/{repo}/issues/{index}")
+	epListIssueComments  = endpoint(http.MethodGet, "/repos/{owner}/{repo}/issues/{index}/comments")
+	epCreateIssueComment = endpoint(http.MethodPost, "/repos/{owner}/{repo}/issues/{index}/comments")
+	epListLabels         = endpoint(http.MethodGet, "/repos/{owner}/{repo}/labels")
+	epListMilestones     = endpoint(http.MethodGet, "/repos/{owner}/{repo}/milestones")
+	epAddIssueLabels     = endpoint(http.MethodPost, "/repos/{owner}/{repo}/issues/{index}/labels")
+	epRemoveIssueLabel   = endpoint(http.MethodDelete, "/repos/{owner}/{repo}/issues/{index}/labels/{identifier}")
+	epPinIssue           = endpoint(http.MethodPost, "/repos/{owner}/{repo}/issues/{index}/pin")
+	epUnpinIssue         = endpoint(http.MethodDelete, "/repos/{owner}/{repo}/issues/{index}/pin")
 )
 
 var (
-	epListPulls      = endpoint("GET", "/repos/{owner}/{repo}/pulls")
-	epGetPull        = endpoint("GET", "/repos/{owner}/{repo}/pulls/{index}")
-	epPullDiff       = endpoint("GET", "/repos/{owner}/{repo}/pulls/{index}.{diffType}")
-	epPullFiles      = endpoint("GET", "/repos/{owner}/{repo}/pulls/{index}/files")
-	epCommitStatuses = endpoint("GET", "/repos/{owner}/{repo}/statuses/{sha}")
+	epListPulls      = endpoint(http.MethodGet, "/repos/{owner}/{repo}/pulls")
+	epGetPull        = endpoint(http.MethodGet, "/repos/{owner}/{repo}/pulls/{index}")
+	epPullDiff       = endpoint(http.MethodGet, "/repos/{owner}/{repo}/pulls/{index}.{diffType}")
+	epPullFiles      = endpoint(http.MethodGet, "/repos/{owner}/{repo}/pulls/{index}/files")
+	epCommitStatuses = endpoint(http.MethodGet, "/repos/{owner}/{repo}/statuses/{sha}")
 )
 
 var (
-	epListReleases  = endpoint("GET", "/repos/{owner}/{repo}/releases")
-	epLatestRelease = endpoint("GET", "/repos/{owner}/{repo}/releases/latest")
-	epReleaseByTag  = endpoint("GET", "/repos/{owner}/{repo}/releases/tags/{tag}")
+	epListReleases  = endpoint(http.MethodGet, "/repos/{owner}/{repo}/releases")
+	epLatestRelease = endpoint(http.MethodGet, "/repos/{owner}/{repo}/releases/latest")
+	epReleaseByTag  = endpoint(http.MethodGet, "/repos/{owner}/{repo}/releases/tags/{tag}")
 )
 
 var (
-	epCreateRelease = endpoint("POST", "/repos/{owner}/{repo}/releases")
-	epEditRelease   = endpoint("PATCH", "/repos/{owner}/{repo}/releases/{id}")
-	epDeleteRelease = endpoint("DELETE", "/repos/{owner}/{repo}/releases/{id}")
-	epGetTag        = endpoint("GET", "/repos/{owner}/{repo}/tags/{tag}")
-	epDeleteTag     = endpoint("DELETE", "/repos/{owner}/{repo}/tags/{tag}")
+	epCreateRelease = endpoint(http.MethodPost, "/repos/{owner}/{repo}/releases")
+	epEditRelease   = endpoint(http.MethodPatch, "/repos/{owner}/{repo}/releases/{id}")
+	epDeleteRelease = endpoint(http.MethodDelete, "/repos/{owner}/{repo}/releases/{id}")
+	epGetTag        = endpoint(http.MethodGet, "/repos/{owner}/{repo}/tags/{tag}")
+	epDeleteTag     = endpoint(http.MethodDelete, "/repos/{owner}/{repo}/tags/{tag}")
 )
 
 var (
-	epAttachmentSettings = endpoint("GET", "/settings/attachment")
-	epUploadReleaseAsset = endpoint("POST", "/repos/{owner}/{repo}/releases/{id}/assets")
-	epEditReleaseAsset   = endpoint("PATCH", "/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}")
-	epDeleteReleaseAsset = endpoint("DELETE", "/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}")
+	epAttachmentSettings = endpoint(http.MethodGet, "/settings/attachment")
+	epUploadReleaseAsset = endpoint(http.MethodPost, "/repos/{owner}/{repo}/releases/{id}/assets")
+	epEditReleaseAsset   = endpoint(http.MethodPatch, "/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}")
+	epDeleteReleaseAsset = endpoint(http.MethodDelete, "/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}")
 )
 
 const actionsRepoPath = "/repos/{owner}/{repo}/actions"
 
 var (
-	epListRuns    = endpoint("GET", actionsRepoPath+"/runs")
-	epGetRun      = endpoint("GET", actionsRepoPath+"/runs/{run_id}")
-	epDispatchRun = endpoint("POST", actionsRepoPath+"/workflows/{workflowfilename}/dispatches")
+	epListRuns    = endpoint(http.MethodGet, actionsRepoPath+"/runs")
+	epGetRun      = endpoint(http.MethodGet, actionsRepoPath+"/runs/{run_id}")
+	epDispatchRun = endpoint(http.MethodPost, actionsRepoPath+"/workflows/{workflowfilename}/dispatches")
 )
 
 var (
-	epListRunJobs     = endpointSince(17, "GET", actionsRepoPath+"/runs/{run_id}/jobs")
-	epGetJob          = endpointSince(17, "GET", actionsRepoPath+"/jobs/{job_id}")
-	epJobLogs         = endpointSince(17, "GET", actionsRepoPath+"/jobs/{job_id}/logs")
-	epRunLogs         = endpointSince(17, "GET", actionsRepoPath+"/runs/{run_id}/logs")
-	epRerunRun        = endpointSince(17, "POST", actionsRepoPath+"/runs/{run_id}/rerun")
-	epRerunJob        = endpointSince(17, "POST", actionsRepoPath+"/jobs/{job_id}/rerun")
-	epCancelRun       = endpointSince(17, "POST", actionsRepoPath+"/runs/{run_id}/cancel")
-	epDeleteRun       = endpointSince(17, "DELETE", actionsRepoPath+"/runs/{run_id}")
-	epListRunArtifact = endpointSince(17, "GET", actionsRepoPath+"/runs/{run_id}/artifacts")
-	epListArtifacts   = endpointSince(17, "GET", actionsRepoPath+"/artifacts")
-	epGetArtifact     = endpointSince(17, "GET", actionsRepoPath+"/artifacts/{artifact_id}")
-	epArtifactZip     = endpointSince(17, "GET", actionsRepoPath+"/artifacts/{artifact_id}/zip")
+	epListRunJobs     = endpointSince(17, http.MethodGet, actionsRepoPath+"/runs/{run_id}/jobs")
+	epGetJob          = endpointSince(17, http.MethodGet, actionsRepoPath+"/jobs/{job_id}")
+	epJobLogs         = endpointSince(17, http.MethodGet, actionsRepoPath+"/jobs/{job_id}/logs")
+	epRunLogs         = endpointSince(17, http.MethodGet, actionsRepoPath+"/runs/{run_id}/logs")
+	epRerunRun        = endpointSince(17, http.MethodPost, actionsRepoPath+"/runs/{run_id}/rerun")
+	epRerunJob        = endpointSince(17, http.MethodPost, actionsRepoPath+"/jobs/{job_id}/rerun")
+	epCancelRun       = endpointSince(17, http.MethodPost, actionsRepoPath+"/runs/{run_id}/cancel")
+	epDeleteRun       = endpointSince(17, http.MethodDelete, actionsRepoPath+"/runs/{run_id}")
+	epListRunArtifact = endpointSince(17, http.MethodGet, actionsRepoPath+"/runs/{run_id}/artifacts")
+	epListArtifacts   = endpointSince(17, http.MethodGet, actionsRepoPath+"/artifacts")
+	epGetArtifact     = endpointSince(17, http.MethodGet, actionsRepoPath+"/artifacts/{artifact_id}")
+	epArtifactZip     = endpointSince(17, http.MethodGet, actionsRepoPath+"/artifacts/{artifact_id}/zip")
 )
