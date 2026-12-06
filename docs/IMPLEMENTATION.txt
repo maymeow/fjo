@@ -1705,9 +1705,9 @@ Tasks:
 - [x] Implement run watching by polling. (5b, 2026-12-05)
 - [x] Implement workflow dispatch (`fjo workflow run`). (5b, 2026-12-05)
 - [x] Implement job listing and run/job log retrieval (17; stream the zip). (5c, 2026-12-05)
-- [ ] Implement rerun and cancel (17).
+- [x] Implement rerun and cancel (17). (5d, 2026-12-06)
 - [ ] Implement artifact listing and zip download (17).
-- [ ] Implement run deletion (17).
+- [x] Implement run deletion (17). (5d, 2026-12-06)
 - [ ] Add version-specific tests (15: read-only + dispatch; 17: full set).
 
 Acceptance criteria:

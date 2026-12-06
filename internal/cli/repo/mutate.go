@@ -10,26 +10,6 @@ import (
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
-// confirmAction asks for confirmation unless --yes was given. Destructive
-// commands refuse to run without --yes when prompts are unavailable.
-func confirmAction(f *app.Factory, yes bool, action, subject string) error {
-	if yes {
-		return nil
-	}
-	if !f.IO.CanPrompt() {
-		return fjoerr.Usage("%s requires --yes when not running interactively", action)
-	}
-	answer, err := f.Prompter.Input(fmt.Sprintf("%s %s? (y/N)", action, subject))
-	if err != nil {
-		return err
-	}
-	switch strings.ToLower(strings.TrimSpace(answer)) {
-	case "y", "yes":
-		return nil
-	}
-	return fjoerr.New(fjoerr.KindCancelled, "not confirmed")
-}
-
 // confirmByName guards irreversible operations (repository deletion) like gh:
 // the user must type the repository name; "y" is not enough. want is
 // "OWNER/REPO"; the full "HOST/OWNER/REPO" is accepted too.

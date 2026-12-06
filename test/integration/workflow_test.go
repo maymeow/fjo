@@ -324,3 +324,78 @@ func dispatchedRunID(ctx context.Context, t *testing.T, invoke func(args ...stri
 	t.Fatal("the dispatch did not create a run within 30 s")
 	return 0
 }
+
+// waitForRunStatus polls a run until it reaches the wanted status.
+func waitForRunStatus(t *testing.T, w workflowRepo, id int64, want string) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		res := w.invoke("run", "view", strconv.FormatInt(id, 10), "--json", "status", "--jq", ".status")
+		if res.code == 0 && strings.TrimSpace(res.stdout) == want {
+			return
+		}
+		time.Sleep(time.Second)
+	}
+	t.Fatalf("run %d did not reach status %s within 30 s", id, want)
+}
+
+func TestRunMutationsAgainstForgejo(t *testing.T) {
+	w := newWorkflowRepo(t)
+	stuckID := w.dispatch(t, "stuck.yml")
+	id := strconv.FormatInt(stuckID, 10)
+
+	if majorVersion(t, w.inst) < 17 {
+		for _, args := range [][]string{{"run", "rerun", id}, {"run", "cancel", id, "--yes"}, {"run", "delete", id, "--yes"}} {
+			res := w.invoke(args...)
+			if res.code != fjoerr.ExitUnsupported || !strings.Contains(res.stderr, "needs Forgejo 17") {
+				t.Errorf("%v on Forgejo %s: exit %d, stderr %q", args, w.inst.version, res.code, res.stderr)
+			}
+		}
+		return
+	}
+
+	// cancel a run no runner takes, then delete it
+	if res := w.invoke("run", "cancel", id, "--yes"); res.code != 0 {
+		t.Fatalf("run cancel: %+v", res)
+	}
+	waitForRunStatus(t, w, stuckID, api.RunStatusCancelled)
+	if res := w.invoke("run", "delete", id); res.code != fjoerr.ExitUsage {
+		t.Errorf("run delete without --yes: exit %d, stderr %q", res.code, res.stderr)
+	}
+	if res := w.invoke("run", "delete", id, "--yes"); res.code != 0 {
+		t.Fatalf("run delete: %+v", res)
+	}
+	if res := w.invoke("run", "view", id); res.code != fjoerr.ExitNotFound {
+		t.Errorf("run view of a deleted run: exit %d, stderr %q", res.code, res.stderr)
+	}
+	for _, args := range [][]string{{"run", "rerun", "999999999"}, {"run", "cancel", "999999999", "--yes"}, {"run", "delete", "999999999", "--yes"}} {
+		if res := w.invoke(args...); res.code != fjoerr.ExitNotFound {
+			t.Errorf("%v: a bad ID on Forgejo 17 is not found, got exit %d, stderr %q", args, res.code, res.stderr)
+		}
+	}
+
+	if !hasRunner() {
+		t.Skip("set FJO_TEST_RUNNER=1 (scripts/test-forgejo.sh does) to rerun a finished run")
+	}
+	// two finished runs: rerunning one resets its jobs to running, so the
+	// job rerun needs a run of its own
+	watchToSuccess := func() int64 {
+		t.Helper()
+		id := w.dispatch(t, "chained.yml")
+		if res := w.invoke("run", "watch", strconv.FormatInt(id, 10), "--interval", "1s", "--timeout", "180s", "--exit-status"); res.code != 0 {
+			t.Fatalf("run watch: %+v", res)
+		}
+		return id
+	}
+	jobRun, wholeRun := watchToSuccess(), watchToSuccess()
+	res := w.invoke("run", "jobs", strconv.FormatInt(jobRun, 10), "--json", "databaseId", "--jq", ".[0].databaseId")
+	if res.code != 0 || strings.TrimSpace(res.stdout) == "" {
+		t.Fatalf("run jobs --json: %+v", res)
+	}
+	if res := w.invoke("run", "rerun", "--job", strings.TrimSpace(res.stdout)); res.code != 0 {
+		t.Errorf("run rerun --job of a finished job: %+v", res)
+	}
+	if res := w.invoke("run", "rerun", strconv.FormatInt(wholeRun, 10)); res.code != 0 {
+		t.Errorf("run rerun of a finished run: %+v", res)
+	}
+}

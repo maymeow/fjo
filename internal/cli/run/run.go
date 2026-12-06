@@ -23,7 +23,8 @@ const recentRunsInPrompt = 10
 // NewCmd returns the run command group.
 func NewCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{Use: "run <command>", Short: "Work with Forgejo Actions runs"}
-	cmd.AddCommand(newListCmd(f), newViewCmd(f), newWatchCmd(f), newJobsCmd(f), newLogsCmd(f))
+	cmd.AddCommand(newListCmd(f), newViewCmd(f), newWatchCmd(f), newJobsCmd(f), newLogsCmd(f),
+		newRerunCmd(f), newCancelCmd(f), newDeleteCmd(f))
 	return cmd
 }
 
