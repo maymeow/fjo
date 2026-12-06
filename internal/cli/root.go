@@ -16,6 +16,7 @@ import (
 	"github.com/maymeow/fjo/internal/build"
 	apicmd "github.com/maymeow/fjo/internal/cli/api"
 	"github.com/maymeow/fjo/internal/cli/auth"
+	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/cli/issue"
 	"github.com/maymeow/fjo/internal/cli/pr"
 	"github.com/maymeow/fjo/internal/cli/release"
@@ -177,12 +178,9 @@ func setup(f *app.Factory, cmd *cobra.Command, flags globalFlags) error {
 	return nil
 }
 
-// annotationNoConfig marks commands that must work without a valid config.
-const annotationNoConfig = "fjo/no-config"
-
 func needsConfig(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {
-		if c.Annotations[annotationNoConfig] == "true" {
+		if c.Annotations[cmdutil.AnnotationNoConfig] == "true" {
 			return false
 		}
 	}

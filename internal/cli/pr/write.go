@@ -15,53 +15,6 @@ import (
 	"github.com/maymeow/fjo/internal/reporef"
 )
 
-func readBody(ctx context.Context, f *app.Factory, opts *output.BodyOptions) (string, error) {
-	cfg, err := f.Config()
-	if err != nil {
-		return "", err
-	}
-	return opts.Read(ctx, output.BodyContext{
-		Stdin: f.IO.In, Getenv: f.Getenv, ConfigEditor: cfg.Defaults.Editor, CanPrompt: f.IO.CanPrompt(),
-	})
-}
-
-func userLogins(ctx context.Context, c *api.Client, names []string) ([]string, error) {
-	logins := make([]string, 0, len(names))
-	for _, name := range names {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			return nil, fjoerr.Usage("user login cannot be empty")
-		}
-		if name == "@me" {
-			user, err := c.CurrentUser(ctx)
-			if err != nil {
-				return nil, err
-			}
-			name = user.Login
-		}
-		logins = append(logins, name)
-	}
-	return logins, nil
-}
-
-func findMilestone(ctx context.Context, target pullTarget, value string) (int64, error) {
-	milestones, err := target.client.ListMilestones(ctx, target.repo.Owner, target.repo.Name)
-	if err != nil {
-		return 0, err
-	}
-	for _, milestone := range milestones {
-		if milestone.Title == value {
-			return milestone.ID, nil
-		}
-	}
-	for _, milestone := range milestones {
-		if fmt.Sprint(milestone.ID) == value {
-			return milestone.ID, nil
-		}
-	}
-	return 0, fjoerr.New(fjoerr.KindNotFound, "milestone %q not found in %s", value, target.repo.FullName())
-}
-
 func newCloseCmd(f *app.Factory) *cobra.Command {
 	var repo, comment string
 	var deleteBranch bool
@@ -180,7 +133,7 @@ func newCommentCmd(f *app.Factory) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		text, err := readBody(ctx, f, &body)
+		text, err := cmdutil.ReadBody(ctx, f, &body)
 		if err != nil {
 			return err
 		}
