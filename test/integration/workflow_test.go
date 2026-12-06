@@ -202,7 +202,7 @@ func (w workflowRepo) checkJobsAndLogsAreUnsupported(t *testing.T) {
 		}
 	}
 	res := w.invoke("run", "view", id)
-	if res.code != 0 || !strings.Contains(res.stdout, "Jobs and steps are not available") {
+	if res.code != 0 || !strings.Contains(res.stdout, "Jobs are not available") {
 		t.Errorf("run view on Forgejo %s: %+v", w.inst.version, res)
 	}
 }
@@ -261,7 +261,7 @@ func (w workflowRepo) checkJobsAndLogsOfAFinishedRun(t *testing.T) {
 	if want := "Set up job|Say hello|Print the target|Complete job"; first[4] != want {
 		t.Errorf("steps of the first job: %q, want %q", first[4], want)
 	}
-	if res := w.invoke("run", "view", id); !strings.Contains(res.stdout, "success  first  (job "+first[0]+")") || !strings.Contains(res.stdout, "    1  success  Say hello") {
+	if res := w.invoke("run", "view", id); !strings.Contains(res.stdout, "success  first  (job "+first[0]+")") || strings.Contains(res.stdout, "Say hello") {
 		t.Errorf("run view: %+v", res)
 	}
 

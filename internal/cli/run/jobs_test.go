@@ -219,51 +219,40 @@ func viewWithJobsRoutes(t *testing.T) http.HandlerFunc {
 	}
 }
 
-func TestViewListsJobsAndStepsOnForgejo17(t *testing.T) {
-	got := run(t, viewWithJobsRoutes(t), false, "view", "7")
-	if got.code != 0 {
-		t.Fatalf("%+v", got)
+func TestViewListsJobsWithoutReadingTheirSteps(t *testing.T) {
+	var stepRequests int
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, apiPath+"/jobs/") {
+			stepRequests++
+		}
+		viewWithJobsRoutes(t)(w, r)
 	}
-	for _, want := range []string{
-		"\nJobs:\n", "  success  build  (job 71)\n", "    0  success  Set up job\n", "    1  failure  Run tests\n",
-		"    2  skipped  Complete job\n", "  blocked  deploy  (job 72, attempt 2)\n",
-	} {
+	got := run(t, handler, false, "view", "7")
+	if got.code != 0 || stepRequests != 0 {
+		t.Fatalf("%+v (%d step requests)", got, stepRequests)
+	}
+	for _, want := range []string{"\nJobs:\n", "  success  build  (job 71)\n", "  blocked  deploy  (job 72, attempt 2)\n"} {
 		if !strings.Contains(got.stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, got.stdout)
 		}
+	}
+	if strings.Contains(got.stdout, "Run tests") {
+		t.Errorf("steps were shown:\n%s", got.stdout)
 	}
 	if strings.Index(got.stdout, "Jobs:") > strings.Index(got.stdout, runURL) {
 		t.Errorf("the URL must stay last:\n%s", got.stdout)
 	}
 }
 
-func jobRemovedRoutes(t *testing.T) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func TestViewJSONFailsWhenAStepRequestFails(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == apiPath+"/jobs/72" {
 			http.NotFound(w, r)
 			return
 		}
 		viewWithJobsRoutes(t)(w, r)
 	}
-}
-
-func TestViewShowsJobsWithoutStepsWhenAStepRequestFails(t *testing.T) {
-	got := run(t, jobRemovedRoutes(t), false, "view", "7")
-	if got.code != 0 {
-		t.Fatalf("%+v", got)
-	}
-	for _, want := range []string{"  success  build  (job 71)\n", "  blocked  deploy  (job 72, attempt 2)\n", "The steps could not be read from the server."} {
-		if !strings.Contains(got.stdout, want) {
-			t.Errorf("stdout lacks %q:\n%s", want, got.stdout)
-		}
-	}
-	if strings.Contains(got.stdout, "Run tests") {
-		t.Errorf("steps of a half-loaded view were shown:\n%s", got.stdout)
-	}
-}
-
-func TestViewJSONFailsWhenAStepRequestFails(t *testing.T) {
-	got := run(t, jobRemovedRoutes(t), false, "view", "7", "--json", "status,jobs")
+	got := run(t, handler, false, "view", "7", "--json", "status,jobs")
 	if got.code == 0 || got.stdout != "" {
 		t.Fatalf("a JSON view with missing steps succeeded: %+v", got)
 	}
@@ -271,7 +260,7 @@ func TestViewJSONFailsWhenAStepRequestFails(t *testing.T) {
 
 func TestViewOnForgejo15SaysThatJobsAreNotAvailable(t *testing.T) {
 	got := run(t, viewHandler(t, "failure"), false, "view", "7")
-	if got.code != 0 || !strings.Contains(got.stdout, "Jobs and steps are not available: they need Forgejo 17 or later.") {
+	if got.code != 0 || !strings.Contains(got.stdout, "Jobs are not available: they need Forgejo 17 or later.") {
 		t.Fatalf("%+v", got)
 	}
 	if !strings.Contains(got.stdout, "failure  Fix the build") {

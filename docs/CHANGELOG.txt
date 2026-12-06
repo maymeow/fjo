@@ -16,7 +16,7 @@ Spec:  §5.7, §9.5, §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9, B-58, B-63, B-6
 
 Added:
 - `fjo run jobs [<run-id>]` and `fjo run logs [<run-id>]` (Forgejo 17).
-  `run view` lists jobs and steps and takes `--json jobs`. 15 gets exit 15
+  `run view` lists jobs and takes `--json jobs`. 15 gets exit 15
   (`run jobs`, `run logs`, `--json jobs`) or a note (`run view`).
 - internal/api/actions_jobs.go: `ListRunJobs`, `GetJob`, `LoadJobSteps` (the
   list omits steps), `JobLog` and `RunLogs` (streams, via `Client.Download`).
@@ -58,9 +58,9 @@ Fixed (review of PR 40):
   (`os.Root.Link`), which fails when the name is taken, so a file created
   at the last moment is never replaced; rename stays for `--clobber` and
   for file systems without links.
-- `run view`: a failed step request lists the jobs without steps and says
-  so instead of failing the view; `--json jobs` still fails. The one request
-  per job stays (B-65).
+- `run view`: the human view lists jobs without steps (no request per
+  job); steps are read only for `--json jobs`, as for `run jobs --json
+  steps` (B-65).
 
 Notes / next steps:
 - Found with the runner: the job list has no steps; a job that has not run

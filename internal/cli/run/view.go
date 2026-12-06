@@ -67,20 +67,18 @@ func newViewCmd(f *app.Factory) *cobra.Command {
 
 func isJobsField(field string) bool { return strings.EqualFold(field, "jobs") }
 
-// runDetails is what run view shows: the run and, on Forgejo 17, its jobs.
+// runDetails is what run view shows: the run and, on Forgejo 17, its jobs
+// (with their steps only for --json jobs).
 type runDetails struct {
 	run           api.ActionRun
 	jobs          []api.ActionRunJob
 	jobsAvailable bool
-	stepsMissing  bool
 }
 
 // loadJobs fetches the jobs of a run that was just read. The run exists, so a
 // 404 can only mean that the server has no jobs endpoint (Forgejo 15); that is
-// why run view needs no capability check, unlike run jobs. The summary
-// survives a failed step request (the jobs are shown without steps); JSON
-// output would otherwise hand out empty steps as if they were real, so there
-// the failure is an error.
+// why run view needs no capability check, unlike run jobs. Steps cost one
+// request per job, so only --json jobs reads them.
 func (d *runDetails) loadJobs(ctx context.Context, client *api.Client, ref reporef.Ref, id int64, asJSON bool) error {
 	jobs, err := client.ListRunJobs(ctx, ref.Owner, ref.Name, id)
 	if fjoerr.KindOf(err) == fjoerr.KindNotFound {
@@ -93,11 +91,8 @@ func (d *runDetails) loadJobs(ctx context.Context, client *api.Client, ref repor
 		return err
 	}
 	d.jobs, d.jobsAvailable = jobs, true
-	if err := client.LoadJobSteps(ctx, ref.Owner, ref.Name, jobs); err != nil {
-		if asJSON || ctx.Err() != nil {
-			return err
-		}
-		d.stepsMissing = true
+	if asJSON {
+		return client.LoadJobSteps(ctx, ref.Owner, ref.Name, jobs)
 	}
 	return nil
 }
@@ -158,7 +153,7 @@ func writeField(b *strings.Builder, name, value string) {
 
 func writeJobs(b *strings.Builder, details runDetails) {
 	if !details.jobsAvailable {
-		b.WriteString("\nJobs and steps are not available: they need Forgejo 17 or later.\n")
+		b.WriteString("\nJobs are not available: they need Forgejo 17 or later.\n")
 		return
 	}
 	if len(details.jobs) == 0 {
@@ -171,14 +166,5 @@ func writeJobs(b *strings.Builder, details runDetails) {
 			attempt = fmt.Sprintf(", attempt %d", job.Attempt)
 		}
 		fmt.Fprintf(b, "  %s  %s  (job %d%s)\n", statusLabel(job.Status), cmdutil.OneLine(job.Name), job.ID, attempt)
-		if details.stepsMissing {
-			continue
-		}
-		for _, step := range job.Steps {
-			fmt.Fprintf(b, "    %d  %s  %s\n", step.Number, statusLabel(step.Status), cmdutil.OneLine(step.Name))
-		}
-	}
-	if details.stepsMissing {
-		b.WriteString("\nThe steps could not be read from the server.\n")
 	}
 }

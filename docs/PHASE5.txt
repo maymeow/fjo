@@ -168,7 +168,7 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
       `step`, `attempt`, `q`, `qi`), `RunLogs` (stream). Modely `ActionRunJob`
       (`steps`). Zoznam jobov `steps` nevracia, iba `GET /actions/jobs/{id}`:
       `LoadJobSteps` číta každý job zvlášť (B-65).
-- [x] `run view` rozšíriť o joby a kroky na 17. Na 15 vypísať iba zhrnutie
+- [x] `run view` rozšíriť o joby na 17 (kroky iba s `--json jobs`, B-65). Na 15 vypísať iba zhrnutie
       behu a poznámku, že joby nie sú dostupné (nie chybu). `--json jobs`
       na 15 je exit 15. `run view` nevolá `Capabilities`: beh práve prečítal,
       takže 404 z jobov môže znamenať iba chýbajúci endpoint.

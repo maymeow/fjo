@@ -769,15 +769,13 @@ is required (exit 10). `-w, --web` opens the run in a browser.
 success (failure, cancelled or skipped); a run that is still going exits with
 0 because it has no result yet. A run that does not exist exits with code 12.
 
-On Forgejo 17 the summary also lists the jobs of the run with their steps.
-Each step is shown with its number, which is what `fjo run logs --step`
-takes; `--json jobs` adds the jobs, with their steps, to the JSON output (the
-jobs are fetched only when asked for). Forgejo returns the steps one job at a
-time, so a run with many jobs needs one extra request per job. If a step
-request fails, the summary still lists the jobs and says that the steps could
-not be read; with `--json jobs` the failure is an error. On Forgejo 15 the
-summary says that jobs and steps are not available, and `--json jobs` exits
-with code 15.
+On Forgejo 17 the summary also lists the jobs of the run (status, name, job
+ID and attempt). It does not list the steps: Forgejo returns them one job at a
+time, so they cost one request per job. `fjo run jobs --json steps` shows them
+with their numbers, which is what `fjo run logs --step` takes. `--json jobs`
+adds the jobs to the JSON output, with their steps; the jobs and steps are
+fetched only when asked for. On Forgejo 15 the summary says that jobs are not
+available, and `--json jobs` exits with code 15.
 
 ### `fjo run watch [<run-id>]`
 
@@ -839,7 +837,7 @@ fjo run logs 42 --dir logs/
 
 With `--job` it prints the log of one job to stdout as it arrives; it takes
 no run ID. Every line starts with the time the runner wrote it. `--step N`
-prints only that step (the number shown by `fjo run view`; 0 is "Set up
+prints only that step (the number from `fjo run jobs --json steps`; 0 is "Set up
 job"), `--attempt N` an earlier attempt instead of the latest, and
 `-q, --grep TEXT` only the lines that contain the text (`-i, --ignore-case`
 ignores case; the server does the filtering, and it is a plain text match,
@@ -879,7 +877,7 @@ request.
 | Command | Forgejo 15 | Forgejo 17 |
 |---|---|---|
 | `workflow run`, `run list`, `run view`, `run watch` | yes | yes |
-| Jobs and steps in `run view`, `run jobs` | note in `run view`; `run jobs` exits 15 | yes |
+| Jobs in `run view`, `run jobs` | note in `run view`; `run jobs` exits 15 | yes |
 | `run logs` | exit 15 | yes |
 
 ## Workflows

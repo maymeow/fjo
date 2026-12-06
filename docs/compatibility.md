@@ -326,8 +326,8 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
   run's ID to stdout. `--json` is a switch as in gh: it reads the inputs as
   one JSON object of strings from stdin.
 - The Forgejo run object has no workflow display name or attempt number. Jobs
-  and logs need Forgejo 17: `run view` shows the jobs and steps there and a
-  note on Forgejo 15, `run jobs` and `run logs` exit with code 15 on
+  and logs need Forgejo 17: `run view` lists the jobs there (steps only with
+  `--json jobs`, or `run jobs --json steps`) and shows a note on Forgejo 15, `run jobs` and `run logs` exit with code 15 on
   Forgejo 15. Rerun, cancel, delete and artifacts also need Forgejo 17 and
   arrive in later releases.
 - gh has no `run jobs`; `gh run view --json jobs` is the equivalent and
