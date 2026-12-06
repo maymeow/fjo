@@ -960,10 +960,12 @@ Lists the artifacts of a run: name, size in bytes, whether the artifact has
 expired, when it expires and its ID. `-n, --name` asks the server for one
 name only. Without a run ID a terminal offers the ten most recent runs; a
 script must pass the ID (exit 10). A run without artifacts is reported on
-stderr. JSON fields: `archiveUrl`, `createdAt`, `databaseId`, `expired`,
-`expiresAt`, `name`, `runId`, `sizeInBytes`, `updatedAt`. A run that does not
-exist exits with code 12; on Forgejo 15 the command exits with code 15
-without sending the request.
+stderr. A run that does not exist exits with code 12; on Forgejo 15 the
+command exits with code 15 without sending the request.
+
+<!-- json-fields:ArtifactFields -->
+JSON fields: `archiveUrl`, `createdAt`, `databaseId`, `expired`, `expiresAt`,
+`name`, `runId`, `sizeInBytes`, `updatedAt`.
 
 ### `fjo run download [<run-id>]` (Forgejo 17)
 
