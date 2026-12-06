@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -129,6 +130,9 @@ func cliAssignedAPIFields(dir string) (map[string]bool, error) {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 				continue
 			}
+			if ok, err := build.Default.MatchFile(path, e.Name()); err != nil || !ok {
+				continue
+			}
 			names = append(names, filepath.Join(path, e.Name()))
 		}
 		if len(names) == 0 {
@@ -212,7 +216,19 @@ func recordTypedAssignedExpr(e ast.Expr, info *types.Info, used map[string]bool)
 	if !ok || selection.Kind() != types.FieldVal {
 		return
 	}
-	typName := apiOptionsTypeName(selection.Recv())
+	recv := selection.Recv()
+	index := selection.Index()
+	for _, i := range index[:len(index)-1] {
+		if p, ok := recv.(*types.Pointer); ok {
+			recv = p.Elem()
+		}
+		st, ok := recv.Underlying().(*types.Struct)
+		if !ok || i < 0 || i >= st.NumFields() {
+			return
+		}
+		recv = st.Field(i).Type()
+	}
+	typName := apiOptionsTypeName(recv)
 	if typName == "" {
 		return
 	}
@@ -288,8 +304,9 @@ func importPathForDir(dir string) (string, error) {
 func TestOptionsUsedDetectorFlagsUnreadField(t *testing.T) {
 	fields := map[string]string{
 		"RepoSearch.Sort":              "types.go",
-		"PullSearch.Sort":              "types.go",
+		"PullSearch.Draft":             "types.go",
 		"PullSearch.Labels":            "types.go",
+		"PullSearch.State":             "types.go",
 		"CreateReleaseOptions.Name":    "types.go",
 		"CreateReleaseOptions.TagName": "types.go",
 		"CreateRepoOptions.Name":       "types.go",
@@ -310,9 +327,12 @@ func TestOptionsUsedDetectorFlagsUnreadField(t *testing.T) {
 	want := []string{
 		"CreateIssueOptions.Title (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
 		"CreateRepoOptions.Readme (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
-		"PullSearch.Sort (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
+		"PullSearch.State (types.go) — not assigned from internal/cli; wire a flag, move to BACKLOG, or add to allowedUnusedOptionsFields with a reason",
 	}
 	if strings.Join(unused, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("unused:\n%s\nwant:\n%s\nused=%v", strings.Join(unused, "\n"), strings.Join(want, "\n"), used)
+	}
+	if !used["PullSearch.Draft"] {
+		t.Fatalf("expected embedded wrap.Draft write to credit PullSearch.Draft; used=%v", used)
 	}
 }

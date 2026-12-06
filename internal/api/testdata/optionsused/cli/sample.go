@@ -6,6 +6,10 @@ type createOptions struct {
 	payload api.CreateReleaseOptions
 }
 
+type wrap struct {
+	api.PullSearch
+}
+
 func compositesAndCopies() {
 	_ = api.RepoSearch{Sort: "updated"}
 	var search api.PullSearch
@@ -34,4 +38,8 @@ func c(p *api.EditIssueOptions) {
 func d() {
 	p := &api.EditIssueOptions{}
 	p.State = nil
+}
+
+func w(x *wrap) {
+	x.Draft = true
 }
