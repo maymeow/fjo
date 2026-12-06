@@ -128,9 +128,20 @@ func funcFingerprint(fn *ast.FuncDecl) (string, error) {
 		case *ast.SelectorExpr:
 			rewrite(x.X)
 			return
-		case *ast.KeyValueExpr:
-			rewrite(x.Key)
-			rewrite(x.Value)
+		case *ast.CompositeLit:
+			rewrite(x.Type)
+			_, isMap := x.Type.(*ast.MapType)
+			for _, elt := range x.Elts {
+				kv, ok := elt.(*ast.KeyValueExpr)
+				if !ok {
+					rewrite(elt)
+					continue
+				}
+				if isMap {
+					rewrite(kv.Key)
+				}
+				rewrite(kv.Value)
+			}
 			return
 		case *ast.Field:
 			for _, name := range x.Names {
@@ -187,6 +198,13 @@ func d(k string) map[string]int {
 func e(n string) map[string]int {
 	return map[string]int{n: 1}
 }
+type T struct{ body string }
+func f(body string) T {
+	return T{body: body}
+}
+func g(x string) T {
+	return T{body: x}
+}
 `
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "p.go", src, 0)
@@ -208,5 +226,8 @@ func e(n string) map[string]int {
 	}
 	if fp(3) != fp(4) {
 		t.Fatalf("renamed map-literal keys should share a fingerprint:\n%s\nvs\n%s", fp(3), fp(4))
+	}
+	if fp(6) != fp(7) {
+		t.Fatalf("struct field keys must not be renamed:\n%s\nvs\n%s", fp(6), fp(7))
 	}
 }
