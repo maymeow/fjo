@@ -166,6 +166,6 @@ func writeJobs(b *strings.Builder, details runDetails) {
 		if job.Attempt > 1 {
 			attempt = fmt.Sprintf(", attempt %d", job.Attempt)
 		}
-		fmt.Fprintf(b, "  %s  %s  (job %d%s)\n", statusLabel(job.Status), cmdutil.OneLine(job.Name), job.ID, attempt)
+		fmt.Fprintf(b, "  %s  %s  (job %d%s)\n", cmdutil.OneLine(statusLabel(job.Status)), cmdutil.OneLine(job.Name), job.ID, attempt)
 	}
 }
