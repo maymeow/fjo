@@ -18,8 +18,8 @@ func TestIssuePagination(t *testing.T) {
 		if r.URL.Query().Get("type") != "issues" {
 			t.Error("missing issue type")
 		}
-		if r.URL.Query().Get("mentioned_by") != "alice" {
-			t.Error("missing mention filter")
+		if r.URL.Query().Get("created_by") != "alice" {
+			t.Error("missing author filter")
 		}
 		if r.URL.Query().Get("page") == "2" {
 			fmt.Fprint(w, `[{"id":999,"number":3},{"number":4}]`)
@@ -35,7 +35,7 @@ func TestIssuePagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err := c.ListIssues(t.Context(), "org", "repo", IssueSearch{MentionedBy: "alice"}, 3)
+	items, err := c.ListIssues(t.Context(), "org", "repo", IssueSearch{Author: "alice"}, 3)
 	if err != nil || len(items) != 3 || items[2].Number != 3 || requests != 2 {
 		t.Fatalf("items %+v requests %d error %v", items, requests, err)
 	}
@@ -63,7 +63,7 @@ func TestIssueFiltersExistInPinnedSpecs(t *testing.T) {
 				params.Set(p.Name, "yes")
 			}
 		}
-		for _, name := range []string{"type", "state", "labels", "milestones", "created_by", "assigned_by", "mentioned_by", "q", "limit", "page"} {
+		for _, name := range []string{"type", "state", "labels", "milestones", "created_by", "assigned_by", "q", "limit", "page"} {
 			if params.Get(name) == "" {
 				t.Errorf("%s: missing %s", file, name)
 			}

@@ -76,7 +76,7 @@ fjo asks for one in a terminal and fails otherwise.`,
 				return err
 			}
 		}
-		text, err := readBody(ctx, f, &body)
+		text, err := cmdutil.ReadBody(ctx, f, &body)
 		if err != nil {
 			return err
 		}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
@@ -131,7 +132,7 @@ func runCreate(ctx context.Context, f *app.Factory, o createOptions, arg string)
 				WithHint("clone it manually with 'fjo repo clone " + repo.FullName + "'")
 		}
 		if f.IO.IsStderrTTY() {
-			fmt.Fprintf(f.IO.ErrOut, "✓ Cloned %s to %s\n", repo.FullName, dir)
+			fmt.Fprintf(f.IO.ErrOut, "✓ Cloned %s to %s\n", cmdutil.OneLine(repo.FullName), dir)
 		}
 	}
 	reportRepo(f, "Created repository", repo)
