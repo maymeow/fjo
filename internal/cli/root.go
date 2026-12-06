@@ -16,6 +16,7 @@ import (
 	"github.com/maymeow/fjo/internal/build"
 	apicmd "github.com/maymeow/fjo/internal/cli/api"
 	"github.com/maymeow/fjo/internal/cli/auth"
+	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/cli/issue"
 	"github.com/maymeow/fjo/internal/cli/pr"
 	"github.com/maymeow/fjo/internal/cli/release"
@@ -27,6 +28,7 @@ import (
 	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/iostreams"
 	"github.com/maymeow/fjo/internal/logging"
+	"github.com/maymeow/fjo/internal/output"
 )
 
 // Main runs fjo with the process environment and returns the exit code.
@@ -58,10 +60,10 @@ func printError(f *app.Factory, err error) {
 	if fjoerr.IsSilent(err) {
 		return
 	}
-	msg := f.Redactor.String(err.Error())
+	msg := output.Sanitize(f.Redactor.String(err.Error()))
 	fmt.Fprintf(f.IO.ErrOut, "error: %s\n", msg)
 	if hint := fjoerr.HintOf(err); hint != "" {
-		fmt.Fprintf(f.IO.ErrOut, "hint: %s\n", f.Redactor.String(hint))
+		fmt.Fprintf(f.IO.ErrOut, "hint: %s\n", output.Sanitize(f.Redactor.String(hint)))
 	}
 }
 
@@ -177,12 +179,9 @@ func setup(f *app.Factory, cmd *cobra.Command, flags globalFlags) error {
 	return nil
 }
 
-// annotationNoConfig marks commands that must work without a valid config.
-const annotationNoConfig = "fjo/no-config"
-
 func needsConfig(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {
-		if c.Annotations[annotationNoConfig] == "true" {
+		if c.Annotations[cmdutil.AnnotationNoConfig] == "true" {
 			return false
 		}
 	}

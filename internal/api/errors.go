@@ -26,6 +26,7 @@ type APIError struct {
 	RequestID  string
 }
 
+// Error formats the HTTP status, message, validation errors and request target.
 func (e *APIError) Error() string {
 	var b strings.Builder
 	msg := e.Message

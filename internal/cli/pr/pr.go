@@ -16,6 +16,7 @@ import (
 	"github.com/maymeow/fjo/internal/reporef"
 )
 
+// NewCmd returns the `fjo pr` command group.
 func NewCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{Use: "pr <command>", Short: "Work with Forgejo pull requests"}
 	cmd.AddCommand(newListCmd(f), newViewCmd(f), newDiffCmd(f), newChecksCmd(f),

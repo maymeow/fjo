@@ -12,16 +12,16 @@ import (
 )
 
 var (
-	epGetUser        = endpoint("GET", "/users/{username}")
-	epGetRepo        = endpoint("GET", "/repos/{owner}/{repo}")
-	epSearchRepo     = endpoint("GET", "/repos/search")
-	epCreateUserRepo = endpoint("POST", "/user/repos")
-	epCreateOrgRepo  = endpoint("POST", "/orgs/{org}/repos")
-	epEditRepo       = endpoint("PATCH", "/repos/{owner}/{repo}")
-	epDeleteRepo     = endpoint("DELETE", "/repos/{owner}/{repo}")
-	epForkRepo       = endpoint("POST", "/repos/{owner}/{repo}/forks")
-	epSyncFork       = endpoint("POST", "/repos/{owner}/{repo}/sync_fork")
-	epSyncForkBranch = endpoint("POST", "/repos/{owner}/{repo}/sync_fork/{branch}")
+	epGetUser        = endpoint(http.MethodGet, "/users/{username}")
+	epGetRepo        = endpoint(http.MethodGet, "/repos/{owner}/{repo}")
+	epSearchRepo     = endpoint(http.MethodGet, "/repos/search")
+	epCreateUserRepo = endpoint(http.MethodPost, "/user/repos")
+	epCreateOrgRepo  = endpoint(http.MethodPost, "/orgs/{org}/repos")
+	epEditRepo       = endpoint(http.MethodPatch, "/repos/{owner}/{repo}")
+	epDeleteRepo     = endpoint(http.MethodDelete, "/repos/{owner}/{repo}")
+	epForkRepo       = endpoint(http.MethodPost, "/repos/{owner}/{repo}/forks")
+	epSyncFork       = endpoint(http.MethodPost, "/repos/{owner}/{repo}/sync_fork")
+	epSyncForkBranch = endpoint(http.MethodPost, "/repos/{owner}/{repo}/sync_fork/{branch}")
 )
 
 // CreateRepoOptions is the body of POST /user/repos and /orgs/{org}/repos
@@ -35,7 +35,6 @@ type CreateRepoOptions struct {
 	DefaultBranch string `json:"default_branch,omitempty"`
 	Gitignores    string `json:"gitignores,omitempty"`
 	License       string `json:"license,omitempty"`
-	Readme        string `json:"readme,omitempty"`
 }
 
 // EditRepoOptions is the body of PATCH /repos/{owner}/{repo}
@@ -96,7 +95,7 @@ type Repository struct {
 // GetUser returns a user or organization by name (GET /users/{username}).
 func (c *Client) GetUser(ctx context.Context, name string) (*User, error) {
 	var u User
-	if err := c.JSON(ctx, http.MethodGet, epGetUser.Expand(name), nil, &u); err != nil {
+	if err := c.JSON(ctx, epGetUser.Method, epGetUser.Expand(name), nil, &u); err != nil {
 		return nil, err
 	}
 	return &u, nil
@@ -105,7 +104,7 @@ func (c *Client) GetUser(ctx context.Context, name string) (*User, error) {
 // GetRepository returns one repository.
 func (c *Client) GetRepository(ctx context.Context, owner, name string) (*Repository, error) {
 	var r Repository
-	if err := c.JSON(ctx, http.MethodGet, epGetRepo.Expand(owner, name), nil, &r); err != nil {
+	if err := c.JSON(ctx, epGetRepo.Method, epGetRepo.Expand(owner, name), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -114,12 +113,14 @@ func (c *Client) GetRepository(ctx context.Context, owner, name string) (*Reposi
 // CreateRepository creates a repository for the authenticated user (owner
 // empty) or an organization (non-empty owner).
 func (c *Client) CreateRepository(ctx context.Context, owner string, opt CreateRepoOptions) (*Repository, error) {
-	path := epCreateUserRepo.Expand()
+	ep := epCreateUserRepo
+	path := ep.Expand()
 	if owner != "" {
-		path = epCreateOrgRepo.Expand(owner)
+		ep = epCreateOrgRepo
+		path = ep.Expand(owner)
 	}
 	var r Repository
-	if err := c.JSON(ctx, http.MethodPost, path, opt, &r); err != nil {
+	if err := c.JSON(ctx, ep.Method, path, opt, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -128,7 +129,7 @@ func (c *Client) CreateRepository(ctx context.Context, owner string, opt CreateR
 // EditRepository updates repository properties. Only fields set in opt change.
 func (c *Client) EditRepository(ctx context.Context, owner, name string, opt EditRepoOptions) (*Repository, error) {
 	var r Repository
-	if err := c.JSON(ctx, http.MethodPatch, epEditRepo.Expand(owner, name), opt, &r); err != nil {
+	if err := c.JSON(ctx, epEditRepo.Method, epEditRepo.Expand(owner, name), opt, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -136,7 +137,7 @@ func (c *Client) EditRepository(ctx context.Context, owner, name string, opt Edi
 
 // DeleteRepository deletes a repository.
 func (c *Client) DeleteRepository(ctx context.Context, owner, name string) error {
-	err := c.JSON(ctx, http.MethodDelete, epDeleteRepo.Expand(owner, name), nil, nil)
+	err := c.JSON(ctx, epDeleteRepo.Method, epDeleteRepo.Expand(owner, name), nil, nil)
 	return err
 }
 
@@ -144,7 +145,7 @@ func (c *Client) DeleteRepository(ctx context.Context, owner, name string) error
 // the given organization.
 func (c *Client) ForkRepository(ctx context.Context, owner, name string, opt ForkRepoOptions) (*Repository, error) {
 	var r Repository
-	if err := c.JSON(ctx, http.MethodPost, epForkRepo.Expand(owner, name), opt, &r); err != nil {
+	if err := c.JSON(ctx, epForkRepo.Method, epForkRepo.Expand(owner, name), opt, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -153,11 +154,13 @@ func (c *Client) ForkRepository(ctx context.Context, owner, name string, opt For
 // SyncFork syncs a fork's default branch (branch empty) or one branch with its
 // upstream base branch.
 func (c *Client) SyncFork(ctx context.Context, owner, name, branch string) error {
-	path := epSyncFork.Expand(owner, name)
+	ep := epSyncFork
+	path := ep.Expand(owner, name)
 	if branch != "" {
-		path = epSyncForkBranch.Expand(owner, name, branch)
+		ep = epSyncForkBranch
+		path = ep.Expand(owner, name, branch)
 	}
-	err := c.JSON(ctx, http.MethodPost, path, nil, nil)
+	err := c.JSON(ctx, ep.Method, path, nil, nil)
 	return err
 }
 

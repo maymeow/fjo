@@ -339,3 +339,20 @@ func TestViewMissingRunIsNotFound(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestViewSanitizesUnknownStatus(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/repos/org/project/actions/runs/7/jobs" {
+			io.WriteString(w, "[]")
+			return
+		}
+		io.WriteString(w, `{"id":7,"index_in_repo":7,"title":"Fix","status":"custom\u001b[31mstatus","workflow_id":"ci.yml","event":"push","prettyref":"main","commit_sha":"0123","html_url":"https://forge.example/org/project/actions/runs/7","trigger_user":{"login":"alice"}}`)
+	}
+	got := run(t, handler, true, "view", "7")
+	if got.code != 0 {
+		t.Fatalf("%+v", got)
+	}
+	if strings.ContainsRune(got.stdout, '\x1b') || !strings.Contains(got.stdout, "custom^[[31mstatus") {
+		t.Fatalf("escape sequence leaked in run view: %q", got.stdout)
+	}
+}

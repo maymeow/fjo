@@ -122,7 +122,7 @@ func exitStatusError(enabled bool, status string) error {
 func printRun(w io.Writer, details runDetails, now time.Time) error {
 	r := details.run
 	var text strings.Builder
-	fmt.Fprintf(&text, "%s  %s\n", statusLabel(r.Status), cmdutil.OneLine(r.Title))
+	fmt.Fprintf(&text, "%s  %s\n", cmdutil.OneLine(statusLabel(r.Status)), cmdutil.OneLine(r.Title))
 	writeField(&text, "Workflow", r.WorkflowID)
 	writeField(&text, "Event", r.EventName())
 	writeField(&text, "Ref", r.PrettyRef)
@@ -165,6 +165,6 @@ func writeJobs(b *strings.Builder, details runDetails) {
 		if job.Attempt > 1 {
 			attempt = fmt.Sprintf(", attempt %d", job.Attempt)
 		}
-		fmt.Fprintf(b, "  %s  %s  (job %d%s)\n", statusLabel(job.Status), cmdutil.OneLine(job.Name), job.ID, attempt)
+		fmt.Fprintf(b, "  %s  %s  (job %d%s)\n", cmdutil.OneLine(statusLabel(job.Status)), cmdutil.OneLine(job.Name), job.ID, attempt)
 	}
 }

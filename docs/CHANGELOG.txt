@@ -10,6 +10,75 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-06 — Document and enforce JSON field catalogs in commands.md
+Phase: gardening
+Spec:  IMPLEMENTATION §14; AGENTS.md documentation rules
+
+Fixed:
+- Listed the full `--json` field catalogs for `pr` / `pr checks`,
+  `release`, and `run` in `docs/commands.md` (repo and issue were already
+  complete; the later schemas only showed a few example fields).
+- `TestJSONFieldsDocumented` fails when any name in `output.*Fields` is
+  missing from its `<!-- json-fields:Name -->` catalog paragraph in
+  `docs/commands.md` (each field must appear in backticks in that section).
+  `TestJSONFieldsCatalogTableComplete` fails when a new `*Fields` var is
+  not wired into the catalog table.
+
+---
+
+## 2026-12-06 — Drop unused API options fields; enforce CLI wiring
+Phase: gardening
+Spec:  review pattern from Phase 3c / PR #38
+
+Fixed:
+- Removed unused API option fields with no CLI assignment:
+  `CreateRepoOptions.Readme` (`--initialize` maps to `auto_init`),
+  `IssueSearch.MentionedBy` (no `--mention` flag), and
+  `EditReleaseOptions.HideArchiveLinks` (flag exists only on
+  `release create`). Same class as Phase 3c unused `PullSearch` fields
+  and the PR #38 `RunNumber` field.
+- `TestAPIOptionsFieldsUsedByCLI` fails when an exported `*Options` /
+  `*Search` field (except client `Options`) is never assigned from
+  `internal/cli`, keyed as `Type.Field` (composites, nested
+  `opts.payload.Field` flag bindings, and local copies).
+
+---
+
+## 2026-12-06 — Enforce http.Method* in the endpoint registry
+Phase: gardening
+Spec:  IMPLEMENTATION §9.1; AGENTS.md usestdlibvars rule
+
+Fixed:
+- `endpoint()` / `endpointSince()` registrations in `endpoints.go` and
+  `repos.go` used string literals (`"GET"`), while Phase 3d `pull_write.go`
+  already used `http.Method*`. All registry entries now use the stdlib
+  constants.
+- `TestEndpointRegistryUsesStdlibMethods` fails when a new registration
+  passes a string literal method (usestdlibvars does not see these helpers).
+
+---
+
+## 2026-12-06 — Enforce Endpoint.Method at JSON/NewRequest call sites
+Phase: gardening
+Spec:  IMPLEMENTATION §9.1 (endpoint registry)
+
+Fixed:
+- Call sites in `issues`, `pulls`, `repos` and `users` restated the HTTP
+  method as a string literal or `http.Method*` beside `ep.Expand`, while
+  later packages (`release_write`, `pull_write`, `actions`,
+  `release_assets`) already used `ep.Method`. All endpoint-backed calls now
+  take `ep.Method`.
+- `TestJSONUsesEndpointMethod` and `TestEndpointMethodDetectorFlagsLiteral`
+  (`internal/api/endpoint_method_test.go`) fail when a restated method sits
+  beside `Endpoint.Expand` (including via a local assigned from Expand).
+
+Notes / next steps:
+- Dynamic paths (pagination `next` links, swagger fetch, conditional create
+  paths once the Endpoint variable is chosen) may still use
+  `http.MethodGet` / free-form methods when no Expand is involved.
+
+---
+
 ## 2026-12-06 — Phase 5d: run rerun, run cancel, run delete
 Phase: 5d (v0.3.0 in progress)
 Spec:  §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9
