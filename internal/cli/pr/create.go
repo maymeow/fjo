@@ -107,7 +107,7 @@ func createPull(ctx context.Context, f *app.Factory, opts *createOptions) error 
 	if err != nil {
 		return err
 	}
-	reviewers, err := userLogins(ctx, client, opts.reviewers)
+	reviewers, err := cmdutil.ResolveUserLogins(ctx, client, opts.reviewers)
 	if err != nil {
 		return err
 	}
@@ -307,7 +307,7 @@ func createPayload(ctx context.Context, f *app.Factory, target pullTarget, opts 
 		payload.Title = "WIP: " + readyTitle(payload.Title)
 	}
 	if opts.body.Provided() {
-		body, err := readBody(ctx, f, &opts.body)
+		body, err := cmdutil.ReadBody(ctx, f, &opts.body)
 		if err != nil {
 			return payload, err
 		}
@@ -318,12 +318,12 @@ func createPayload(ctx context.Context, f *app.Factory, target pullTarget, opts 
 	if err != nil {
 		return payload, err
 	}
-	payload.Assignees, err = userLogins(ctx, target.client, opts.assignees)
+	payload.Assignees, err = cmdutil.ResolveUserLogins(ctx, target.client, opts.assignees)
 	if err != nil {
 		return payload, err
 	}
 	if opts.milestone != "" {
-		payload.Milestone, err = findMilestone(ctx, target, opts.milestone)
+		payload.Milestone, err = cmdutil.ResolveMilestoneID(ctx, target.client, target.repo, opts.milestone)
 	}
 	return payload, err
 }

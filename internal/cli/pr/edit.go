@@ -89,14 +89,14 @@ func applyEdit(ctx context.Context, f *app.Factory, target pullTarget, current *
 	owner, repo := target.repo.Owner, target.repo.Name
 	c := target.client
 	if opts.body.Provided() {
-		body, err := readBody(ctx, f, &opts.body)
+		body, err := cmdutil.ReadBody(ctx, f, &opts.body)
 		if err != nil {
 			return err
 		}
 		payload.Body = &body
 	}
 	if opts.milestone != "" {
-		id, err := findMilestone(ctx, target, opts.milestone)
+		id, err := cmdutil.ResolveMilestoneID(ctx, c, target.repo, opts.milestone)
 		if err != nil {
 			return err
 		}
@@ -155,11 +155,11 @@ func applyEdit(ctx context.Context, f *app.Factory, target pullTarget, current *
 }
 
 func resolveUserChanges(ctx context.Context, c *api.Client, add, remove []string) ([]string, []string, error) {
-	add, err := userLogins(ctx, c, add)
+	add, err := cmdutil.ResolveUserLogins(ctx, c, add)
 	if err != nil {
 		return nil, nil, err
 	}
-	remove, err = userLogins(ctx, c, remove)
+	remove, err = cmdutil.ResolveUserLogins(ctx, c, remove)
 	if err != nil {
 		return nil, nil, err
 	}

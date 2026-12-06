@@ -77,11 +77,7 @@ func runView(ctx context.Context, f *app.Factory, o viewOptions, args []string) 
 		return err
 	}
 	if o.json.Changed() {
-		return o.json.Write(ctx, f.IO.Out, output.NewRepository(repo), output.WriteOptions{
-			TTY:   f.IO.IsStdoutTTY(),
-			Color: f.IO.ColorEnabled(),
-			Width: f.IO.TerminalWidth(),
-		})
+		return o.json.Write(ctx, f.IO.Out, output.NewRepository(repo), cmdutil.JSONOptions(f))
 	}
 	tty := f.IO.IsStdoutTTY()
 	safe := sanitizeRepo(repo)
@@ -93,8 +89,7 @@ func runView(ctx context.Context, f *app.Factory, o viewOptions, args []string) 
 		}
 		return nil
 	}
-	pager := output.ResolvePager(f.Getenv, configPager(f))
-	return pager.Run(ctx, f.IO.Out, f.IO.ErrOut, output.PagerOptions{Disabled: o.noPager}, write)
+	return cmdutil.Page(ctx, f, o.noPager, write)
 }
 
 func visibility(r *api.Repository) string {

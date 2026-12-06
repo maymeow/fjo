@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/printer"
@@ -39,18 +40,15 @@ func TestNoDuplicateFunctions(t *testing.T) {
 			if allowedDuplicates[name] {
 				continue
 			}
-			var b bytes.Buffer
-			if err := printer.Fprint(&b, token.NewFileSet(), fn.Type); err != nil {
-				return err
-			}
-			if err := printer.Fprint(&b, token.NewFileSet(), fn.Body); err != nil {
+			fingerprint, err := funcFingerprint(fn)
+			if err != nil {
 				return err
 			}
 			rel, err := filepath.Rel(root, path)
 			if err != nil {
 				return err
 			}
-			bodies[b.String()] = append(bodies[b.String()], name+" ("+filepath.ToSlash(rel)+")")
+			bodies[fingerprint] = append(bodies[fingerprint], name+" ("+filepath.ToSlash(rel)+")")
 		}
 		return nil
 	})
@@ -63,5 +61,142 @@ func TestNoDuplicateFunctions(t *testing.T) {
 			t.Errorf("identical functions: %s\nmove the shared helper to internal/cli/cmdutil (commands) or internal/output (formatting), or add it to allowedDuplicates with a reason",
 				strings.Join(sites, ", "))
 		}
+	}
+}
+
+// funcFingerprint returns a gofmt-printed signature and body with parameter,
+// result and locally declared identifier names alpha-normalized so renaming
+// local variables cannot hide a duplicated helper.
+func funcFingerprint(fn *ast.FuncDecl) (string, error) {
+	locals := map[string]string{}
+	bind := func(id *ast.Ident) {
+		if id == nil || id.Name == "_" {
+			return
+		}
+		if _, ok := locals[id.Name]; !ok {
+			locals[id.Name] = fmt.Sprintf("_v%d", len(locals))
+		}
+	}
+	bindFields := func(fl *ast.FieldList) {
+		if fl == nil {
+			return
+		}
+		for _, field := range fl.List {
+			for _, name := range field.Names {
+				bind(name)
+			}
+		}
+	}
+	bindFields(fn.Type.Params)
+	bindFields(fn.Type.Results)
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			if x.Tok == token.DEFINE {
+				for _, lhs := range x.Lhs {
+					if id, ok := lhs.(*ast.Ident); ok {
+						bind(id)
+					}
+				}
+			}
+		case *ast.ValueSpec:
+			for _, name := range x.Names {
+				bind(name)
+			}
+		case *ast.RangeStmt:
+			if x.Tok == token.DEFINE {
+				if id, ok := x.Key.(*ast.Ident); ok {
+					bind(id)
+				}
+				if id, ok := x.Value.(*ast.Ident); ok {
+					bind(id)
+				}
+			}
+		case *ast.FuncLit:
+			bindFields(x.Type.Params)
+			bindFields(x.Type.Results)
+		}
+		return true
+	})
+
+	var rewrite func(n ast.Node)
+	rewrite = func(n ast.Node) {
+		if n == nil {
+			return
+		}
+		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			rewrite(x.X)
+			return
+		case *ast.KeyValueExpr:
+			rewrite(x.Value)
+			return
+		case *ast.Field:
+			for _, name := range x.Names {
+				if mapped, ok := locals[name.Name]; ok {
+					name.Name = mapped
+				}
+			}
+			rewrite(x.Type)
+			return
+		case *ast.Ident:
+			if mapped, ok := locals[x.Name]; ok {
+				x.Name = mapped
+			}
+			return
+		}
+		ast.Inspect(n, func(child ast.Node) bool {
+			if child == nil || child == n {
+				return true
+			}
+			rewrite(child)
+			return false
+		})
+	}
+	rewrite(fn.Type)
+	rewrite(fn.Body)
+
+	var b bytes.Buffer
+	if err := printer.Fprint(&b, token.NewFileSet(), fn.Type); err != nil {
+		return "", err
+	}
+	if err := printer.Fprint(&b, token.NewFileSet(), fn.Body); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+func TestFuncFingerprintNormalizesLocals(t *testing.T) {
+	const src = `package p
+func a(x int) int {
+	val := x + 1
+	return val
+}
+func b(y int) int {
+	out := y + 1
+	return out
+}
+func c(y int) int {
+	out := y + 2
+	return out
+}
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp := func(i int) string {
+		s, err := funcFingerprint(file.Decls[i].(*ast.FuncDecl))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	if fp(0) != fp(1) {
+		t.Fatalf("renamed locals should share a fingerprint:\n%s\nvs\n%s", fp(0), fp(1))
+	}
+	if fp(0) == fp(2) {
+		t.Fatalf("different bodies must not share a fingerprint")
 	}
 }

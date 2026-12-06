@@ -31,9 +31,10 @@ Instructions for AI coding agents working on `fjo`.
 
 ## Shared helpers
 
-- Helpers used by more than one command package live in `internal/cli/cmdutil` (`AddRepoFlag`, `JSONOptions`, `TableOptions`, `Page`, `OpenBrowser`, `OneLine`, ...); formatting helpers live in `internal/output`. Check both before writing a new helper.
+- Helpers used by more than one command package live in `internal/cli/cmdutil` (`AddRepoFlag`, `JSONOptions`, `TableOptions`, `Page`, `OpenBrowser`, `OneLine`, `ReadBody`, `ResolveMilestoneID`, `ResolveUserLogins`, ...); formatting helpers live in `internal/output`. Check both before writing a new helper.
 - Do not create a new command package by copying an existing one. Start from the shared helpers and add only what is specific to the new commands.
-- `TestNoDuplicateFunctions` (`internal/cli/duplicates_test.go`) fails when two functions in `internal/` have identical bodies. Move the helper to a shared package instead. Only when the functions must stay separate, add them to `allowedDuplicates` with a comment giving the reason.
+- `forbidigo` rejects direct `output.WriteOptions`, `output.TableOptions`, `output.ResolvePager`, and `os.{Stdout,Stderr,Stdin,Getenv,LookupEnv}` use in command packages outside `cmdutil`.
+- `TestNoDuplicateFunctions` (`internal/cli/duplicates_test.go`) fails when two functions in `internal/` have identical bodies (ignoring local variable and parameter names). Move the helper to a shared package instead. Only when the functions must stay separate, add them to `allowedDuplicates` with a comment giving the reason.
 
 ## Writing output and data
 

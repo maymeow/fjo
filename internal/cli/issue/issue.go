@@ -10,7 +10,6 @@ import (
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/fjoerr"
-	"github.com/maymeow/fjo/internal/output"
 	"github.com/maymeow/fjo/internal/reporef"
 	"github.com/spf13/cobra"
 )
@@ -89,46 +88,4 @@ func webURL(f *app.Factory, ref reporef.Ref, path string) string {
 		}
 	}
 	return base + "/" + url.PathEscape(ref.Owner) + "/" + url.PathEscape(ref.Name) + "/" + path
-}
-func bodyRead(ctx context.Context, f *app.Factory, o *output.BodyOptions) (string, error) {
-	cfg, err := f.Config()
-	if err != nil {
-		return "", err
-	}
-	return o.Read(ctx, output.BodyContext{Stdin: f.IO.In, Getenv: f.Getenv, ConfigEditor: cfg.Defaults.Editor, CanPrompt: f.IO.CanPrompt()})
-}
-func milestoneID(ctx context.Context, c *api.Client, ref reporef.Ref, name string) (int64, error) {
-	items, err := c.ListMilestones(ctx, ref.Owner, ref.Name)
-	if err != nil {
-		return 0, err
-	}
-	// Match names first, as the issue-list API does, then fall back to IDs.
-	for _, m := range items {
-		if m.Title == name {
-			return m.ID, nil
-		}
-	}
-	for _, m := range items {
-		if strconv.FormatInt(m.ID, 10) == name {
-			return m.ID, nil
-		}
-	}
-	return 0, fjoerr.New(fjoerr.KindNotFound, "milestone %q not found in %s", name, ref.FullName())
-}
-func resolveUsers(ctx context.Context, c *api.Client, names []string) ([]string, error) {
-	out := make([]string, 0, len(names))
-	for _, name := range names {
-		if name == "@me" {
-			u, err := c.CurrentUser(ctx)
-			if err != nil {
-				return nil, err
-			}
-			name = u.Login
-		}
-		if strings.TrimSpace(name) == "" {
-			return nil, fjoerr.Usage("assignee cannot be empty")
-		}
-		out = append(out, name)
-	}
-	return out, nil
 }
