@@ -64,7 +64,7 @@ func jsonFieldsSection(docs, catalog string) (string, bool) {
 	}
 	rest := docs[start+len(marker):]
 	end := len(rest)
-	for _, sep := range []string{"\n<!-- json-fields:", "\n### ", "\n## "} {
+	for _, sep := range []string{"\n\n", "\n<!-- json-fields:", "\n### ", "\n## "} {
 		if i := strings.Index(rest, sep); i >= 0 && i < end {
 			end = i
 		}
@@ -83,14 +83,14 @@ func missingFields(text string, fields []string) []string {
 }
 
 func TestJSONFieldsDocumentedDetectorFlagsGap(t *testing.T) {
-	docs := "<!-- json-fields:RunFields -->\nJSON fields: `number`, `title`.\n\n## Next\n<!-- json-fields:IssueFields -->\nJSON fields: `state`.\n"
+	docs := "<!-- json-fields:RunFields -->\nJSON fields: `number`, `title`.\n\nOther: `state`.\n\n## Next\n<!-- json-fields:IssueFields -->\nJSON fields: `state`.\n"
 	section, ok := jsonFieldsSection(docs, "RunFields")
 	if !ok {
 		t.Fatal("expected RunFields section")
 	}
 	got := missingFields(section, []string{"number", "title", "state", "status"})
 	if strings.Join(got, ",") != "state,status" {
-		t.Fatalf("want [state status] isolated to RunFields catalog, got %v", got)
+		t.Fatalf("want [state status] isolated to RunFields catalog paragraph, got %v\nsection=%q", got, section)
 	}
 }
 
