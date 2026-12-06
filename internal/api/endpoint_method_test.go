@@ -102,12 +102,14 @@ func pathEndpoint(pathArg ast.Expr, expanded map[string]string) (string, bool) {
 	if ep, ok := endpointExpandIn(pathArg); ok {
 		return ep, true
 	}
-	id, ok := pathArg.(*ast.Ident)
-	if !ok {
-		return "", false
-	}
-	ep, ok := expanded[id.Name]
-	return ep, ok
+	var ep string
+	ast.Inspect(pathArg, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && ep == "" {
+			ep = expanded[id.Name]
+		}
+		return ep == ""
+	})
+	return ep, ep != ""
 }
 
 func methodOf(e ast.Expr, epName string) bool {
@@ -153,8 +155,11 @@ func bad(c *Client) {
 	_ = c.JSON(nil, http.MethodPost, epCreateIssue.Expand("a", "b"), nil, nil)
 	path := epCreateUserRepo.Expand()
 	_ = c.JSON(nil, http.MethodPost, path, nil, nil)
+	listPath := epListRuns.Expand("a", "b")
+	_ = c.JSON(nil, http.MethodGet, listPath+"?limit=1", nil, nil)
 	_ = c.JSON(nil, epGetIssue.Method, epDeleteIssue.Expand("a", "b", "1"), nil, nil)
 	_ = c.JSON(nil, epGetIssue.Method, epGetIssue.Expand("a", "b", "1"), nil, nil)
+	_ = c.JSON(nil, epListRuns.Method, listPath+"?limit=1", nil, nil)
 	_ = c.NewRequest(nil, http.MethodGet, next, nil)
 }
 `
@@ -171,8 +176,8 @@ func bad(c *Client) {
 		}
 		got = append(got, findRestatedMethods(fset, "sample.go", fn)...)
 	}
-	if len(got) != 4 {
-		t.Fatalf("want 4 violations, got %d:\n%s", len(got), strings.Join(got, "\n"))
+	if len(got) != 5 {
+		t.Fatalf("want 5 violations, got %d:\n%s", len(got), strings.Join(got, "\n"))
 	}
 	for _, v := range got {
 		if !strings.Contains(v, "method must be") {
