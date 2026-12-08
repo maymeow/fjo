@@ -983,15 +983,18 @@ Existing files are not overwritten (exit 13) unless `--clobber` is given;
 offers the ten most recent runs; a script must pass the ID (exit 10).
 
 Each archive is streamed to a temporary file in the target directory and
-gets its final name only when the transfer is complete and its size matches
-the `size_in_bytes` the server reported, so an interrupted download leaves no
-partial file. An artifact that has expired is a clear error (exit 13), and so
-is a server rejection of the download. Artifact names come from the server
-and are validated like release asset names: a name with a path, a reserved
-Windows name and similar are refused. A run or artifact that does not exist
-exits with code 12; on Forgejo 15 the command exits with code 15 without
-sending the request. The token is sent only to the Forgejo instance, also when
-the download redirects to the artifact storage on another host.
+gets its final name only when the transfer is complete (matching the response
+`Content-Length` when present), so an interrupted download leaves no partial
+file. Target names and existing files are checked before any transfer starts.
+Without `-n/--name`, expired artifacts are skipped (matching `gh run download`),
+failing with exit 13 only when every artifact of the run has expired; requesting
+an expired artifact explicitly with `-n` exits 13 before downloading anything.
+Artifact names come from the server and are validated like release asset names:
+a name with a path, a reserved Windows name and similar are refused. A run or
+artifact that does not exist exits with code 12; on Forgejo 15 the command exits
+with code 15 without sending the request. The token is sent only to the Forgejo
+instance, also when the download redirects to the artifact storage on another
+host.
 
 ### What works on Forgejo 15 and 17
 

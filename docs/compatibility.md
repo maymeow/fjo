@@ -359,7 +359,9 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 - `run artifacts` replaces `gh run download --list`-style inspection of
   artifacts; `run download` is `gh run download`. Forgejo delivers each
   artifact as its own ZIP (`<name>.zip`), while gh unpacks or names them
-  differently. An expired artifact cannot be downloaded: fjo refuses it
-  before the request (exit 13), because the server deletes expired archives.
+  differently. Without `-n/--name`, expired artifacts are skipped like gh
+  (failing with exit 13 only if all artifacts of the run have expired); an
+  explicitly requested expired artifact is refused before the request (exit 13),
+  because the server deletes expired archives.
   Artifact names come from the server and are validated like release asset
   names. Artifacts need Forgejo 17; on Forgejo 15 both commands exit 15.

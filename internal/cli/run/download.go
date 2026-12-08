@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"runtime"
 
 	"github.com/spf13/cobra"
@@ -71,24 +72,30 @@ func newDownloadCmd(f *app.Factory) *cobra.Command {
 			return err
 		}
 		existing := cmdutil.ExistingFromFlags(o.clobber, o.skipExisting)
-		for _, a := range selected {
-			if err := downloadArtifact(ctx, f, client, ref, a, o.dir, existing); err != nil {
-				return err
-			}
-		}
-		return nil
+		return downloadArtifacts(ctx, f, client, ref, selected, o.dir, existing)
 	}
 	return cmd
 }
 
-// selectArtifacts narrows the artifact list to the requested names. An
-// unknown name is "not found", not a silent skip.
+// selectArtifacts narrows the artifact list to the requested names. Without
+// -n/--name expired artifacts are skipped (matching gh run download), unless
+// every artifact of the run has expired. An explicitly requested expired or
+// unknown artifact is an error before anything is downloaded.
 func selectArtifacts(artifacts []api.ActionArtifact, names []string, id int64, ref reporef.Ref) ([]api.ActionArtifact, error) {
 	if len(artifacts) == 0 {
 		return nil, fjoerr.New(fjoerr.KindNotFound, "run %d in %s has no artifacts", id, ref.FullName())
 	}
 	if len(names) == 0 {
-		return artifacts, nil
+		active := make([]api.ActionArtifact, 0, len(artifacts))
+		for _, a := range artifacts {
+			if !a.Expired {
+				active = append(active, a)
+			}
+		}
+		if len(active) == 0 {
+			return nil, fjoerr.New(fjoerr.KindConflict, "all artifacts of run %d in %s have expired", id, ref.FullName())
+		}
+		return active, nil
 	}
 	byName := make(map[string]api.ActionArtifact, len(artifacts))
 	for _, a := range artifacts {
@@ -100,30 +107,53 @@ func selectArtifacts(artifacts []api.ActionArtifact, names []string, id int64, r
 		if !ok {
 			return nil, fjoerr.New(fjoerr.KindNotFound, "run %d in %s has no artifact named %q", id, ref.FullName(), name)
 		}
+		if a.Expired {
+			return nil, fjoerr.New(fjoerr.KindConflict, "artifact %q of run %d in %s has expired", a.Name, a.RunID, ref.FullName())
+		}
 		selected = append(selected, a)
 	}
 	return selected, nil
 }
 
-// downloadArtifact streams one artifact's ZIP into dir under <name>.zip. The
-// archive name comes from the server and is validated like a release asset
-// name; the byte count is checked against size_in_bytes before the file gets
-// its final name, so an interrupted or short transfer leaves nothing behind.
-func downloadArtifact(ctx context.Context, f *app.Factory, client *api.Client, ref reporef.Ref, a api.ActionArtifact, dir string, existing cmdutil.ExistingFile) error {
-	if a.Expired {
-		return fjoerr.New(fjoerr.KindConflict, "artifact %q of run %d in %s has expired", a.Name, a.RunID, ref.FullName())
+// downloadArtifacts validates every target file name and checks existing files
+// before starting any transfer so a multi-artifact download never fails
+// halfway with earlier files already written.
+func downloadArtifacts(ctx context.Context, f *app.Factory, client *api.Client, ref reporef.Ref, selected []api.ActionArtifact, dir string, existing cmdutil.ExistingFile) (err error) {
+	fileNames := make([]string, len(selected))
+	for i, a := range selected {
+		fileName := a.Name + ".zip"
+		if err := cmdutil.SafeFileName(fileName, runtime.GOOS == "windows"); err != nil {
+			return err
+		}
+		fileNames[i] = fileName
 	}
-	fileName := a.Name + ".zip"
-	if err := cmdutil.SafeFileName(fileName, runtime.GOOS == "windows"); err != nil {
+	root, err := cmdutil.OpenSaveRoot(dir)
+	if err != nil {
 		return err
 	}
-	body, err := client.ArtifactZip(ctx, ref.Owner, ref.Name, a.ID)
+	defer func() { err = fjoerr.JoinCleanup(err, root.Close()) }()
+	if err := cmdutil.CheckTargets(root, fileNames, existing); err != nil {
+		return err
+	}
+	for i, a := range selected {
+		if err := downloadArtifact(ctx, f, client, ref, root, a, fileNames[i], existing); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// downloadArtifact streams one artifact's ZIP into root under fileName. The
+// byte count is checked against the response Content-Length when known, so an
+// interrupted or short transfer leaves nothing behind.
+func downloadArtifact(ctx context.Context, f *app.Factory, client *api.Client, ref reporef.Ref, root *os.Root, a api.ActionArtifact, fileName string, existing cmdutil.ExistingFile) (err error) {
+	body, contentLength, err := client.ArtifactZip(ctx, ref.Owner, ref.Name, a.ID)
 	if err != nil {
 		return artifactDownloadError(err, a, ref)
 	}
 	defer func() { err = fjoerr.JoinCleanup(err, body.Close()) }()
-	saved, err := cmdutil.SaveFile(dir, fileName, existing, func(w io.Writer) error {
-		return copyArtifact(ctx, w, body, a)
+	saved, err := cmdutil.SaveFileIn(root, fileName, existing, func(w io.Writer) error {
+		return copyArtifact(ctx, w, body, contentLength, a)
 	})
 	if err != nil {
 		return artifactDownloadError(err, a, ref)
@@ -138,7 +168,7 @@ func downloadArtifact(ctx context.Context, f *app.Factory, client *api.Client, r
 	return err
 }
 
-func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, a api.ActionArtifact) error {
+func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, contentLength int64, a api.ActionArtifact) error {
 	out := cmdutil.NewErrWriter(w)
 	written, err := io.Copy(out, body)
 	switch {
@@ -148,8 +178,8 @@ func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, a api.Action
 		return ctx.Err()
 	case err != nil:
 		return fjoerr.Wrap(fjoerr.KindUnavailable, err, "download artifact %q", output.Sanitize(a.Name))
-	case a.SizeInBytes >= 0 && written != a.SizeInBytes:
-		return fjoerr.New(fjoerr.KindGeneral, "download of artifact %q is incomplete: got %d of %d bytes", output.Sanitize(a.Name), written, a.SizeInBytes)
+	case contentLength >= 0 && written != contentLength:
+		return fjoerr.New(fjoerr.KindGeneral, "download of artifact %q is incomplete: got %d of %d bytes", output.Sanitize(a.Name), written, contentLength)
 	}
 	return nil
 }

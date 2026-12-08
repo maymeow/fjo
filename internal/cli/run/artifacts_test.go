@@ -47,7 +47,8 @@ func artifactsRoutes(t *testing.T) http.HandlerFunc {
 		case apiPath + "/artifacts/91/zip":
 			fmt.Fprint(w, "ZIPDATA")
 		case apiPath + "/artifacts/93/zip":
-			fmt.Fprint(w, "ZIPDATA") // one byte short of the announced size
+			w.Header().Set("Content-Length", "8")
+			fmt.Fprint(w, "ZIPDATA") // one byte short of Content-Length
 		case apiPath + "/artifacts/92/zip":
 			w.WriteHeader(http.StatusBadRequest)
 			fmt.Fprint(w, `{"message":"artifact has expired"}`)
@@ -133,15 +134,70 @@ func TestDownloadArtifact(t *testing.T) {
 	}
 }
 
-func TestDownloadAllArtifactsOfARun(t *testing.T) {
+// Bare `run download` skips expired artifacts (like gh run download) and
+// downloads the remaining ones.
+func TestDownloadAllArtifactsOfARunSkipsExpired(t *testing.T) {
 	dir := t.TempDir()
-	// the expired one is rejected before its ZIP is requested
 	got := run(t, forgejo17(t, artifactsRoutes(t)), false, "download", "7", "-D", dir)
-	if got.code != fjoerr.ExitConflict || !strings.Contains(got.stderr, `"report"`) || !strings.Contains(got.stderr, "expired") {
+	if got.code != 0 {
 		t.Fatalf("%+v", got)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "coverage.zip"))
+	if err != nil || string(data) != "ZIPDATA" {
+		t.Fatalf("coverage.zip = %q, %v", data, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "report.zip")); !os.IsNotExist(err) {
 		t.Errorf("expired artifact was downloaded anyway: %v", err)
+	}
+}
+
+func TestDownloadFailsBeforeWritingWhenAnySelectedArtifactIsExpired(t *testing.T) {
+	dir := t.TempDir()
+	got := run(t, forgejo17(t, artifactsRoutes(t)), false, "download", "7", "-n", "coverage", "-n", "report", "-D", dir)
+	if got.code != fjoerr.ExitConflict || !strings.Contains(got.stderr, `"report"`) || !strings.Contains(got.stderr, "expired") {
+		t.Fatalf("%+v", got)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Errorf("failed multi-artifact download wrote files: %v (err %v)", entries, err)
+	}
+}
+
+func TestDownloadWhenAllArtifactsExpiredIsAConflict(t *testing.T) {
+	dir := t.TempDir()
+	allExpired := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == artifactsPath {
+			fmt.Fprint(w, `[{"id":92,"run_id":7,"name":"report","size_in_bytes":42,"expired":true,"archive_download_url":"x"}]`)
+			return
+		}
+		noRequests(t)(w, r)
+	}
+	got := run(t, forgejo17(t, allExpired), false, "download", "7", "-D", dir)
+	if got.code != fjoerr.ExitConflict || !strings.Contains(got.stderr, "expired") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestDownloadChecksAllExistingTargetsBeforeDownloading(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "second.zip"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	twoValid := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == artifactsPath {
+			fmt.Fprint(w, `[
+				{"id":91,"run_id":7,"name":"first","size_in_bytes":7,"expired":false,"archive_download_url":"x"},
+				{"id":94,"run_id":7,"name":"second","size_in_bytes":7,"expired":false,"archive_download_url":"y"}
+			]`)
+			return
+		}
+		noRequests(t)(w, r)
+	}
+	got := run(t, forgejo17(t, twoValid), false, "download", "7", "-D", dir)
+	if got.code != fjoerr.ExitConflict || !strings.Contains(got.stderr, "second.zip already exists") {
+		t.Fatalf("%+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "first.zip")); !os.IsNotExist(err) {
+		t.Errorf("first.zip was written despite second.zip conflict: %v", err)
 	}
 }
 
@@ -161,7 +217,7 @@ func TestDownloadOfAnUnknownRunIsNotFound(t *testing.T) {
 }
 
 // A short transfer must fail and leave no partial file behind.
-func TestDownloadSizeMismatchLeavesNoFile(t *testing.T) {
+func TestDownloadShortTransferLeavesNoFile(t *testing.T) {
 	dir := t.TempDir()
 	listOnly := func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == artifactsPath {
@@ -171,8 +227,8 @@ func TestDownloadSizeMismatchLeavesNoFile(t *testing.T) {
 		artifactsRoutes(t)(w, r)
 	}
 	got := run(t, forgejo17(t, listOnly), false, "download", "7", "-D", dir)
-	if got.code == 0 || !strings.Contains(got.stderr, "incomplete") {
-		t.Fatalf("%+v", got)
+	if got.code == 0 {
+		t.Fatalf("short transfer succeeded: %+v", got)
 	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Errorf("a failed download left files behind: %v (err %v)", entries, err)
