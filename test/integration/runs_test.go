@@ -170,8 +170,8 @@ func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Cl
 	if err != nil {
 		t.Fatal(err)
 	}
-	if caps.Source != api.SourceSwagger {
-		t.Fatalf("capabilities source = %s, want swagger", caps.Source)
+	if caps.Source != api.SourceVersionTable {
+		t.Fatalf("capabilities source = %s, want version-table", caps.Source)
 	}
 	seventeenOnly := map[string]api.Support{
 		"jobs": caps.ActionsJobs, "logs": caps.ActionsLogs, "rerun": caps.ActionsRerun,
