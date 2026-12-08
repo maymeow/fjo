@@ -25,6 +25,9 @@ func mutateRoutes(t *testing.T) http.HandlerFunc {
 		case r.Method == http.MethodPost && r.URL.Path == runsPath+"/8/rerun":
 			w.WriteHeader(http.StatusBadRequest)
 			fmt.Fprint(w, `{"message":"workflow is still running"}`)
+		case r.Method == http.MethodPost && r.URL.Path == runsPath+"/10/rerun":
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"message":"workflow is disabled"}`)
 		case r.Method == http.MethodPost && r.URL.Path == runsPath+"/404/rerun",
 			r.Method == http.MethodPost && r.URL.Path == runsPath+"/404/cancel",
 			r.Method == http.MethodDelete && r.URL.Path == runsPath+"/404",
@@ -63,6 +66,19 @@ func TestRerunOfARunningRunIsAConflict(t *testing.T) {
 		if !strings.Contains(got.stderr, want) {
 			t.Errorf("stderr lacks %q: %q", want, got.stderr)
 		}
+	}
+}
+
+func TestRerunOther400ShowsServerMessageWithoutStillRunningHint(t *testing.T) {
+	got := run(t, forgejo17(t, mutateRoutes(t)), false, "rerun", "10")
+	if got.code != fjoerr.ExitConflict {
+		t.Fatalf("%+v", got)
+	}
+	if !strings.Contains(got.stderr, "workflow is disabled") {
+		t.Errorf("stderr lost server message: %q", got.stderr)
+	}
+	if strings.Contains(got.stderr, "still running") {
+		t.Errorf("stderr wrongly claimed still running: %q", got.stderr)
 	}
 }
 
@@ -166,6 +182,13 @@ func TestRerunNeedsARunIDOutsideATerminal(t *testing.T) {
 
 func TestRerunRejectsAnInvalidJobID(t *testing.T) {
 	if got := run(t, forgejo17(t, noRequests(t)), false, "rerun", "--job", "0"); got.code != fjoerr.ExitUsage {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestRerunRejectsRunIDWithJob(t *testing.T) {
+	got := run(t, forgejo17(t, noRequests(t)), false, "rerun", "7", "--job", "71")
+	if got.code != fjoerr.ExitUsage || !strings.Contains(got.stderr, "not both") {
 		t.Fatalf("%+v", got)
 	}
 }

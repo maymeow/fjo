@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -21,8 +22,13 @@ func newRerunCmd(f *app.Factory) *cobra.Command {
 	cmdutil.AddRepoFlag(cmd, &repo)
 	cmd.Flags().Int64Var(&job, "job", 0, "Rerun only this job ID instead of the whole run")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		if cmd.Flags().Changed("job") && job < 1 {
-			return fjoerr.Usage("invalid job ID %d", job)
+		if cmd.Flags().Changed("job") {
+			if job < 1 {
+				return fjoerr.Usage("invalid job ID %d", job)
+			}
+			if len(args) > 0 {
+				return fjoerr.Usage("give either a run ID or --job, not both")
+			}
 		}
 		ctx := cmd.Context()
 		client, ref, err := cmdutil.ResolveClient(ctx, f, repo)
@@ -123,13 +129,19 @@ func mutationError(err error, what string, id int64, ref reporef.Ref) error {
 	return err
 }
 
-// rerunError additionally maps the 400 of a run or job that is still running
-// to a conflict (exit 13), as the spike found.
+// rerunError additionally maps HTTP 400 responses to a conflict (exit 13),
+// adding the "still running" hint only when the server message reports it.
 func rerunError(err error, what string, id int64, ref reporef.Ref) error {
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest {
-		return fjoerr.Wrap(fjoerr.KindConflict, err, "%s %d in %s cannot be rerun", what, id, ref.FullName()).
-			WithHint(fmt.Sprintf("a %s that is still running cannot be rerun; cancel it first or wait for it to finish", what))
+		if strings.Contains(strings.ToLower(apiErr.Message), "still running") {
+			return fjoerr.Wrap(fjoerr.KindConflict, err, "%s %d in %s cannot be rerun", what, id, ref.FullName()).
+				WithHint(fmt.Sprintf("a %s that is still running cannot be rerun; cancel it first or wait for it to finish", what))
+		}
+		if msg := cmdutil.OneLine(apiErr.Message); msg != "" {
+			return fjoerr.Wrap(fjoerr.KindConflict, err, "%s %d in %s cannot be rerun: %s", what, id, ref.FullName(), msg)
+		}
+		return fjoerr.Wrap(fjoerr.KindConflict, err, "%s %d in %s cannot be rerun", what, id, ref.FullName())
 	}
 	return mutationError(err, what, id, ref)
 }
