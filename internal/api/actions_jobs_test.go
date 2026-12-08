@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
@@ -166,12 +167,13 @@ func TestLoadJobStepsReadsEachJob(t *testing.T) {
 	if len(jobs[0].Steps) != 1 || jobs[0].Name != "build" {
 		t.Errorf("jobs = %+v", jobs)
 	}
+	before := requested.Load()
 	err := c.LoadJobSteps(t.Context(), "org", "project", []ActionRunJob{{ID: 7}, {ID: 8}})
 	if fjoerr.KindOf(err) != fjoerr.KindNotFound {
 		t.Errorf("a job that vanished: %v", err)
 	}
-	if got := requested.Load(); got < 2 {
-		t.Errorf("requested %d times, want at least 2", got)
+	if got := requested.Load() - before; got < 1 || got > 2 {
+		t.Errorf("failing call made %d requests, want 1 or 2", got)
 	}
 }
 
@@ -196,6 +198,8 @@ func TestLoadJobStepsBoundsConcurrency(t *testing.T) {
 		}
 		select {
 		case <-reachedCap:
+		case <-time.After(5 * time.Second):
+			t.Errorf("only %d requests in flight, never reached %d", inFlight.Load(), jobStepsConcurrency)
 		case <-r.Context().Done():
 			inFlight.Add(-1)
 			return
@@ -231,7 +235,11 @@ func TestLoadJobStepsCancelsRemainingOnError(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		<-r.Context().Done()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+			t.Error("request not cancelled after the first error")
+		}
 	})
 	jobs := make([]ActionRunJob, jobStepsConcurrency*3)
 	for i := range jobs {
