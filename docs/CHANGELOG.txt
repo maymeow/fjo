@@ -17,10 +17,14 @@ Spec:  §9.5; BACKLOG B-63
 Changed:
 - `Client.Capabilities` (`internal/api/capabilities.go`) now checks the
   table of verified Forgejo majors (15, 17) before fetching
-  `/swagger.v1.json`. Verified majors return `SourceVersionTable` with zero
-  swagger transfer (avoiding the 869 KB uncompressed download on every
-  17-only Actions command); unverified versions still fetch the swagger
+  `/swagger.v1.json` for release versions. Verified releases return
+  `SourceVersionTable` with zero swagger transfer (avoiding the 869 KB
+  uncompressed download on every 17-only Actions command); pre-release
+  builds (`-` before `+`) and unverified versions still fetch the swagger
   spec and fall back to `SourceNone` (all `SupportUnknown`) if unusable.
+- Added `Client.CapabilitiesFromSwagger` so integration tests still
+  exercise live `/swagger.v1.json` detection on Forgejo 15 and 17 and check
+  that it agrees with the version table.
 - Updated `internal/api/client_test.go`, `internal/cli/run/jobs_test.go`,
   `test/integration/runs_test.go`, `docs/IMPLEMENTATION.txt` §9.5 and
   `docs/BACKLOG.txt` B-63.

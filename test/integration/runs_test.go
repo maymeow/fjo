@@ -189,4 +189,17 @@ func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Cl
 			t.Errorf("Actions %s = %s on Forgejo %s, want %s", group, got, wantVersion, want)
 		}
 	}
+
+	swaggerCaps, err := client.CapabilitiesFromSwagger(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if swaggerCaps.Source != api.SourceSwagger {
+		t.Fatalf("swagger capabilities source = %s, want swagger", swaggerCaps.Source)
+	}
+	wantSwagger := caps
+	wantSwagger.Source = api.SourceSwagger
+	if swaggerCaps != wantSwagger {
+		t.Errorf("live swagger capabilities %+v disagree with version table %+v", swaggerCaps, caps)
+	}
 }

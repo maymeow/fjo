@@ -105,11 +105,11 @@ var capabilityEndpoints = []struct {
 }
 
 // Capabilities reports what the instance supports. It asks GET /version and
-// uses the table of verified Forgejo majors first (BACKLOG B-63). For any
-// other version it reads the instance's own /swagger.v1.json; if the spec
-// cannot be used every field is Unknown, never No. There is no cache
-// (BACKLOG B-9). Only a failing GET /version or a cancelled context returns
-// an error.
+// uses the table of verified Forgejo majors first for release versions
+// (BACKLOG B-63). For pre-release builds or any other version it reads the
+// instance's own /swagger.v1.json; if the spec cannot be used every field is
+// Unknown, never No. There is no cache (BACKLOG B-9). Only a failing
+// GET /version or a cancelled context returns an error.
 func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	version, err := c.ServerVersion(ctx)
 	if err != nil {
@@ -118,10 +118,25 @@ func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	return c.detectCapabilities(ctx, version)
 }
 
+// CapabilitiesFromSwagger reads the instance's /swagger.v1.json directly,
+// bypassing the verified version table. If the spec cannot be used every field
+// is Unknown, never No.
+func (c *Client) CapabilitiesFromSwagger(ctx context.Context) (Capabilities, error) {
+	version, err := c.ServerVersion(ctx)
+	if err != nil {
+		return Capabilities{}, err
+	}
+	return c.capabilitiesFromSwagger(ctx, version)
+}
+
 func (c *Client) detectCapabilities(ctx context.Context, version string) (Capabilities, error) {
 	if caps := capabilitiesFromVersion(version); caps.Source == SourceVersionTable {
 		return caps, nil
 	}
+	return c.capabilitiesFromSwagger(ctx, version)
+}
+
+func (c *Client) capabilitiesFromSwagger(ctx context.Context, version string) (Capabilities, error) {
 	paths, err := c.fetchSwaggerPaths(ctx)
 	switch {
 	case err == nil:
@@ -151,6 +166,9 @@ func supportFromPaths(paths map[string]map[string]json.RawMessage, endpoints []E
 }
 
 func capabilitiesFromVersion(version string) Capabilities {
+	if isPrerelease(version) {
+		return Capabilities{Version: version, Source: SourceNone}
+	}
 	major, ok := majorVersion(version)
 	if !ok || !verifiedMajors[major] {
 		return Capabilities{Version: version, Source: SourceNone}
@@ -160,6 +178,11 @@ func capabilitiesFromVersion(version string) Capabilities {
 		group.set(&caps, supportFromMajor(major, group.endpoints))
 	}
 	return caps
+}
+
+func isPrerelease(version string) bool {
+	core, _, _ := strings.Cut(version, "+")
+	return strings.Contains(core, "-")
 }
 
 func supportFromMajor(major int, endpoints []Endpoint) Support {
