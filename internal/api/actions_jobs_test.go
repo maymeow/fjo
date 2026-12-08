@@ -1,10 +1,16 @@
 package api
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/maymeow/fjo/internal/fjoerr"
@@ -138,15 +144,21 @@ func TestRunLogsOpensTheArchive(t *testing.T) {
 }
 
 func TestLoadJobStepsReadsEachJob(t *testing.T) {
-	var requested []string
+	var requested atomic.Int32
 	c := jobsClient(t, func(w http.ResponseWriter, r *http.Request) {
-		requested = append(requested, r.URL.Path)
+		requested.Add(1)
 		if strings.HasSuffix(r.URL.Path, "/jobs/8") {
 			http.NotFound(w, r)
 			return
 		}
 		_, _ = io.WriteString(w, `{"id":7,"steps":[{"name":"Set up job","number":0,"status":"success"}]}`)
 	})
+	if err := c.LoadJobSteps(t.Context(), "org", "project", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := requested.Load(); got != 0 {
+		t.Fatalf("empty jobs made %d requests", got)
+	}
 	jobs := []ActionRunJob{{ID: 7, Name: "build"}}
 	if err := c.LoadJobSteps(t.Context(), "org", "project", jobs); err != nil {
 		t.Fatal(err)
@@ -158,7 +170,95 @@ func TestLoadJobStepsReadsEachJob(t *testing.T) {
 	if fjoerr.KindOf(err) != fjoerr.KindNotFound {
 		t.Errorf("a job that vanished: %v", err)
 	}
-	if len(requested) != 3 {
-		t.Errorf("requested %v", requested)
+	if got := requested.Load(); got < 2 {
+		t.Errorf("requested %d times, want at least 2", got)
+	}
+}
+
+func TestLoadJobStepsBoundsConcurrency(t *testing.T) {
+	const totalJobs = jobStepsConcurrency * 3
+	var (
+		inFlight    atomic.Int32
+		maxInFlight atomic.Int32
+		reachedCap  = make(chan struct{})
+		closeOnce   sync.Once
+	)
+	c := jobsClient(t, func(w http.ResponseWriter, r *http.Request) {
+		cur := inFlight.Add(1)
+		for {
+			prev := maxInFlight.Load()
+			if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		if cur == jobStepsConcurrency {
+			closeOnce.Do(func() { close(reachedCap) })
+		}
+		select {
+		case <-reachedCap:
+		case <-r.Context().Done():
+			inFlight.Add(-1)
+			return
+		}
+		inFlight.Add(-1)
+		idStr := strings.TrimPrefix(r.URL.Path, "/api/v1/repos/org/project/actions/jobs/")
+		_, _ = fmt.Fprintf(w, `{"id":%s,"steps":[{"name":"step-%s","number":0,"status":"success"}]}`, idStr, idStr)
+	})
+
+	jobs := make([]ActionRunJob, totalJobs)
+	for i := range jobs {
+		jobs[i] = ActionRunJob{ID: int64(100 + i), Name: "job-" + strconv.Itoa(i)}
+	}
+	if err := c.LoadJobSteps(t.Context(), "org", "project", jobs); err != nil {
+		t.Fatal(err)
+	}
+	if got := maxInFlight.Load(); got != jobStepsConcurrency {
+		t.Errorf("max in-flight requests = %d, want %d", got, jobStepsConcurrency)
+	}
+	for i, job := range jobs {
+		wantStep := fmt.Sprintf("step-%d", 100+i)
+		if len(job.Steps) != 1 || job.Steps[0].Name != wantStep {
+			t.Errorf("jobs[%d].Steps = %+v, want [%s]", i, job.Steps, wantStep)
+		}
+	}
+}
+
+func TestLoadJobStepsCancelsRemainingOnError(t *testing.T) {
+	var started atomic.Int32
+	c := jobsClient(t, func(w http.ResponseWriter, r *http.Request) {
+		started.Add(1)
+		if strings.HasSuffix(r.URL.Path, "/jobs/1") {
+			http.NotFound(w, r)
+			return
+		}
+		<-r.Context().Done()
+	})
+	jobs := make([]ActionRunJob, jobStepsConcurrency*3)
+	for i := range jobs {
+		jobs[i] = ActionRunJob{ID: int64(i + 1)}
+	}
+	err := c.LoadJobSteps(t.Context(), "org", "project", jobs)
+	if fjoerr.KindOf(err) != fjoerr.KindNotFound {
+		t.Fatalf("err = %v, want KindNotFound", err)
+	}
+	if got := started.Load(); got > jobStepsConcurrency {
+		t.Errorf("started %d requests after an immediate error, want at most %d", got, jobStepsConcurrency)
+	}
+}
+
+func TestLoadJobStepsRespectsCancelledContext(t *testing.T) {
+	var calls atomic.Int32
+	c := jobsClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, _ = io.WriteString(w, `{"id":1,"steps":[]}`)
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := c.LoadJobSteps(ctx, "org", "project", []ActionRunJob{{ID: 1}, {ID: 2}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if got := calls.Load(); got != 0 {
+		t.Errorf("made %d requests with a cancelled context", got)
 	}
 }

@@ -5,8 +5,12 @@ import (
 	"io"
 	"net/url"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 )
+
+const jobStepsConcurrency = 6
 
 // ActionRunJobStep is one step of a job. Number 0 is Forgejo's "Set up job"
 // entry, the last number is "Complete job"; Number is what the step filter of
@@ -57,17 +61,55 @@ func (c *Client) GetJob(ctx context.Context, owner, repo string, jobID int64) (*
 }
 
 // LoadJobSteps fills in the steps of jobs from ListRunJobs. The list endpoint
-// leaves them out and only GET /actions/jobs/{id} has them, so each job costs
-// one request, one after another.
+// leaves them out and only GET /actions/jobs/{id} has them, so LoadJobSteps
+// fetches up to jobStepsConcurrency jobs in parallel (BACKLOG B-65) and
+// cancels remaining requests on the first error.
 func (c *Client) LoadJobSteps(ctx context.Context, owner, repo string, jobs []ActionRunJob) error {
-	for i := range jobs {
-		job, err := c.GetJob(ctx, owner, repo, jobs[i].ID)
-		if err != nil {
-			return err
-		}
-		jobs[i].Steps = job.Steps
+	if len(jobs) == 0 {
+		return nil
 	}
-	return nil
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	workCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var (
+		next     atomic.Int64
+		errOnce  sync.Once
+		firstErr error
+		wg       sync.WaitGroup
+	)
+	workers := min(jobStepsConcurrency, len(jobs))
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				if workCtx.Err() != nil {
+					return
+				}
+				i := int(next.Add(1) - 1)
+				if i >= len(jobs) {
+					return
+				}
+				job, err := c.GetJob(workCtx, owner, repo, jobs[i].ID)
+				if err != nil {
+					errOnce.Do(func() {
+						firstErr = err
+						cancel()
+					})
+					return
+				}
+				jobs[i].Steps = job.Steps
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	return ctx.Err()
 }
 
 // JobLogOptions narrows a job log. The zero value asks for the whole log of

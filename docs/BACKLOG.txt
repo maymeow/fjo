@@ -1334,7 +1334,7 @@ Decision:
 ### B-65 — Steps need one request per job
 
 Type:     idea
-Status:   open
+Status:   done
 Added:    2026-12-05
 Phase:    Phase 5 (5c)
 
@@ -1349,4 +1349,6 @@ Proposal / options:
 - Read the jobs with a small fixed number of requests in parallel, or show
   the steps of one job only on request (`run view --job <id>`).
 Decision:
--
+- 2026-12-08: `Client.LoadJobSteps` now fetches up to 6 jobs in parallel
+  (`jobStepsConcurrency = 6`), preserving job order and cancelling remaining
+  requests on the first error or context cancellation.
