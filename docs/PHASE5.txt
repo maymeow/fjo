@@ -271,7 +271,7 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 - [x] `run watch` sa dá prerušiť Ctrl+C (exit 130) bez zvyšných goroutín.
 - [x] Token sa nikdy nedostane na iný host ani do `--debug` výstupu.
 - [x] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
-- [ ] Tag v0.3.0 vytvorí release cez GoReleaser (po merge).
+- [x] Tag v0.3.0 vytvorí release cez GoReleaser (po merge). Hotovo 2026-12-09.
 
 ---
 
