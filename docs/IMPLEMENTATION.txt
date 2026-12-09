@@ -664,13 +664,20 @@ fjo ssh-key
 └── delete
 ```
 
+Webhooks, secrets and variables are top-level groups, as in `gh`
+(decision B-69, 2026-12-09). The repository comes from `-R` or the current
+remote. Organization and user scopes (`--org`, `--user`) are deferred (B-70):
+
+```text
+fjo webhook
+fjo secret
+fjo variable
+```
+
 Repository-level management:
 
 ```text
-fjo repo webhook
 fjo repo deploy-key
-fjo repo secret
-fjo repo variable
 fjo repo collaborator
 fjo repo branch
 fjo repo tag

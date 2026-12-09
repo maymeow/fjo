@@ -1386,7 +1386,7 @@ Source of B-67 .. B-70: Phase 6 planning, 2026-12-09 (docs/PHASE6.txt).
 ### B-67 — Where secret values come from
 
 Type:     decision
-Status:   open
+Status:   accepted -> docs/PHASE6.txt
 Added:    2026-12-09
 Phase:    Phase 6 (6d, 6e)
 
@@ -1400,12 +1400,14 @@ Proposal / options:
   that carries the value itself. Variables are not secret: `--body` is fine.
 - Alternative: allow `--body` for secrets too, as gh does.
 Decision:
--
+- 2026-12-09: accepted. Secret values (secret set, webhook secret and
+  authorization header) come from stdin, a file or a hidden TTY prompt, never
+  from a flag. Variables may use `--body`.
 
 ### B-68 — Masking webhook credentials in output
 
 Type:     decision
-Status:   open
+Status:   accepted -> docs/PHASE6.txt
 Added:    2026-12-09
 Phase:    Phase 6 (6d)
 
@@ -1417,12 +1419,13 @@ Proposal / options:
   unset only); `fjo api` stays raw and the docs say so.
 - Alternative: mask only in tables and keep the value in `--json`.
 Decision:
--
+- 2026-12-09: accepted. `authorization_header` is always masked in table and
+  `--json` output. `fjo api` stays raw and the docs say so.
 
 ### B-69 — Command layout for secrets, variables and webhooks
 
 Type:     decision
-Status:   open
+Status:   accepted -> docs/PHASE6.txt
 Added:    2026-12-09
 Phase:    Phase 6
 
@@ -1434,12 +1437,15 @@ Proposal / options:
 - Alternative: top-level `fjo secret|variable|webhook` with scope flags.
   This changes §5.8 and must be logged in docs/CHANGELOG.txt.
 Decision:
--
+- 2026-12-09: top-level `fjo secret|variable|webhook` as in gh, repository
+  scope via `-R` in v0.4.0. §5.8 changed accordingly. `fjo repo deploy-key`
+  and `fjo repo collaborator` stay under `repo`, `fjo org` and `fjo ssh-key`
+  as in §5.8.
 
 ### B-70 — Deferred administration endpoints
 
 Type:     deferred
-Status:   open
+Status:   accepted -> docs/PHASE6.txt
 Added:    2026-12-09
 Phase:    post-0.4.0
 
@@ -1453,4 +1459,5 @@ Context:
 Proposal / options:
 - Take them in v0.5.0 or later, driven by demand, reusing the 6d and 6e code.
 Decision:
--
+- 2026-12-09: accepted as listed; organization and user scopes come after
+  v0.4.0 as `--org` and `--user` on the same top-level commands.

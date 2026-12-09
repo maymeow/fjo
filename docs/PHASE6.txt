@@ -19,7 +19,7 @@ Fáza je rozdelená na míľniky. Každý skončí samostatným PR, ktorý prejd
   6a  Organizácie: `org list|view|create|edit|delete`, `org members`
   6b  Tímy a spolupracovníci: `org teams ...`, `repo collaborator ...`
   6c  SSH kľúče: `ssh-key list|add|delete`, `repo deploy-key list|add|delete`
-  6d  Webhooky: `repo webhook list|view|create|edit|delete|test`
+  6d  Webhooky: `webhook list|view|create|edit|delete|test`
   6e  Secrets a variables, dokumentácia, uzavretie (v0.4.0)
 
 Endpointy (obe verzie, ak nie je uvedené inak):
@@ -91,15 +91,19 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 ## 0. Rozhodnutia pred začatím (BACKLOG)
 
-- [ ] B-67: hodnota secretu sa nikdy nepodáva ako argument príkazu. Číta sa zo
+- [x] B-67: hodnota secretu sa nikdy nepodáva ako argument príkazu. Číta sa zo
       stdin, `--body-file` alebo zo skrytého promptu na TTY. Premenné smú mať
       `--body`.
-- [ ] B-68: `authorization_header` webhooku sa vo výstupe vždy maskuje
+- [x] B-68: `authorization_header` webhooku sa vo výstupe vždy maskuje
       (tabuľka aj `--json`). `fjo api` zostáva surové a je to zdokumentované.
-- [ ] B-69: príkazy podľa §5.8 (`fjo org`, `fjo ssh-key`, `fjo repo webhook`,
-      `fjo repo deploy-key`, `fjo repo secret`, `fjo repo variable`,
-      `fjo repo collaborator`). Vo v0.4.0 iba rozsah repozitára.
-- [ ] B-70: odložené mimo v0.4.0: secrets, variables a webhooky na úrovni
+- [x] B-69: `secret`, `variable` a `webhook` sú príkazy najvyššej úrovne ako v
+      gh (`fjo secret`, `fjo variable`, `fjo webhook`), repozitár sa určuje
+      cez `-R`. Zmena oproti §5.8 (tam boli pod `fjo repo`) je zapísaná v
+      IMPLEMENTATION.txt a docs/CHANGELOG.txt. Ostatné ostáva podľa §5.8:
+      `fjo org`, `fjo ssh-key`, `fjo repo deploy-key`, `fjo repo collaborator`.
+      Vo v0.4.0 iba rozsah repozitára; flagy `--org` a `--user` pribudnú
+      neskôr (B-70) a názvy príkazov ich už počítajú.
+- [x] B-70: odložené mimo v0.4.0: secrets, variables a webhooky na úrovni
       organizácie a používateľa, runnery, GPG kľúče, block/unblock, kvóty,
       avatar, premenovanie organizácie, `fjo user`, git hooky, admin kľúče.
 
@@ -147,7 +151,7 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 - [ ] `internal/api/hooks.go`; `authorization_header` sa maskuje už v modeli
       pre výstup (B-68), nie až v jednotlivých príkazoch.
-- [ ] `repo webhook list|view|create|edit|delete|test`.
+- [ ] `webhook list|view|create|edit|delete|test` (`-R` ako inde).
 - [ ] `create`: `--url`, `--type` (default `forgejo`), `--content-type`,
       `--event` (opakovateľné), `--branch-filter`, `--active`; tajomstvo cez
       `--secret-file` alebo stdin, nikdy argument (B-67). `--auth-header`
@@ -160,9 +164,9 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 ## 6e — Secrets, variables, uzavretie
 
 - [ ] `internal/api/actions_vars.go`.
-- [ ] `repo secret list|set|delete`; hodnota podľa B-67; `list` ukazuje názov
+- [ ] `secret list|set|delete` (`-R`); hodnota podľa B-67; `list` ukazuje názov
       a čas, hodnotu nikdy. `set` rozlišuje 201 (vytvorené) a 204 (prepísané).
-- [ ] `repo variable list|get|set|delete`; `set` robí `POST`, pri 409 `PUT`
+- [ ] `variable list|get|set|delete` (`-R`); `set` robí `POST`, pri 409 `PUT`
       (alebo `--update`); `--json` vracia pole `value` (nie `data`).
 - [ ] Neplatný názov (400) je chyba usage so servrovou správou.
 - [ ] docs/commands.md (všetky nové skupiny, JSON polia v katalógu),

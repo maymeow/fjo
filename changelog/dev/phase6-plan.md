@@ -13,5 +13,9 @@ Added:
   outsider. The only difference in the status codes was
   `GET /user/actions/secrets` (404 on 15, 200 on 17).
 
+Changed:
+- Spec §5.8: `webhook`, `secret` and `variable` move from `fjo repo ...` to
+  top-level groups as in gh (B-69). B-67, B-68 and B-70 accepted as proposed.
+
 Fixed:
 - docs/PHASE5.txt: B-58 was still unticked although it was closed in 5d.
