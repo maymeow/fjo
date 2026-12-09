@@ -10,6 +10,27 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-08 — Capability detection uses verified version table first (B-63)
+Phase: Phase 5 follow-up (B-63)
+Spec:  §9.5; BACKLOG B-63
+
+Changed:
+- `Client.Capabilities` (`internal/api/capabilities.go`) now checks the
+  table of verified Forgejo majors (15, 17) before fetching
+  `/swagger.v1.json` for release versions. Verified releases return
+  `SourceVersionTable` with zero swagger transfer (avoiding the 869 KB
+  uncompressed download on every 17-only Actions command); pre-release
+  builds (`-` before `+`) and unverified versions still fetch the swagger
+  spec and fall back to `SourceNone` (all `SupportUnknown`) if unusable.
+- Added `Client.CapabilitiesFromSwagger` so integration tests still
+  exercise live `/swagger.v1.json` detection on Forgejo 15 and 17 and check
+  that it agrees with the version table.
+- Updated `internal/api/client_test.go`, `internal/cli/run/jobs_test.go`,
+  `test/integration/runs_test.go`, `docs/IMPLEMENTATION.txt` §9.5 and
+  `docs/BACKLOG.txt` B-63.
+
+---
+
 ## 2026-12-06 — Document and enforce JSON field catalogs in commands.md
 Phase: gardening
 Spec:  IMPLEMENTATION §14; AGENTS.md documentation rules
@@ -306,11 +327,11 @@ Changed:
                     B-57 size limit resolved (no preflight), allowed
                     types still unverified; Phase 5 scope fixed by the B-10
                     spike
-- Last updated:     2026-12-05
+- Last updated:     2026-12-08
 - B-9 (capabilities): Client.Capabilities implemented without a cache;
-                    `run jobs` and `run logs` call it (cost measured in 5c,
-                    B-63 proposes the version table first); `pr review`
-                    keeps its probe
+                    verified majors (15, 17) use the version table first
+                    without fetching swagger (B-63); `pr review` keeps its
+                    probe
 - B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
                     17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
                     the real API (15: runs read + dispatch only; 17 adds

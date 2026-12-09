@@ -1289,7 +1289,7 @@ Decision:
 ### B-63 — Cost of capability detection on every 17-only command
 
 Type:     decision
-Status:   open
+Status:   accepted -> §9.5
 Added:    2026-12-05
 Phase:    Phase 5 (5c)
 
@@ -1308,7 +1308,11 @@ Proposal / options:
 - C) Persistent cache per host and version in the cache directory.
 - Recommendation: B.
 Decision:
--
+- 2026-12-08: Option B implemented. `Client.Capabilities` checks the verified
+  major table (15, 17) first for release versions and returns
+  `SourceVersionTable` without fetching `/swagger.v1.json`; pre-release
+  builds (a `-` before `+`) and unverified versions still fetch the swagger
+  spec and fall back to `SourceNone` (all `SupportUnknown`) if unusable.
 
 ### B-64 — Job names with a slash in the log archive
 
