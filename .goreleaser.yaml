@@ -55,9 +55,6 @@ checksum:
 sboms:
   - artifacts: archive
 
-changelog:
-  disable: true
-
 release:
   github:
     owner: maymeow
