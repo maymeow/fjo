@@ -1,8 +1,8 @@
 # Phase 6 — task specs for agents
 
-One section per task. To run a task, copy its section (from the `###` heading
-to the next one) into `.agent/task.md` and start the agent in a fresh worktree.
-Each section is self-contained apart from the shared reading list below.
+One section per task. `scripts/agent-task.sh 6a` writes `.agent/task.md` (the
+task section plus the shared rules below); start the agent in the directory
+where it was written, normally a fresh worktree. `.agent/` is git-ignored.
 
 The plan, endpoints and the behaviour verified on Forgejo 15.0.11 and 17.0.1
 are in `docs/PHASE6.txt`. Decisions are BACKLOG B-67 to B-70. Do not restate

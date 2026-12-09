@@ -17,6 +17,7 @@ Added:
 - docs/PHASE6-TASKS.md: self-contained task specs 6a to 6e for agents (scope,
   checkable acceptance criteria, order, shared rules); `.agent/` added to
   .gitignore so task and status files are not committed.
+- scripts/agent-task.sh <6a..6e>: writes `.agent/task.md` from that file.
 
 Changed:
 - Spec §5.8: `webhook`, `secret` and `variable` move from `fjo repo ...` to
