@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -65,6 +66,10 @@ func generateTokenViaContainer(t *testing.T, inst instance, username string) str
 		"forgejo", "admin", "user", "generate-access-token",
 		"--username", username, "--token-name", "fjo-integration", "--scopes", "all", "--raw").Output()
 	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			t.Fatalf("generate-access-token for %s: %v: %s", username, err, ee.Stderr)
+		}
 		t.Fatalf("generate-access-token for %s: %v", username, err)
 	}
 	token := strings.TrimSpace(string(tok))
