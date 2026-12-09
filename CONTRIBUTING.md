@@ -19,7 +19,10 @@
    ./scripts/build.ps1 check   # Windows
    ```
 
-4. Update documentation and add an entry to [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
+4. Update documentation and add changelog fragments in
+   [changelog/](changelog/README.md): `<slug>.<type>.md` for user-facing
+   changes and `dev/<slug>.md` for the development log. Do not edit
+   `CHANGELOG.md` or `docs/CHANGELOG.txt` directly.
 5. Open a pull request.
 
 New ideas or decisions that are not in the plan go to [docs/BACKLOG.txt](docs/BACKLOG.txt).

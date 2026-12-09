@@ -1,0 +1,1 @@
+- `fjo run watch` follows a workflow run until it finishes, with `--interval`, `--timeout` and `--exit-status`.

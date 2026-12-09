@@ -4,7 +4,11 @@ Internal development log. Records what was actually done during implementation,
 so anyone (human or agent) can see where the project stands.
 
 This is NOT the user-facing CHANGELOG.md required by IMPLEMENTATION.txt §4/§14.
-The user-facing changelog is derived from this log at release time.
+
+Entries are not written into this file directly. Each change adds a fragment
+changelog/dev/<slug>.md (see changelog/README.md); scripts/changelog-assemble.sh
+moves the fragments to the top of this file when a version is released.
+The latest release and docs/PHASE*.txt show where the project stands.
 
 New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
@@ -317,39 +321,11 @@ Changed:
 
 ---
 
-## Current status
-
-- Phase:            Phase 5 - Actions, 5a to 5c done (capabilities, run
-                    list/view, workflow run, run watch, run jobs, run
-                    logs); Phase 4 complete, v0.2.1 released
-- Next target:      5d - `run rerun`, `run cancel`, `run delete`, Forgejo 17
-                    (docs/PHASE5.txt);
-                    B-57 size limit resolved (no preflight), allowed
-                    types still unverified; Phase 5 scope fixed by the B-10
-                    spike
-- Last updated:     2026-12-08
-- B-9 (capabilities): Client.Capabilities implemented without a cache;
-                    verified majors (15, 17) use the version table first
-                    without fetching swagger (B-63); `pr review` keeps its
-                    probe
-- B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
-                    17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
-                    the real API (15: runs read + dispatch only; 17 adds
-                    jobs/logs/rerun/cancel/artifacts/delete)
-- Repo:             https://github.com/maymeow/fjo (public), branch main
-- Phase 0 open:     self-hosted Forgejo runners; race tests (B-35);
-                    GitHub Actions CI added (first run on PR)
-- Phase 3 open:     none; deferred after Phase 3: B-38, B-45, B-47,
-                    B-50
-- Blockers:         none (B-33 license and B-34 module path decided)
-
-Update this block whenever an entry below changes the status.
-
----
-
 ## Entry format
 
 Newest entries on top. One entry per working session / merged change set.
+The fragment in changelog/dev/ holds exactly this entry, starting at the
+`## YYYY-MM-DD — <short title>` line.
 
     ## YYYY-MM-DD — <short title>
     Phase: <phase number / target version>
