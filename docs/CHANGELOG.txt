@@ -14,6 +14,114 @@ New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
+## 2026-12-09 — Changelog fragments
+Phase: tooling
+
+Added:
+- `changelog/` holds one fragment file per change: `<slug>.<type>.md` for
+  `CHANGELOG.md` and `dev/<slug>.md` for this log, so branches no longer
+  conflict on the same changelog lines. Format in `changelog/README.md`.
+- `scripts/changelog-assemble.sh --check` validates the fragments;
+  `scripts/changelog-assemble.sh X.Y.Z` writes the release section and
+  compare links into `CHANGELOG.md`, adds the dev entries at the top of this
+  file and deletes the fragments. Covered by `internal/cli/changelog_test.go`.
+
+Changed:
+- `## [Unreleased]` in `CHANGELOG.md` is kept empty; the `run list` / `run view`
+  entry moved to `changelog/5a-run-list-view.added.md`.
+- AGENTS.md, CONTRIBUTING.md and docs/development.md describe the fragment
+  workflow and the new release step.
+
+Removed:
+- The "Current status" block of this file: every PR edited it, so it
+  conflicted on each merge. The latest release and docs/PHASE*.txt show the
+  project state.
+
+Notes / next steps:
+- docs/BACKLOG.txt is still one shared file and can conflict the same way.
+
+---
+
+## 2026-12-08 — Load job steps with bounded concurrency (B-65)
+Phase: Phase 5 follow-up (B-65)
+Spec:  §5.7; BACKLOG B-65
+
+Changed:
+- `Client.LoadJobSteps` (`internal/api/actions_jobs.go`) now fetches up to
+  6 jobs in parallel (`jobStepsConcurrency = 6`) instead of one after
+  another, preserving slice order and cancelling remaining requests on the
+  first error or context cancellation.
+- Added concurrency-bound, error-cancellation and context-cancellation
+  tests in `internal/api/actions_jobs_test.go`, and made `jobRequests`
+  atomic in `internal/cli/run/jobs_test.go`.
+- Marked BACKLOG B-65 as done.
+
+---
+
+## 2026-12-06 — Phase 5d: run rerun, run cancel, run delete
+Phase: 5d (v0.3.0 in progress)
+Spec:  §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9
+
+Added:
+- `fjo run rerun [<run-id>]` (whole run, or one job with `--job`),
+  `fjo run cancel [<run-id>]` and `fjo run delete [<run-id>]`, all Forgejo
+  17 only; on Forgejo 15 they exit 15 from `Capabilities` before any
+  request (B-9). Cancel and delete ask for confirmation on a terminal and
+  require `--yes` without one.
+- internal/api/actions_mutate.go: `RerunRun`, `RerunJob`, `CancelRun`,
+  `DeleteRun` (the endpoints were already registered for the swagger test
+  and the capability groups in 5a).
+- internal/cli/run/mutate.go: the three commands; 404 maps to exit 12
+  ("run/job N not found"), the 400 of a still-running run on rerun maps to
+  exit 13 with a hint.
+- internal/cli/cmdutil/command.go: `ConfirmAction` moved here from
+  internal/cli/repo/mutate.go, now shared by repo and run commands.
+- Tests: httptest (204, 400 on rerun, 404, 403, declined and accepted
+  confirmation, `--yes` required without a terminal, exit 15 on 15 via
+  swagger and version table, unclassified server proceeds), integration on
+  15.0.11 and 17.0.1 (cancel a waiting run, delete it, rerun a finished run
+  and a single job with a runner, bad IDs are exit 12).
+- Docs: commands.md (three commands, version table), compatibility.md
+  (`--failed` does not exist, cancel of a finished run is a 204 no-op),
+  changelog/5d-run-mutations.added.md, IMPLEMENTATION.txt §16, PHASE5.txt 5d.
+
+---
+
+## 2026-12-06 — Phase 5e: run artifacts, run download; Phase 5 closed
+Phase: 5e (v0.3.0 in progress)
+Spec:  §16 Phase 5; docs/PHASE5.txt; §7.4; BACKLOG B-66
+
+Added:
+- `fjo run artifacts [<run-id>]` (Forgejo 17): table of name, size, expired,
+  expiry and ID, `-n/--name` filter, `--json/--jq/--template`
+  (`output.ArtifactFields`).
+- `fjo run download [<run-id>]` (Forgejo 17): `-n/--name` (repeatable),
+  `-D/--dir`, `--clobber`, `--skip-existing`; target names and existing
+  files are validated up front via `cmdutil.CheckTargets` before any
+  transfer starts, each artifact streams into `<name>.zip` through
+  `cmdutil.SaveFileIn` (temporary file, fsync, rename), so a transfer that
+  ends early fails with exit 14 and leaves no file. A repeated `-n` name is
+  downloaded once. Bare
+  `run download` skips expired artifacts (like `gh`), failing with exit 13
+  only if all artifacts are expired or an expired one is requested with
+  `-n`; unknown run/artifact IDs exit 12. Artifact names from the server go
+  through `cmdutil.SafeFileName`.
+- internal/api/actions_artifacts.go: `ActionArtifact`, `ListRunArtifacts`
+  (`api.List` pagination, `name` query), `ArtifactZip` (stream).
+- Tests: httptest (table, filter, JSON, 404/15/usage paths, download,
+  size mismatch leaves no file, --skip-existing, expired = 13, and a
+  redirect of the ZIP endpoint to another host that receives no
+  Authorization header); integration on 15.0.11 (exit 15) and 17.0.1
+  (empty run, bad IDs = 12). A real artifact is not producible in the test
+  setup (host runner has no node for upload-artifact@v4) — BACKLOG B-66.
+- Docs: commands.md (both commands, version table), compatibility.md
+  (parity rows, differences), changelog/5e-run-artifacts.added.md,
+  IMPLEMENTATION.txt §16,
+  PHASE5.txt 5e and acceptance criteria. BACKLOG B-58 closed (verified in
+  5c); B-45 stays open.
+
+---
+
 ## 2026-12-08 — Capability detection uses verified version table first (B-63)
 Phase: Phase 5 follow-up (B-63)
 Spec:  §9.5; BACKLOG B-63

@@ -235,8 +235,9 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 - [x] `run artifacts [<run-id>]`: zoznam (`name`, `size_in_bytes`, `expired`,
       `expires_at`), `-n/--name` filter, `--json/--jq/--template`.
 - [x] `run download [<run-id>]`: `-n/--name` (opakovateľný), `-D/--dir`,
-      `--clobber`, `--skip-existing`. Stream do dočasného súboru, kontrola
-      veľkosti proti `size_in_bytes`, fsync, rename. Expirovaný artefakt
+      `--clobber`, `--skip-existing`. Stream do dočasného súboru, fsync, rename;
+      neúplný prenos nenechá súbor (kontrola proti `size_in_bytes` sa
+      nepoužíva, nie je overená). Expirovaný artefakt
       je jasná chyba (exit 13). Názvy artefaktov zo servera sú nedôveryhodné
       (rovnaká validácia ako pri prílohách releasu).
 - [x] Token sa posiela iba na vlastný host (§7.4); presmerovanie na úložisko
