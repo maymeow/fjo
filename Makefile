@@ -42,11 +42,12 @@ fmt-check:
 # golangci-lint v2.15.0 on PATH to build the custom binary.
 GOLANGCI ?= ./bin/golangci-lint-fjo
 
-$(GOLANGCI): .custom-gcl.yml $(wildcard tools/fmtwrite/*.go) tools/fmtwrite/go.mod
+$(GOLANGCI): .custom-gcl.yml $(wildcard tools/fmtwrite/*.go) tools/fmtwrite/go.mod $(wildcard tools/termsanitize/*.go) tools/termsanitize/go.mod
 	golangci-lint custom
 
 lint: $(GOLANGCI)
 	cd tools/fmtwrite && $(GO) test ./...
+	cd tools/termsanitize && $(GO) test ./...
 	$(GOLANGCI) run ./...
 
 vuln:

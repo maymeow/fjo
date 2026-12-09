@@ -16,13 +16,15 @@ import (
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
+// workflowFile asks for a runner label nobody has, so its runs stay waiting
+// even when the test instance has a runner.
 const workflowFile = `name: ci
 on:
   push:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: docker
+    runs-on: nobody-has-this-label
     steps:
       - run: echo hello
 `
@@ -168,8 +170,8 @@ func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Cl
 	if err != nil {
 		t.Fatal(err)
 	}
-	if caps.Source != api.SourceSwagger {
-		t.Fatalf("capabilities source = %s, want swagger", caps.Source)
+	if caps.Source != api.SourceVersionTable {
+		t.Fatalf("capabilities source = %s, want version-table", caps.Source)
 	}
 	seventeenOnly := map[string]api.Support{
 		"jobs": caps.ActionsJobs, "logs": caps.ActionsLogs, "rerun": caps.ActionsRerun,
@@ -186,5 +188,18 @@ func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Cl
 		if got != want {
 			t.Errorf("Actions %s = %s on Forgejo %s, want %s", group, got, wantVersion, want)
 		}
+	}
+
+	swaggerCaps, err := client.CapabilitiesFromSwagger(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if swaggerCaps.Source != api.SourceSwagger {
+		t.Fatalf("swagger capabilities source = %s, want swagger", swaggerCaps.Source)
+	}
+	wantSwagger := caps
+	wantSwagger.Source = api.SourceSwagger
+	if swaggerCaps != wantSwagger {
+		t.Errorf("live swagger capabilities %+v disagree with version table %+v", swaggerCaps, caps)
 	}
 }

@@ -27,7 +27,7 @@ func TestSanitizeRepoForTerminal(t *testing.T) {
 	if !strings.Contains(raw.String(), "description:\tline one line two ^[]52;c;cHduZWQ=^G\n") {
 		t.Errorf("raw description not on one safe line:\n%s", raw.String())
 	}
-	if r.Description == safe.Description || r.Parent.FullName == safe.Parent.FullName {
+	if r.Description == safe.description || r.Parent.FullName == safe.parentFullName {
 		t.Error("sanitizeRepo must not modify the original repository")
 	}
 }

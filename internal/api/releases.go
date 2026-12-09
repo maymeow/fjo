@@ -54,13 +54,12 @@ type CreateReleaseOptions struct {
 
 // EditReleaseOptions distinguishes absent fields from explicit empty values.
 type EditReleaseOptions struct {
-	TagName          *string `json:"tag_name,omitempty"`
-	Name             *string `json:"name,omitempty"`
-	Body             *string `json:"body,omitempty"`
-	TargetCommitish  *string `json:"target_commitish,omitempty"`
-	Draft            *bool   `json:"draft,omitempty"`
-	Prerelease       *bool   `json:"prerelease,omitempty"`
-	HideArchiveLinks *bool   `json:"hide_archive_links,omitempty"`
+	TagName         *string `json:"tag_name,omitempty"`
+	Name            *string `json:"name,omitempty"`
+	Body            *string `json:"body,omitempty"`
+	TargetCommitish *string `json:"target_commitish,omitempty"`
+	Draft           *bool   `json:"draft,omitempty"`
+	Prerelease      *bool   `json:"prerelease,omitempty"`
 }
 
 // ReleaseListOptions controls which releases are included in a listing.

@@ -1,3 +1,5 @@
+// Package output formats CLI results: tables, JSON, paging, body editing,
+// and terminal sanitization of server-provided strings.
 package output
 
 import "strings"
