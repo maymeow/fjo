@@ -1425,7 +1425,7 @@ Decision:
 ### B-69 — Command layout for secrets, variables and webhooks
 
 Type:     decision
-Status:   accepted -> docs/PHASE6.txt
+Status:   accepted -> §5.8, docs/PHASE6.txt
 Added:    2026-12-09
 Phase:    Phase 6
 
