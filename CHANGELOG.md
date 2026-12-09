@@ -5,12 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 project uses [Semantic Versioning](https://semver.org/).
 
 Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
+Changes that are not released yet are collected as fragments in
+[changelog/](changelog/README.md) and added here when a version is released.
 
 ## [Unreleased]
-
-### Added
-
-- `fjo run list` and `fjo run view` show Forgejo Actions workflow runs on Forgejo 15 and 17. `run list` filters by event, status, branch, workflow file and commit; both support `--json`, `--jq` and `--template`, and `run view` supports `--web` and `--exit-status`.
 
 ## [0.2.1] - 2026-12-04
 

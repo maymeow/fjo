@@ -58,8 +58,10 @@ Instructions for AI coding agents working on `fjo`.
 
 - User documentation lives in `docs/` (`commands.md`, `authentication.md`, `compatibility.md`, `architecture.md`, `development.md`). When you change a command's behaviour, flags or output, update the relevant page in the same change.
 - `docs/IMPLEMENTATION.txt` is the specification; follow it.
-- **`CHANGELOG.md`** (user-facing, [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)): add every user-visible change under `## [Unreleased]` in the matching section (`### Added`, `### Changed`, `### Fixed`, `### Removed`). Write it from the user's point of view; internal refactors and lint fixes do not belong here.
-- **`docs/CHANGELOG.txt`** (internal development log): record what was actually implemented and update its "Current status" block.
+- **Changelogs are written as fragments, never into `CHANGELOG.md` or `docs/CHANGELOG.txt` directly** (those two files are only changed by `scripts/changelog-assemble.sh` at release). Format and naming: `changelog/README.md`. Use `<slug>` = task id + short slug (e.g. `5e-run-artifacts`) so two branches never pick the same name.
+  - **User-facing** (`CHANGELOG.md`, [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)): add `changelog/<slug>.<added|changed|fixed|removed>.md` with Markdown bullets for every user-visible change. Write it from the user's point of view; internal refactors and lint fixes do not belong here.
+  - **Internal development log** (`docs/CHANGELOG.txt`): add `changelog/dev/<slug>.md` recording what was actually implemented, starting with the `## YYYY-MM-DD — <title>` line. The log has no "Current status" block.
+  - `scripts/changelog-assemble.sh --check` validates the fragments; `make test` runs it.
 - **`docs/BACKLOG.txt`**: new ideas, scope changes, open decisions and unfinished work go here, never into code comments.
 
 ## Code Commenting & Clean Code Rules
