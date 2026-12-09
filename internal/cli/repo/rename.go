@@ -60,7 +60,7 @@ func runRename(ctx context.Context, f *app.Factory, o renameOptions, args []stri
 	if err != nil {
 		return err
 	}
-	if err := confirmAction(f, o.yes, "Rename", ref.String()+" to "+newName); err != nil {
+	if err := cmdutil.ConfirmAction(f, o.yes, "Rename", ref.String()+" to "+newName); err != nil {
 		return err
 	}
 	client, _, err := f.ClientFor(ref.Host)

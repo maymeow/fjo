@@ -1,0 +1,1 @@
+- `fjo run rerun` reruns a workflow run, or one job of it with `--job`; `fjo run cancel` cancels a run; `fjo run delete` deletes a run with its jobs and logs. Forgejo 17 only; on Forgejo 15 they exit with code 15. `run cancel` and `run delete` ask for confirmation on a terminal and require `--yes` in a script.

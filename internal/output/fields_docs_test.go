@@ -55,6 +55,7 @@ func documentedJSONFieldCatalogs() []struct {
 		{"RunFields", RunFields},
 		{"RunViewFields", RunViewFields},
 		{"JobFields", JobFields},
+		{"ArtifactFields", ArtifactFields},
 	}
 }
 
