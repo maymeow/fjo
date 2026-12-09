@@ -1,0 +1,1 @@
+- `fjo release download --skip-existing` no longer overwrites a file that appears while the download is running.

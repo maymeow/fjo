@@ -170,8 +170,8 @@ func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Cl
 	if err != nil {
 		t.Fatal(err)
 	}
-	if caps.Source != api.SourceSwagger {
-		t.Fatalf("capabilities source = %s, want swagger", caps.Source)
+	if caps.Source != api.SourceVersionTable {
+		t.Fatalf("capabilities source = %s, want version-table", caps.Source)
 	}
 	seventeenOnly := map[string]api.Support{
 		"jobs": caps.ActionsJobs, "logs": caps.ActionsLogs, "rerun": caps.ActionsRerun,
@@ -188,5 +188,18 @@ func assertActionsCapabilities(ctx context.Context, t *testing.T, client *api.Cl
 		if got != want {
 			t.Errorf("Actions %s = %s on Forgejo %s, want %s", group, got, wantVersion, want)
 		}
+	}
+
+	swaggerCaps, err := client.CapabilitiesFromSwagger(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if swaggerCaps.Source != api.SourceSwagger {
+		t.Fatalf("swagger capabilities source = %s, want swagger", swaggerCaps.Source)
+	}
+	wantSwagger := caps
+	wantSwagger.Source = api.SourceSwagger
+	if swaggerCaps != wantSwagger {
+		t.Errorf("live swagger capabilities %+v disagree with version table %+v", swaggerCaps, caps)
 	}
 }

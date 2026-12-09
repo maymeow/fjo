@@ -4,42 +4,34 @@ Internal development log. Records what was actually done during implementation,
 so anyone (human or agent) can see where the project stands.
 
 This is NOT the user-facing CHANGELOG.md required by IMPLEMENTATION.txt §4/§14.
-The user-facing changelog is derived from this log at release time.
+
+Entries are not written into this file directly. Each change adds a fragment
+changelog/dev/<slug>.md (see changelog/README.md); scripts/changelog-assemble.sh
+moves the fragments to the top of this file when a version is released.
+The latest release and docs/PHASE*.txt show where the project stands.
 
 New ideas, scope changes and open decisions go to docs/BACKLOG.txt, not here.
 
 ---
 
-## 2026-12-06 — Phase 5e: run artifacts, run download; Phase 5 closed
-Phase: 5e (v0.3.0 in progress)
-Spec:  §16 Phase 5; docs/PHASE5.txt; §7.4; BACKLOG B-66
+## 2026-12-08 — Capability detection uses verified version table first (B-63)
+Phase: Phase 5 follow-up (B-63)
+Spec:  §9.5; BACKLOG B-63
 
-Added:
-- `fjo run artifacts [<run-id>]` (Forgejo 17): table of name, size, expired,
-  expiry and ID, `-n/--name` filter, `--json/--jq/--template`
-  (`output.ArtifactFields`).
-- `fjo run download [<run-id>]` (Forgejo 17): `-n/--name` (repeatable),
-  `-D/--dir`, `--clobber`, `--skip-existing`; target names and existing
-  files are validated up front via `cmdutil.CheckTargets` before any
-  transfer starts, each artifact streams into `<name>.zip` through
-  `cmdutil.SaveFileIn` (temporary file, fsync, rename), and the byte count
-  is checked against the response `Content-Length` when present. Bare
-  `run download` skips expired artifacts (like `gh`), failing with exit 13
-  only if all artifacts are expired or an expired one is requested with
-  `-n`; unknown run/artifact IDs exit 12. Artifact names from the server go
-  through `cmdutil.SafeFileName`.
-- internal/api/actions_artifacts.go: `ActionArtifact`, `ListRunArtifacts`
-  (`api.List` pagination, `name` query), `ArtifactZip` (stream).
-- Tests: httptest (table, filter, JSON, 404/15/usage paths, download,
-  size mismatch leaves no file, --skip-existing, expired = 13, and a
-  redirect of the ZIP endpoint to another host that receives no
-  Authorization header); integration on 15.0.11 (exit 15) and 17.0.1
-  (empty run, bad IDs = 12). A real artifact is not producible in the test
-  setup (host runner has no node for upload-artifact@v4) — BACKLOG B-66.
-- Docs: commands.md (both commands, version table), compatibility.md
-  (parity rows, differences), CHANGELOG.md, IMPLEMENTATION.txt §16,
-  PHASE5.txt 5e and acceptance criteria. BACKLOG B-58 closed (verified in
-  5c); B-45 stays open.
+Changed:
+- `Client.Capabilities` (`internal/api/capabilities.go`) now checks the
+  table of verified Forgejo majors (15, 17) before fetching
+  `/swagger.v1.json` for release versions. Verified releases return
+  `SourceVersionTable` with zero swagger transfer (avoiding the 869 KB
+  uncompressed download on every 17-only Actions command); pre-release
+  builds (`-` before `+`) and unverified versions still fetch the swagger
+  spec and fall back to `SourceNone` (all `SupportUnknown`) if unusable.
+- Added `Client.CapabilitiesFromSwagger` so integration tests still
+  exercise live `/swagger.v1.json` detection on Forgejo 15 and 17 and check
+  that it agrees with the version table.
+- Updated `internal/api/client_test.go`, `internal/cli/run/jobs_test.go`,
+  `test/integration/runs_test.go`, `docs/IMPLEMENTATION.txt` §9.5 and
+  `docs/BACKLOG.txt` B-63.
 
 ---
 
@@ -109,35 +101,6 @@ Notes / next steps:
 - Dynamic paths (pagination `next` links, swagger fetch, conditional create
   paths once the Endpoint variable is chosen) may still use
   `http.MethodGet` / free-form methods when no Expand is involved.
-
----
-
-## 2026-12-06 — Phase 5d: run rerun, run cancel, run delete
-Phase: 5d (v0.3.0 in progress)
-Spec:  §16 Phase 5; docs/PHASE5.txt; BACKLOG B-9
-
-Added:
-- `fjo run rerun [<run-id>]` (whole run, or one job with `--job`),
-  `fjo run cancel [<run-id>]` and `fjo run delete [<run-id>]`, all Forgejo
-  17 only; on Forgejo 15 they exit 15 from `Capabilities` before any
-  request (B-9). Cancel and delete ask for confirmation on a terminal and
-  require `--yes` without one.
-- internal/api/actions_mutate.go: `RerunRun`, `RerunJob`, `CancelRun`,
-  `DeleteRun` (the endpoints were already registered for the swagger test
-  and the capability groups in 5a).
-- internal/cli/run/mutate.go: the three commands; 404 maps to exit 12
-  ("run/job N not found"), the 400 of a still-running run on rerun maps to
-  exit 13 with a hint.
-- internal/cli/cmdutil/command.go: `ConfirmAction` moved here from
-  internal/cli/repo/mutate.go, now shared by repo and run commands.
-- Tests: httptest (204, 400 on rerun, 404, 403, declined and accepted
-  confirmation, `--yes` required without a terminal, exit 15 on 15 via
-  swagger and version table, unclassified server proceeds), integration on
-  15.0.11 and 17.0.1 (cancel a waiting run, delete it, rerun a finished run
-  and a single job with a runner, bad IDs are exit 12).
-- Docs: commands.md (three commands, version table), compatibility.md
-  (`--failed` does not exist, cancel of a finished run is a 204 no-op),
-  CHANGELOG.md, IMPLEMENTATION.txt §16, PHASE5.txt 5d.
 
 ---
 
@@ -358,41 +321,11 @@ Changed:
 
 ---
 
-## Current status
-
-- Phase:            Phase 5 - Actions complete (5a-5e: capabilities, run
-                    list/view/watch, workflow run, jobs, logs,
-                    rerun/cancel/delete, artifacts); Phase 4 complete,
-                    v0.2.1 released; v0.3.0 ready for review
-- Next target:      merge the Phase 5 PRs and tag v0.3.0; then Phase 6
-                    (docs/IMPLEMENTATION.txt §16); open BACKLOG items
-                    B-45, B-66 among others;
-                    B-57 size limit resolved (no preflight), allowed
-                    types still unverified; Phase 5 scope fixed by the B-10
-                    spike
-- Last updated:     2026-12-06
-- B-9 (capabilities): Client.Capabilities implemented without a cache;
-                    `run jobs` and `run logs` call it (cost measured in 5c,
-                    B-63 proposes the version table first); `pr review`
-                    keeps its probe
-- B-10 (Actions spike): done 2026-12-04 against Forgejo 15.0.11 and
-                    17.0.1 containers; §5.7, §9.5 and Phase 5 rewritten to
-                    the real API (15: runs read + dispatch only; 17 adds
-                    jobs/logs/rerun/cancel/artifacts/delete)
-- Repo:             https://github.com/maymeow/fjo (public), branch main
-- Phase 0 open:     self-hosted Forgejo runners; race tests (B-35);
-                    GitHub Actions CI added (first run on PR)
-- Phase 3 open:     none; deferred after Phase 3: B-38, B-45, B-47,
-                    B-50
-- Blockers:         none (B-33 license and B-34 module path decided)
-
-Update this block whenever an entry below changes the status.
-
----
-
 ## Entry format
 
 Newest entries on top. One entry per working session / merged change set.
+The fragment in changelog/dev/ holds exactly this entry, starting at the
+`## YYYY-MM-DD — <short title>` line.
 
     ## YYYY-MM-DD — <short title>
     Phase: <phase number / target version>

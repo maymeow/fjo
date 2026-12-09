@@ -425,14 +425,14 @@ func serveSwagger(body string) http.HandlerFunc {
 }
 
 func TestCapabilitiesFromSwagger(t *testing.T) {
-	cs, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
+	cs, c := newCapabilityFixture(t, "18.0.0+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
 
 	caps, err := c.Capabilities(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Capabilities{
-		Version: "17.0.1+gitea-1.22.0", Source: SourceSwagger, PullRequestReview: SupportYes,
+		Version: "18.0.0+gitea-1.22.0", Source: SourceSwagger, PullRequestReview: SupportYes,
 		ReleaseAssets: SupportNo, ActionsRuns: SupportNo, ActionsDispatch: SupportNo, ActionsJobs: SupportNo,
 		ActionsLogs: SupportNo, ActionsRerun: SupportNo, ActionsCancel: SupportNo, ActionsArtifacts: SupportNo, ActionsDelete: SupportNo,
 	}
@@ -447,15 +447,48 @@ func TestCapabilitiesFromSwagger(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesSwaggerOverridesVersionTable(t *testing.T) {
-	_, c := newCapabilityFixture(t, "17.0.1", serveSwagger(reviewOnlySwagger))
+func TestCapabilitiesVersionTableSkipsSwagger(t *testing.T) {
+	cs, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
 
 	caps, err := c.Capabilities(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if caps.Source != SourceSwagger || caps.ReleaseAssets != SupportNo {
-		t.Errorf("caps = %+v", caps)
+	if caps != allCapabilities("17.0.1+gitea-1.22.0") {
+		t.Errorf("caps = %+v, want %+v", caps, allCapabilities("17.0.1+gitea-1.22.0"))
+	}
+	if got := cs.hits(); got != 0 {
+		t.Errorf("swagger fetched %d times for a verified major, want 0", got)
+	}
+
+	swaggerCaps, err := c.CapabilitiesFromSwagger(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if swaggerCaps.Source != SourceSwagger || swaggerCaps.ReleaseAssets != SupportNo {
+		t.Errorf("CapabilitiesFromSwagger = %+v", swaggerCaps)
+	}
+	if got := cs.hits(); got != 1 {
+		t.Errorf("swagger fetched %d times after CapabilitiesFromSwagger, want 1", got)
+	}
+}
+
+func TestCapabilitiesPrereleaseUsesSwagger(t *testing.T) {
+	for _, version := range []string{"17.0.0-dev-1234-gabcdef+gitea-1.22.0", "17.0.0-rc1", "15.0.0-rc.1+gitea-1.22.0"} {
+		t.Run(version, func(t *testing.T) {
+			cs, c := newCapabilityFixture(t, version, serveSwagger(reviewOnlySwagger))
+
+			caps, err := c.Capabilities(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if caps.Source != SourceSwagger || caps.ActionsJobs != SupportNo || caps.PullRequestReview != SupportYes {
+				t.Errorf("caps = %+v, want swagger-derived answers", caps)
+			}
+			if got := cs.hits(); got != 1 {
+				t.Errorf("swagger fetched %d times for prerelease %q, want 1", got, version)
+			}
+		})
 	}
 }
 
@@ -472,14 +505,18 @@ func TestCapabilitiesFallbackWhenSwaggerUnusable(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, c := newCapabilityFixture(t, "17.0.1+gitea-1.22.0", tc.handler)
+			cs, c := newCapabilityFixture(t, "18.0.0+gitea-1.22.0", tc.handler)
 
 			caps, err := c.Capabilities(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if caps != allCapabilities("17.0.1+gitea-1.22.0") {
-				t.Errorf("caps = %+v, want %+v", caps, allCapabilities("17.0.1+gitea-1.22.0"))
+			want := Capabilities{Version: "18.0.0+gitea-1.22.0", Source: SourceNone}
+			if caps != want {
+				t.Errorf("caps = %+v, want %+v", caps, want)
+			}
+			if got := cs.hits(); got != 1 {
+				t.Errorf("swagger fetched %d times, want 1", got)
 			}
 		})
 	}
@@ -495,7 +532,7 @@ func allCapabilities(version string) Capabilities {
 }
 
 func TestCapabilitiesVersionTableDiffersPerMajor(t *testing.T) {
-	_, c := newCapabilityFixture(t, "15.0.11+gitea-1.22.0", http.NotFound)
+	cs, c := newCapabilityFixture(t, "15.0.11+gitea-1.22.0", serveSwagger(reviewOnlySwagger))
 
 	caps, err := c.Capabilities(context.Background())
 	if err != nil {
@@ -511,10 +548,13 @@ func TestCapabilitiesVersionTableDiffersPerMajor(t *testing.T) {
 	if caps != want {
 		t.Errorf("caps = %+v, want %+v", caps, want)
 	}
+	if got := cs.hits(); got != 0 {
+		t.Errorf("swagger fetched %d times for a verified major, want 0", got)
+	}
 }
 
 func TestCapabilitiesUnknownVersionIsUnknownNotNo(t *testing.T) {
-	for _, version := range []string{"16.0.0", "18.1.0", "14.0.3", "1.22.0", "", "nightly"} {
+	for _, version := range []string{"16.0.0", "18.1.0", "14.0.3", "1.22.0", "17.0.0-dev-1234-gabcdef+gitea-1.22.0", "15.0.0-rc1", "", "nightly"} {
 		t.Run(version, func(t *testing.T) {
 			_, c := newCapabilityFixture(t, version, http.NotFound)
 
@@ -534,7 +574,7 @@ func TestCapabilitiesCancelDuringSwaggerFetchIsAnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var calls atomic.Int32
-	cs, c := newCapabilityFixture(t, "17.0.1", func(w http.ResponseWriter, r *http.Request) {
+	cs, c := newCapabilityFixture(t, "18.0.0", func(w http.ResponseWriter, r *http.Request) {
 		if calls.Add(1) == 1 {
 			cancel()
 			<-r.Context().Done()
@@ -548,7 +588,7 @@ func TestCapabilitiesCancelDuringSwaggerFetchIsAnError(t *testing.T) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 	if caps != (Capabilities{}) {
-		t.Errorf("caps = %+v, want none: a cancelled fetch must not become a version-table answer", caps)
+		t.Errorf("caps = %+v, want none: a cancelled fetch must not become an unknown-capabilities answer", caps)
 	}
 	if got := cs.hits(); got != 1 {
 		t.Fatalf("swagger fetched %d times, want 1", got)

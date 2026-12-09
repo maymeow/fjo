@@ -59,10 +59,11 @@ type CapabilitySource string
 
 // Capability sources.
 const (
-	// SourceSwagger means the instance's own /swagger.v1.json was read.
+	// SourceSwagger means the server version was not in the verified table and
+	// the instance's own /swagger.v1.json was read.
 	SourceSwagger CapabilitySource = "swagger"
-	// SourceVersionTable means the swagger spec was unavailable and the
-	// server version is one fjo has verified against a pinned spec.
+	// SourceVersionTable means the server version is one fjo has verified
+	// against a pinned spec.
 	SourceVersionTable CapabilitySource = "version-table"
 	// SourceNone means neither source gave an answer; all fields are Unknown.
 	SourceNone CapabilitySource = "none"
@@ -104,11 +105,11 @@ var capabilityEndpoints = []struct {
 }
 
 // Capabilities reports what the instance supports. It asks GET /version and
-// derives the answer from the instance's own swagger spec. When the spec
-// cannot be used it falls back to the table of verified versions; an
-// unverified version yields Unknown, never No. Every call fetches the spec;
-// there is no cache (BACKLOG B-9). Only a failing GET /version or a
-// cancelled context returns an error.
+// uses the table of verified Forgejo majors first for release versions
+// (BACKLOG B-63). For pre-release builds or any other version it reads the
+// instance's own /swagger.v1.json; if the spec cannot be used every field is
+// Unknown, never No. There is no cache (BACKLOG B-9). Only a failing
+// GET /version or a cancelled context returns an error.
 func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	version, err := c.ServerVersion(ctx)
 	if err != nil {
@@ -117,7 +118,25 @@ func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	return c.detectCapabilities(ctx, version)
 }
 
+// CapabilitiesFromSwagger reads the instance's /swagger.v1.json directly,
+// bypassing the verified version table. If the spec cannot be used every field
+// is Unknown, never No.
+func (c *Client) CapabilitiesFromSwagger(ctx context.Context) (Capabilities, error) {
+	version, err := c.ServerVersion(ctx)
+	if err != nil {
+		return Capabilities{}, err
+	}
+	return c.capabilitiesFromSwagger(ctx, version)
+}
+
 func (c *Client) detectCapabilities(ctx context.Context, version string) (Capabilities, error) {
+	if caps := capabilitiesFromVersion(version); caps.Source == SourceVersionTable {
+		return caps, nil
+	}
+	return c.capabilitiesFromSwagger(ctx, version)
+}
+
+func (c *Client) capabilitiesFromSwagger(ctx context.Context, version string) (Capabilities, error) {
 	paths, err := c.fetchSwaggerPaths(ctx)
 	switch {
 	case err == nil:
@@ -125,8 +144,8 @@ func (c *Client) detectCapabilities(ctx context.Context, version string) (Capabi
 	case ctx.Err() != nil:
 		return Capabilities{}, ctx.Err()
 	}
-	c.log.Debug("swagger spec unavailable, using version table", "version", version, "err", err.Error())
-	return capabilitiesFromVersion(version), nil
+	c.log.Debug("swagger spec unavailable, capabilities unknown", "version", version, "err", err.Error())
+	return Capabilities{Version: version, Source: SourceNone}, nil
 }
 
 func capabilitiesFromPaths(version string, paths map[string]map[string]json.RawMessage) Capabilities {
@@ -147,6 +166,9 @@ func supportFromPaths(paths map[string]map[string]json.RawMessage, endpoints []E
 }
 
 func capabilitiesFromVersion(version string) Capabilities {
+	if isPrerelease(version) {
+		return Capabilities{Version: version, Source: SourceNone}
+	}
 	major, ok := majorVersion(version)
 	if !ok || !verifiedMajors[major] {
 		return Capabilities{Version: version, Source: SourceNone}
@@ -156,6 +178,11 @@ func capabilitiesFromVersion(version string) Capabilities {
 		group.set(&caps, supportFromMajor(major, group.endpoints))
 	}
 	return caps
+}
+
+func isPrerelease(version string) bool {
+	core, _, _ := strings.Cut(version, "+")
+	return strings.Contains(core, "-")
 }
 
 func supportFromMajor(major int, endpoints []Endpoint) Support {
