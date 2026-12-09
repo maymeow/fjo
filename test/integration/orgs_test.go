@@ -30,8 +30,8 @@ func TestOrgsAgainstForgejo(t *testing.T) {
 	privOrg := "fjo-priv-" + suffix
 	member := "fjo-member-" + suffix
 	outsider := "fjo-outsider-" + suffix
-	memberToken := createAccount(t, admin, member, "member-pass-"+suffix)
-	outsiderToken := createAccount(t, admin, outsider, "outsider-pass-"+suffix)
+	memberToken := createAccount(t, inst, admin, member, "member-pass-"+suffix)
+	outsiderToken := createAccount(t, inst, admin, outsider, "outsider-pass-"+suffix)
 
 	r, env := envRunner(t, inst)
 	t.Cleanup(func() {

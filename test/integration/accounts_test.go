@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ import (
 // POST /admin/users/{username}/tokens (Phase 6a helper; the main test token
 // belongs to an admin because scripts/test-forgejo.sh creates it with
 // --admin). The account is deleted when the test finishes.
-func createAccount(t *testing.T, client *api.Client, username, password string) string {
+func createAccount(t *testing.T, inst instance, client *api.Client, username, password string) string {
 	t.Helper()
 	ctx := context.Background()
 	err := client.JSON(ctx, http.MethodPost, "admin/users", map[string]any{
@@ -35,13 +36,31 @@ func createAccount(t *testing.T, client *api.Client, username, password string) 
 	t.Cleanup(func() {
 		_ = client.JSON(context.Background(), http.MethodDelete, "admin/users/"+username, nil, nil)
 	})
+	// POST /admin/users/{username}/tokens is 404 on Forgejo 15, so the token
+	// is created with the new account's own basic auth instead; that endpoint
+	// exists on both pinned versions.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		apiURL(inst.url)+"/users/"+username+"/tokens",
+		strings.NewReader(`{"name":"fjo-integration"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth(username, password)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("create token for %s: %v", username, err)
+	}
+	defer resp.Body.Close()
 	var tok struct {
 		Sha   string `json:"sha"`
 		Token string `json:"token"`
 	}
-	if err := client.JSON(ctx, http.MethodPost, "admin/users/"+username+"/tokens",
-		map[string]any{"name": "fjo-integration"}, &tok); err != nil {
-		t.Fatalf("create token for %s: %v", username, err)
+	if err := json.NewDecoder(resp.Body).Decode(&tok); err != nil {
+		t.Fatalf("decode token response for %s (HTTP %d): %v", username, resp.StatusCode, err)
+	}
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		t.Fatalf("create token for %s: HTTP %d", username, resp.StatusCode)
 	}
 	if tok.Token != "" {
 		return tok.Token
