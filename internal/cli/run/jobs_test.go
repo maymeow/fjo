@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/maymeow/fjo/internal/fjoerr"
@@ -126,20 +127,20 @@ func TestJobsJSON(t *testing.T) {
 }
 
 func TestJobsFetchesStepsOnlyWhenAsked(t *testing.T) {
-	var jobRequests int
+	var jobRequests atomic.Int32
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, apiPath+"/jobs/") {
-			jobRequests++
+			jobRequests.Add(1)
 		}
 		jobsRoutes(t)(w, r)
 	}
 	for _, args := range [][]string{{"jobs", "7"}, {"jobs", "7", "--json", "name,status"}} {
-		if got := run(t, forgejo17(t, handler), false, args...); got.code != 0 || jobRequests != 0 {
-			t.Fatalf("%v fetched steps: %+v (%d job requests)", args, got, jobRequests)
+		if got := run(t, forgejo17(t, handler), false, args...); got.code != 0 || jobRequests.Load() != 0 {
+			t.Fatalf("%v fetched steps: %+v (%d job requests)", args, got, jobRequests.Load())
 		}
 	}
-	if got := run(t, forgejo17(t, handler), false, "jobs", "7", "--json", "name,steps"); got.code != 0 || jobRequests != 2 {
-		t.Fatalf("%+v (%d job requests)", got, jobRequests)
+	if got := run(t, forgejo17(t, handler), false, "jobs", "7", "--json", "name,steps"); got.code != 0 || jobRequests.Load() != 2 {
+		t.Fatalf("%+v (%d job requests)", got, jobRequests.Load())
 	}
 }
 
