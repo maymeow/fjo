@@ -34,8 +34,8 @@ problem() {
 	problems=$((problems + 1))
 }
 
-first_text_line() {
-	grep -m1 '[^[:space:]]' "$1" || true
+first_line() {
+	head -n1 "$1"
 }
 
 check_user_fragment() {
@@ -45,9 +45,9 @@ check_user_fragment() {
 		problem "changelog/$name: expected <slug>.<added|changed|fixed|removed>.md (lowercase letters, digits, dashes)"
 		return
 	fi
-	first="$(first_text_line "$file")"
+	first="$(first_line "$file")"
 	if [[ $first != "- "* ]]; then
-		problem "changelog/$name: must start with a '- ' bullet"
+		problem "changelog/$name: the first line must be a '- ' bullet"
 	fi
 }
 
@@ -58,7 +58,7 @@ check_dev_fragment() {
 		problem "changelog/dev/$name: expected <slug>.md (lowercase letters, digits, dashes)"
 		return
 	fi
-	first="$(first_text_line "$file")"
+	first="$(first_line "$file")"
 	if ! [[ $first =~ $dev_head_re ]]; then
 		problem "changelog/dev/$name: first line must be '## YYYY-MM-DD — <title>'"
 		return
@@ -109,7 +109,7 @@ dev_fragments_by_date() {
 	local file
 	for file in "$root"/changelog/dev/*.md; do
 		[ -f "$file" ] || continue
-		printf '%s\t%s\n' "$(first_text_line "$file" | cut -c4-13)" "$file"
+		printf '%s\t%s\n' "$(first_line "$file" | cut -c4-13)" "$file"
 	done | sort -t "$(printf '\t')" -k1,1r -k2,2 | cut -f2
 	return 0
 }

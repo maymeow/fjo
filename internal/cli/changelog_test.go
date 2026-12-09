@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -39,8 +40,8 @@ Phase: 1
 
 func runChangelogScript(t *testing.T, root string, args ...string) (string, error) {
 	t.Helper()
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("bash is not available")
+	if _, err := exec.LookPath("bash"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX bash (not run on windows)")
 	}
 	script, err := filepath.Abs(changelogScript)
 	if err != nil {
@@ -94,14 +95,16 @@ func TestChangelogCheckRejectsBadFragments(t *testing.T) {
 		content string
 		want    string
 	}{
-		"unknown type":    {"changelog/x.added-ish.md", "- a\n", "changelog/x.added-ish.md"},
-		"uppercase slug":  {"changelog/Foo.added.md", "- a\n", "changelog/Foo.added.md"},
-		"missing type":    {"changelog/foo.md", "- a\n", "changelog/foo.md"},
-		"empty fragment":  {"changelog/foo.fixed.md", "\n\n", "must start with a '- ' bullet"},
-		"no bullet":       {"changelog/foo.fixed.md", "Fixed a thing.\n", "must start with a '- ' bullet"},
-		"dev no heading":  {"changelog/dev/foo.md", "Phase: 1\n- a\n", "first line must be"},
-		"dev only header": {"changelog/dev/foo.md", "## 2026-01-01 — Title\n", "needs content"},
-		"dev bad name":    {"changelog/dev/Foo.md", "## 2026-01-01 — T\nbody\n", "changelog/dev/Foo.md"},
+		"unknown type":      {"changelog/x.added-ish.md", "- a\n", "changelog/x.added-ish.md"},
+		"uppercase slug":    {"changelog/Foo.added.md", "- a\n", "changelog/Foo.added.md"},
+		"missing type":      {"changelog/foo.md", "- a\n", "changelog/foo.md"},
+		"empty fragment":    {"changelog/foo.fixed.md", "\n\n", "the first line must be a '- ' bullet"},
+		"no bullet":         {"changelog/foo.fixed.md", "Fixed a thing.\n", "the first line must be a '- ' bullet"},
+		"leading blank":     {"changelog/foo.fixed.md", "\n- a\n", "the first line must be a '- ' bullet"},
+		"dev leading blank": {"changelog/dev/foo.md", "\n## 2026-01-01 — T\nbody\n", "first line must be"},
+		"dev no heading":    {"changelog/dev/foo.md", "Phase: 1\n- a\n", "first line must be"},
+		"dev only header":   {"changelog/dev/foo.md", "## 2026-01-01 — Title\n", "needs content"},
+		"dev bad name":      {"changelog/dev/Foo.md", "## 2026-01-01 — T\nbody\n", "changelog/dev/Foo.md"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -252,7 +255,7 @@ func TestChangelogReleaseRefusals(t *testing.T) {
 				writeTestFile(t, root, "changelog/a.added.md", "no bullet\n")
 			},
 			args: []string{"1.1.0"},
-			want: "must start with a '- ' bullet",
+			want: "the first line must be a '- ' bullet",
 		},
 	}
 	for name, tc := range cases {
