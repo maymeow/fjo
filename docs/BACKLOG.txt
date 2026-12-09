@@ -1461,3 +1461,25 @@ Proposal / options:
 Decision:
 - 2026-12-09: accepted as listed; organization and user scopes come after
   v0.4.0 as `--org` and `--user` on the same top-level commands.
+
+### B-71 — Remove the redundant "Set release notes" workflow step
+
+Type:     tech-debt
+Status:   open
+Added:    2026-12-09
+Phase:    before v0.4.0
+
+Context:
+- PR #57 added a `gh release edit --notes-file` step to
+  `.github/workflows/release.yaml`. PR #56 fixed the cause (GoReleaser skipped
+  the release notes file because of `changelog: disable: true`), so the step
+  now writes the same text a second time.
+- Two writers can hide whether the #56 fix works, and a failure of the step
+  would leave a red job after a published release.
+- The GitHub App has no `workflows` permission, so a person must push the
+  change.
+Proposal / options:
+- Remove the step in a PR from a person's account before tagging v0.4.0, so
+  the v0.4.0 release body shows that GoReleaser alone sets it.
+Decision:
+-

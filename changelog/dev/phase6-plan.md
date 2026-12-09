@@ -6,6 +6,8 @@ Added:
 - docs/PHASE6.txt: milestones 6a to 6e, endpoints, verified server behaviour
   and checklist for v0.4.0 (organizations, teams, collaborators, SSH and
   deploy keys, webhooks, secrets, variables).
+- BACKLOG B-71: remove the redundant release notes step from release.yaml
+  before v0.4.0 (needs a human push).
 - BACKLOG B-67 .. B-70: where secret values come from, masking of webhook
   credentials, command layout, deferred endpoints.
 - Spike method: both pinned swaggers compared, then a probe on Forgejo 15.0.11
