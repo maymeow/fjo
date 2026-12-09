@@ -10,8 +10,9 @@ Added:
   `-D/--dir`, `--clobber`, `--skip-existing`; target names and existing
   files are validated up front via `cmdutil.CheckTargets` before any
   transfer starts, each artifact streams into `<name>.zip` through
-  `cmdutil.SaveFileIn` (temporary file, fsync, rename), and the byte count
-  is checked against the response `Content-Length` when present. Bare
+  `cmdutil.SaveFileIn` (temporary file, fsync, rename), so a transfer that
+  ends early fails with exit 14 and leaves no file. A repeated `-n` name is
+  downloaded once. Bare
   `run download` skips expired artifacts (like `gh`), failing with exit 13
   only if all artifacts are expired or an expired one is requested with
   `-n`; unknown run/artifact IDs exit 12. Artifact names from the server go
@@ -25,6 +26,7 @@ Added:
   (empty run, bad IDs = 12). A real artifact is not producible in the test
   setup (host runner has no node for upload-artifact@v4) — BACKLOG B-66.
 - Docs: commands.md (both commands, version table), compatibility.md
-  (parity rows, differences), CHANGELOG.md, IMPLEMENTATION.txt §16,
+  (parity rows, differences), changelog/5e-run-artifacts.added.md,
+  IMPLEMENTATION.txt §16,
   PHASE5.txt 5e and acceptance criteria. BACKLOG B-58 closed (verified in
   5c); B-45 stays open.

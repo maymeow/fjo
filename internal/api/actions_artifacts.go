@@ -32,18 +32,9 @@ func (c *Client) ListRunArtifacts(ctx context.Context, owner, repo string, runID
 	return List[ActionArtifact](ctx, c, path, query, limit)
 }
 
-// ArtifactZip opens the ZIP archive of one artifact and returns its stream
-// together with the response Content-Length (-1 when unknown). The caller
-// closes the stream. The server may redirect to the artifact storage; the
-// token is only sent inside the instance (see authTransport).
-func (c *Client) ArtifactZip(ctx context.Context, owner, repo string, artifactID int64) (io.ReadCloser, int64, error) {
-	u, err := c.ResolveURL(epArtifactZip.Expand(owner, repo, strconv.FormatInt(artifactID, 10)))
-	if err != nil {
-		return nil, -1, err
-	}
-	resp, err := c.Download(ctx, u.String())
-	if err != nil {
-		return nil, -1, err
-	}
-	return resp.Body, resp.ContentLength, nil
+// ArtifactZip opens the ZIP archive of one artifact. The caller reads it as
+// a stream and closes it. The server may redirect to the artifact storage;
+// the token is only sent inside the instance (see authTransport).
+func (c *Client) ArtifactZip(ctx context.Context, owner, repo string, artifactID int64) (io.ReadCloser, error) {
+	return c.openStream(ctx, epArtifactZip.Expand(owner, repo, strconv.FormatInt(artifactID, 10)))
 }

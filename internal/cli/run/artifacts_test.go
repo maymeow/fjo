@@ -106,10 +106,20 @@ func TestArtifactsOfAnUnknownRunOnForgejo17IsNotFound(t *testing.T) {
 }
 
 func TestArtifactsOnForgejo15AreUnsupported(t *testing.T) {
-	for _, args := range [][]string{{"artifacts", "7"}, {"download", "7"}} {
-		got := run(t, forgejo15(t, noRequests(t)), false, args...)
-		if got.code != fjoerr.ExitUnsupported || !strings.Contains(got.stderr, "needs Forgejo 17") {
-			t.Errorf("%v: %+v", args, got)
+	cases := []struct {
+		name        string
+		wantVersion string
+		handler     http.HandlerFunc
+	}{
+		{"version table", "15.0.11", forgejo(t, "15.0.11+gitea-1.22.0", "", noRequests(t))},
+		{"swagger", "16.0.0", forgejo(t, "16.0.0+gitea-1.22.0", "forgejo-v15.0.11.json", noRequests(t))},
+	}
+	for _, tc := range cases {
+		for _, args := range [][]string{{"artifacts", "7"}, {"download", "7"}} {
+			got := run(t, tc.handler, false, args...)
+			if got.code != fjoerr.ExitUnsupported || !strings.Contains(got.stderr, "needs Forgejo 17") || !strings.Contains(got.stderr, tc.wantVersion) {
+				t.Errorf("%s %v: %+v", tc.name, args, got)
+			}
 		}
 	}
 }
@@ -227,11 +237,23 @@ func TestDownloadShortTransferLeavesNoFile(t *testing.T) {
 		artifactsRoutes(t)(w, r)
 	}
 	got := run(t, forgejo17(t, listOnly), false, "download", "7", "-D", dir)
-	if got.code == 0 {
-		t.Fatalf("short transfer succeeded: %+v", got)
+	if got.code != fjoerr.ExitUnavailable || !strings.Contains(got.stderr, "unexpected EOF") {
+		t.Fatalf("short transfer: %+v", got)
 	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Errorf("a failed download left files behind: %v (err %v)", entries, err)
+	}
+}
+
+func TestDownloadRepeatedNameIsDownloadedOnce(t *testing.T) {
+	dir := t.TempDir()
+	got := run(t, forgejo17(t, artifactsRoutes(t)), false, "download", "7", "-n", "coverage", "-n", "coverage", "-D", dir)
+	if got.code != 0 {
+		t.Fatalf("%+v", got)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "coverage.zip"))
+	if err != nil || string(data) != "ZIPDATA" {
+		t.Fatalf("coverage.zip = %q, %v", data, err)
 	}
 }
 

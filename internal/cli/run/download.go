@@ -102,7 +102,12 @@ func selectArtifacts(artifacts []api.ActionArtifact, names []string, id int64, r
 		byName[a.Name] = a
 	}
 	selected := make([]api.ActionArtifact, 0, len(names))
+	seen := make(map[string]bool, len(names))
 	for _, name := range names {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
 		a, ok := byName[name]
 		if !ok {
 			return nil, fjoerr.New(fjoerr.KindNotFound, "run %d in %s has no artifact named %q", id, ref.FullName(), name)
@@ -143,17 +148,17 @@ func downloadArtifacts(ctx context.Context, f *app.Factory, client *api.Client, 
 	return nil
 }
 
-// downloadArtifact streams one artifact's ZIP into root under fileName. The
-// byte count is checked against the response Content-Length when known, so an
-// interrupted or short transfer leaves nothing behind.
+// downloadArtifact streams one artifact's ZIP into root under fileName. A
+// transfer that ends early fails and leaves nothing behind, because the file
+// only gets its final name after the copy succeeded.
 func downloadArtifact(ctx context.Context, f *app.Factory, client *api.Client, ref reporef.Ref, root *os.Root, a api.ActionArtifact, fileName string, existing cmdutil.ExistingFile) (err error) {
-	body, contentLength, err := client.ArtifactZip(ctx, ref.Owner, ref.Name, a.ID)
+	body, err := client.ArtifactZip(ctx, ref.Owner, ref.Name, a.ID)
 	if err != nil {
 		return artifactDownloadError(err, a, ref)
 	}
 	defer func() { err = fjoerr.JoinCleanup(err, body.Close()) }()
 	saved, err := cmdutil.SaveFileIn(root, fileName, existing, func(w io.Writer) error {
-		return copyArtifact(ctx, w, body, contentLength, a)
+		return copyArtifact(ctx, w, body, a)
 	})
 	if err != nil {
 		return artifactDownloadError(err, a, ref)
@@ -168,9 +173,9 @@ func downloadArtifact(ctx context.Context, f *app.Factory, client *api.Client, r
 	return err
 }
 
-func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, contentLength int64, a api.ActionArtifact) error {
+func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, a api.ActionArtifact) error {
 	out := cmdutil.NewErrWriter(w)
-	written, err := io.Copy(out, body)
+	_, err := io.Copy(out, body)
 	switch {
 	case out.Err() != nil:
 		return cmdutil.WriteError(out.Err(), a.Name+".zip")
@@ -178,8 +183,6 @@ func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, contentLengt
 		return ctx.Err()
 	case err != nil:
 		return fjoerr.Wrap(fjoerr.KindUnavailable, err, "download artifact %q", output.Sanitize(a.Name))
-	case contentLength >= 0 && written != contentLength:
-		return fjoerr.New(fjoerr.KindGeneral, "download of artifact %q is incomplete: got %d of %d bytes", output.Sanitize(a.Name), written, contentLength)
 	}
 	return nil
 }

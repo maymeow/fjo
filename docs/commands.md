@@ -983,9 +983,8 @@ Existing files are not overwritten (exit 13) unless `--clobber` is given;
 offers the ten most recent runs; a script must pass the ID (exit 10).
 
 Each archive is streamed to a temporary file in the target directory and
-gets its final name only when the transfer is complete (matching the response
-`Content-Length` when present), so an interrupted download leaves no partial
-file. Target names and existing files are checked before any transfer starts.
+gets its final name only when the transfer is complete, so an interrupted
+download leaves no partial file. Target names and existing files are checked before any transfer starts.
 Without `-n/--name`, expired artifacts are skipped (matching `gh run download`),
 failing with exit 13 only when every artifact of the run has expired; requesting
 an expired artifact explicitly with `-n` exits 13 before downloading anything.
