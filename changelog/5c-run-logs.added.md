@@ -1,0 +1,1 @@
+- `fjo run logs` prints the log of one job (`--job`, with `--step`, `--attempt` and `--grep`) or saves the logs of a whole run as a ZIP archive, or unpacks them into a directory with `--dir`. Forgejo 17 only. Logs on a terminal are filtered so a workflow cannot send escape sequences to it.
