@@ -22,8 +22,14 @@ them here; read them.
 - Branch `agent/<task-id>-<slug>`; one PR per task; never touch `main`.
 - Register every endpoint in `internal/api/endpoints.go` with `endpoint(...)`;
   the swagger test must pass. Do not add unused fields to `*Options` structs.
-- Exit codes come from the existing error mapping (403 -> 11, 404 -> 12,
-  409 -> 13, 422 -> usage). Check that it holds; do not add a second mapping.
+- Exit codes come from the existing mapping in `internal/api/errors.go`:
+  403 -> 11, 404 -> 12, 409, 412 and 422 -> 13, 400 -> 1 (general), usage
+  errors raised by the command itself -> 10. Do not change that mapping or add
+  a second one; `TestErrorStatus` pins it. Accept 13 and 1 where a task meets
+  422 or 400 and print the server text.
+- Permission fixtures: an outsider gets 404 (exit 12) on a private org or repo
+  and 403 (exit 11) on a public one. Test exit 11 on public fixtures and exit
+  12 on private ones; never adjust a test to hide the difference.
 - Wrap server strings in `cmdutil.OneLine` or `output.Sanitize` before printing.
 - Destructive commands use `cmdutil.ConfirmAction` and need `--yes` without a TTY.
 - Never print, log or put into `--debug` output a secret value, a webhook
@@ -36,9 +42,31 @@ them here; read them.
 - Tick the matching boxes in `docs/PHASE6.txt` as items are done.
 - Verification, all must pass: `make fmt`, `make test`,
   `PATH="$PWD/bin:$PATH" make lint`, `make race`, `make test-integration`.
-- Write `.agent/status.md` as the last step (format in the global AGENTS.md).
+- Write `.agent/status.md` as the last step (format below).
 - A fact the server contradicts (swagger vs. real behaviour): record it in
   BACKLOG and PHASE6.txt, do not hide it in a code comment.
+
+## Status file `.agent/status.md`
+
+Set `STATUS: working` when you start; update it as the very last step. The
+first line is machine-readable:
+
+    STATUS: working | done | blocked | failed
+    TASK: <task id>
+    BRANCH: <branch>
+    PR: <url or none>
+
+    ## Summary
+    ## Acceptance criteria (each: met / not met)
+    ## Verification (commands and results)
+    ## Decisions
+    ## Blocker (only when blocked: what exactly you need, and the options you see)
+    ## Follow-ups
+
+Blocked means: missing information that changes the result, a permission or
+secret you lack, or the same problem failing after three different approaches.
+Commit work in progress with `WIP:`, write `STATUS: blocked` with one concrete
+question, and stop. Put the same summary in the PR description.
 
 ## Order and parallelism
 
@@ -74,8 +102,9 @@ Scope:
 
 Acceptance criteria:
 - [ ] All six commands work against Forgejo 15.0.11 and 17.0.1 (integration).
-- [ ] An outsider gets exit 11 on `edit` and `delete`, and exit 12 with the text
-      "not found or not visible to this account" when viewing a private org.
+- [ ] On a public org an outsider gets exit 11 on `edit` and `delete`. On a
+      private org the outsider gets exit 12 with the text "not found or not
+      visible to this account" for `view`, `edit` and `delete`.
 - [ ] `org delete` without `--yes` and without a TTY exits 10 and deletes
       nothing; with `--yes` it deletes.
 - [ ] `--json` output is covered by a golden test; fields documented.
@@ -94,8 +123,10 @@ Goal: `fjo org teams ...` and `fjo repo collaborator ...`.
 Scope:
 - `internal/api/teams.go`, `internal/api/collaborators.go`.
 - `org teams list|view|create|edit|delete <org> [<team>]`. Teams are selected by
-  name via `/orgs/{org}/teams/search`, never by numeric id. An ambiguous or
-  missing name is a usage error that lists the matches.
+  name via `/orgs/{org}/teams/search`, never by numeric id. The search matches
+  substrings (`dev` also finds `devops`), so pick the result whose name matches
+  exactly, case-insensitively. No match is exit 12; several exact matches are a
+  usage error that lists the candidates.
 - `org teams members list|add|remove`, `org teams repos list|add|remove`.
 - `repo collaborator list|add|remove|permission`; `add --permission
   read|write|admin` (default write).
@@ -108,8 +139,10 @@ Acceptance criteria:
 - [ ] Integration on 15 and 17: create team, add member, add repo, list, remove,
       delete; add/permission/remove collaborator.
 - [ ] `collaborator remove` of a stranger exits 12 and changes nothing.
-- [ ] An outsider and a read-only member get exit 11 on every write command.
-- [ ] Teams are found by name; a duplicate-name case is tested with a mock.
+- [ ] On public fixtures an outsider and a read-only member get exit 11 on every
+      write command; on a private org the outsider gets exit 12.
+- [ ] Teams are found by exact name: a mock with `dev` and `devops` selects
+      `dev`; no exact match exits 12.
 - [ ] JSON golden tests; fields documented.
 
 Out of scope: team units editing beyond `--permission` and
@@ -125,16 +158,18 @@ Goal: `fjo ssh-key list|add|delete` and `fjo repo deploy-key list|add|delete`.
 
 Scope:
 - `internal/api/keys.go`.
-- `ssh-key add --title <t> [--key-file <path>] [--read-only]`; key from the file
-  or stdin. Tables show the fingerprint, not the whole key.
+- `ssh-key add --title <t> [--key-file <path>]`; key from the file
+  or stdin. No `--read-only`: the server ignores `read_only` on user keys
+  (probed on 15 and 17). Tables show the fingerprint, not the whole key.
 - `ssh-key delete <id>` and `repo deploy-key delete <id>` with `ConfirmAction`.
 - `repo deploy-key add` is read-only unless `--allow-write` is given.
-- A 422 (duplicate, invalid key) prints the server text and exits with usage.
+- A 422 (duplicate, invalid key) prints the server text and exits 13.
 
 Acceptance criteria:
 - [ ] Integration on 15 and 17: add, list, delete a user key and a deploy key.
-- [ ] Duplicate key -> 422 text shown; unknown id -> exit 12.
-- [ ] A non-admin gets exit 11 on deploy-key commands for someone else's repo.
+- [ ] Duplicate key -> 422 text shown, exit 13; unknown id -> exit 12.
+- [ ] A non-admin gets exit 11 on deploy-key commands for someone else's public
+      repo (exit 12 on a private one).
 - [ ] Deploy key without `--allow-write` is created with `read_only: true`
       (unit test on the request body).
 - [ ] JSON golden tests; fields documented.
@@ -151,11 +186,16 @@ Goal: top-level `fjo webhook list|view|create|edit|delete|test` (B-69), repo
 scope via `-R`.
 
 Scope:
-- `internal/api/hooks.go`. The model masks `authorization_header` for output
-  (B-68) so no command can forget it; table and `--json` show set/unset only.
+- `internal/api/hooks.go`. The model keeps the raw `authorization_header`. One
+  output type masks it for every path (table, `--json`, `--debug`) so no command
+  can forget it (B-68); it shows set/unset only. Never mask in the API model:
+  an `edit` that does GET, modify, PATCH would write the placeholder back and
+  replace the real credential on the server. `edit` PATCHes only the fields the
+  user changed (pointer fields), never a value taken from `GET`.
 - `webhook create`: `--url`, `--type` (default `forgejo`), `--content-type`,
   `--event` (repeatable), `--branch-filter`, `--active`. The secret and the
   authorization header come from a file or stdin, never from a flag (B-67).
+  At most one value may read stdin; two stdin sources is a usage error (exit 10).
 - Shared helper `cmdutil.ReadSecret` (stdin, `--...-file`, hidden TTY prompt),
   used again by 6e. It must not echo, must not be logged, and must keep
   `TestNoDuplicateFunctions` green.
@@ -167,7 +207,11 @@ Acceptance criteria:
 - [ ] Golden test: no command output (table, `--json`, `--debug`) contains the
       webhook secret or the `authorization_header` value.
 - [ ] `fjo api` is documented as returning the raw value.
-- [ ] A user without admin on the repo gets exit 11.
+- [ ] `webhook edit --active=false` (no `--auth-header-file`) leaves the stored
+      header unchanged: a raw `GET` after the edit still returns the original
+      value (integration test); the same after `edit --url ...`.
+- [ ] `create` with both values read from stdin exits 10 and creates nothing.
+- [ ] A user without admin on a public repo gets exit 11.
 - [ ] `ReadSecret` has unit tests for stdin, file, TTY and the no-TTY refusal.
 
 Out of scope: organization and user webhooks (B-70), git hooks.
@@ -188,7 +232,7 @@ Scope:
 - `variable set <name>`: `--body`, `--body-file` or stdin; `POST`, and on 409
   `PUT` (or an explicit `--update`; pick one and document it). `--json` field
   is `value`, not the server's `data`.
-- A 400 for a bad name is a usage error with the server text.
+- A 400 for a bad name prints the server text and exits 1 (existing mapping).
 - Docs: `docs/commands.md`, `docs/compatibility.md`, README status, a permission
   failure test for every new group (403, hidden org 404).
 - Tick all boxes in `docs/PHASE6.txt`, including the acceptance criteria.

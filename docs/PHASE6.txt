@@ -129,8 +129,10 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 - [ ] `internal/api/teams.go`, `internal/api/collaborators.go`.
 - [ ] `org teams list|view|create|edit|delete <org> [<team>]`: tím sa určuje
-      názvom, pomocou `teams/search`, nie číslom (číslo je interné id). Dvojznačný
-      názov je chyba usage.
+      názvom, pomocou `teams/search`, nie číslom (číslo je interné id). Hľadanie
+      vracia podreťazce (`dev` nájde aj `devops`), preto sa vyberie výsledok so
+      zhodným názvom (bez ohľadu na veľkosť písmen). Žiadna zhoda je exit 12,
+      viac zhodných názvov je chyba usage so zoznamom kandidátov.
 - [ ] `org teams members add|remove|list`, `org teams repos add|remove|list`.
 - [ ] `repo collaborator list|add|remove|permission`; `add` má
       `--permission read|write|admin` (default write).
@@ -141,21 +143,28 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 ## 6c — SSH kľúče
 
 - [ ] `internal/api/keys.go`.
-- [ ] `ssh-key list|add|delete`. `add` číta kľúč z `--key-file` alebo stdin,
-      `--title`, `--read-only`. Zobrazuje odtlačok (fingerprint), nie celý kľúč.
+- [ ] `ssh-key list|add|delete`. `add` číta kľúč z `--key-file` alebo stdin a
+      `--title`. Bez `--read-only`: sonda 2026-12-09 ukázala, že `POST /user/keys`
+      pole `read_only` ignoruje (v odpovedi ani v zozname nie je) na 15 aj 17.
+      Zobrazuje odtlačok (fingerprint), nie celý kľúč.
 - [ ] `repo deploy-key list|add|delete` (deploy key je predvolene read-only,
       zapisovanie vyžaduje `--allow-write`).
-- [ ] 422 (duplicita, neplatný formát) sa vypíše s textom servera.
+- [ ] 422 (duplicita, neplatný formát) sa vypíše s textom servera; exit 13
+      podľa existujúceho mapovania (422 je konflikt).
 
 ## 6d — Webhooky
 
-- [ ] `internal/api/hooks.go`; `authorization_header` sa maskuje už v modeli
-      pre výstup (B-68), nie až v jednotlivých príkazoch.
+- [ ] `internal/api/hooks.go`: model drží surovú hodnotu `authorization_header`.
+      Maskuje sa v jedinom výstupnom type pre tabuľku, `--json` a `--debug`
+      (B-68), nie v API modeli. Maskovaný model by pri `edit` (GET, zmena,
+      PATCH) prepísal skutočný údaj na serveri. `edit` posiela iba polia, ktoré
+      používateľ zmenil, nikdy hodnotu z `GET`.
 - [ ] `webhook list|view|create|edit|delete|test` (`-R` ako inde).
 - [ ] `create`: `--url`, `--type` (default `forgejo`), `--content-type`,
       `--event` (opakovateľné), `--branch-filter`, `--active`; tajomstvo cez
       `--secret-file` alebo stdin, nikdy argument (B-67). `--auth-header`
-      rovnako zo súboru alebo stdin.
+      rovnako zo súboru alebo stdin. Zo stdin smie ísť najviac jedna hodnota;
+      dva zdroje zo stdin sú chyba usage (exit 10).
 - [ ] `webhook test` vracia 204: výpis hovorí, že test bol zaradený, nie že
       doručenie uspelo.
 - [ ] Golden test, že žiadny výstup nikdy neobsahuje hodnotu

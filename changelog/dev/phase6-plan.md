@@ -18,10 +18,16 @@ Added:
   checkable acceptance criteria, order, shared rules); `.agent/` added to
   .gitignore so task and status files are not committed.
 - scripts/agent-task.sh <6a..6e>: writes `.agent/task.md` from that file.
+- Review fixes: webhook model stays raw and output masks it (edit sends only
+  changed fields), two stdin sources are a usage error, teams are matched by
+  exact name, `ssh-key add` has no `--read-only` (probed: user keys ignore
+  `read_only` on 15 and 17), task rules use the real exit-code mapping
+  (422 -> 13, 400 -> 1), permission fixtures separate public (11) from private
+  (12), the status file format is in the task file, agent-task.sh checks the id.
 
 Changed:
 - Spec §5.8: `webhook`, `secret` and `variable` move from `fjo repo ...` to
-  top-level groups as in gh (B-69). B-67, B-68 and B-70 accepted as proposed.
+  top-level groups as in gh (B-69); `fjo org delete` added and `fjo user` marked deferred (B-70). B-67, B-68 and B-70 accepted as proposed.
 
 Fixed:
 - docs/PHASE5.txt: B-58 was still unticked although it was closed in 5d.

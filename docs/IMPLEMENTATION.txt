@@ -650,10 +650,11 @@ fjo org
 ├── view
 ├── create
 ├── edit
+├── delete
 ├── teams
 └── members
 
-fjo user
+fjo user          (deferred after v0.4.0, B-70)
 ├── view
 ├── search
 └── keys
@@ -1734,7 +1735,7 @@ Scoped by the 2026-12-09 spike (swagger 15.0.11 and 17.0.1 plus a probe on
 both containers): organizations, teams, collaborators, keys, webhooks, secrets
 and variables exist on both versions with the same behaviour. Secret values
 cannot be read back, and webhook `authorization_header` is returned in clear
-text, so fjo masks it (B-68).
+text; how fjo masks it is decided in B-68 (accepted: always masked).
 
 Tasks:
 

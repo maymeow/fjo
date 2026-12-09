@@ -8,10 +8,13 @@ cd "$(dirname "$0")/.."
 
 src="docs/PHASE6-TASKS.md"
 id="${1:-}"
-if [ -z "$id" ]; then
-  echo "usage: scripts/agent-task.sh <6a|6b|6c|6d|6e>" >&2
-  exit 2
-fi
+case "$id" in
+  6[a-e]) ;;
+  *)
+    echo "usage: scripts/agent-task.sh <6a|6b|6c|6d|6e>" >&2
+    exit 2
+    ;;
+esac
 
 shared="$(awk '/^## Shared reading/{p=1} /^---$/{if(p) exit} p' "$src")"
 task="$(awk -v id="$id" '
