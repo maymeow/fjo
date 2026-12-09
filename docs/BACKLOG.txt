@@ -1158,7 +1158,7 @@ Source of B-58 .. B-61: Phase 5 planning, 2026-12-05 (docs/PHASE5.txt).
 ### B-58 — Plain-text job logs on Forgejo 17
 
 Type:     question
-Status:   open
+Status:   accepted -> Phase 5c (verified 2026-12-05)
 Added:    2026-12-05
 Phase:    Phase 5 (5c)
 
@@ -1289,7 +1289,7 @@ Decision:
 ### B-63 — Cost of capability detection on every 17-only command
 
 Type:     decision
-Status:   open
+Status:   accepted -> §9.5
 Added:    2026-12-05
 Phase:    Phase 5 (5c)
 
@@ -1308,7 +1308,11 @@ Proposal / options:
 - C) Persistent cache per host and version in the cache directory.
 - Recommendation: B.
 Decision:
--
+- 2026-12-08: Option B implemented. `Client.Capabilities` checks the verified
+  major table (15, 17) first for release versions and returns
+  `SourceVersionTable` without fetching `/swagger.v1.json`; pre-release
+  builds (a `-` before `+`) and unverified versions still fetch the swagger
+  spec and fall back to `SourceNone` (all `SupportUnknown`) if unusable.
 
 ### B-64 — Job names with a slash in the log archive
 
@@ -1352,3 +1356,25 @@ Decision:
 - 2026-12-08: `Client.LoadJobSteps` now fetches up to 6 jobs in parallel
   (`jobStepsConcurrency = 6`), preserving job order and cancelling remaining
   requests on the first error or context cancellation.
+
+### B-66 — No real artifact in the integration tests
+
+Type:     limitation
+Status:   open
+Added:    2026-12-06
+Phase:    Phase 5 (5e)
+
+Context:
+- `run artifacts` and `run download` are covered by httptest unit tests
+  (listing, filtering, JSON, size check, expired artifact, redirect without
+  the token) and by integration error paths on Forgejo 17 and exit 15 on 15.
+- A finished run with a real artifact cannot be produced by
+  scripts/test-forgejo.sh: the runner executes in host mode and the host has
+  no `node` in PATH, so `actions/upload-artifact@v4` fails with "Cannot find:
+  node in PATH" before uploading. Forgejo has no API to create an artifact
+  directly; only a runner uploads them.
+Proposal / options:
+- Run the integration runner in a container with node, or add a workflow
+  that uploads an artifact through a runner image that bundles node.
+Decision:
+-

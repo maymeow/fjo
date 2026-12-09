@@ -1,0 +1,1 @@
+- `fjo run list` and `fjo run view` show Forgejo Actions workflow runs on Forgejo 15 and 17. `run list` filters by event, status, branch, workflow file and commit; both support `--json`, `--jq` and `--template`, and `run view` supports `--web` and `--exit-status`.

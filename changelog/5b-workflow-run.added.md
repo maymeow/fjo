@@ -1,0 +1,1 @@
+- `fjo workflow run` triggers a workflow that has a `workflow_dispatch` trigger, with `--ref` and inputs from `-f`, `-F` or `--json`, and prints the ID of the new run.

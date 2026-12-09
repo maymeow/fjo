@@ -41,10 +41,13 @@ GitHub pre-releases.
 
 To cut a release:
 
-1. Move the `## [Unreleased]` entries in `CHANGELOG.md` to
-   `## [X.Y.Z] - YYYY-MM-DD`, add the compare link at the bottom and merge
-   the change through a pull request. The release notes are taken from that
-   section (`scripts/release-notes.sh vX.Y.Z`); the workflow fails without it.
+1. Run `scripts/changelog-assemble.sh X.Y.Z`. It turns the fragments in
+   `changelog/` into the `## [X.Y.Z] - YYYY-MM-DD` section of `CHANGELOG.md`
+   with the compare links, adds the development-log entries from
+   `changelog/dev/` to `docs/CHANGELOG.txt` and deletes the fragments. Add
+   an introductory line to the section if needed and merge the change through
+   a pull request. The release notes are taken from that section
+   (`scripts/release-notes.sh vX.Y.Z`); the workflow fails without it.
    In the same pull request set the version in `INSTALL.md` (the
    `version=` and `$version =` lines and the `@vX.Y.Z` example) and the
    `Status:` line of `README.md`.
@@ -59,9 +62,11 @@ the archives land in `dist/`.
 ## Project documents
 
 - `docs/IMPLEMENTATION.txt` — the plan and contracts.
-- `docs/CHANGELOG.txt` — development log (where we are).
+- `docs/CHANGELOG.txt` — development log (what was done).
 - `docs/BACKLOG.txt` — ideas, open decisions, tech debt.
 - `CHANGELOG.md` — user-facing changes.
+- `changelog/` — fragments of both changelogs until the next release
+  ([format](../changelog/README.md)).
 
 ## CI runners
 

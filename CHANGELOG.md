@@ -5,22 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 project uses [Semantic Versioning](https://semver.org/).
 
 Development progress is tracked in [docs/CHANGELOG.txt](docs/CHANGELOG.txt).
+Changes that are not released yet are collected as fragments in
+[changelog/](changelog/README.md) and added here when a version is released.
 
 ## [Unreleased]
-
-### Added
-
-- `fjo workflow run` triggers a workflow that has a `workflow_dispatch` trigger, with `--ref` and inputs from `-f`, `-F` or `--json`, and prints the ID of the new run.
-- `fjo run watch` follows a workflow run until it finishes, with `--interval`, `--timeout` and `--exit-status`.
-
-- `fjo run jobs` lists the jobs of a workflow run, and `fjo run view` lists the jobs (`--json jobs` adds them, with their steps, to the JSON output; `run jobs --json steps` shows the steps). Forgejo 17 only; on Forgejo 15 `run view` says the jobs are not available and `run jobs` exits with code 15.
-- `fjo run logs` prints the log of one job (`--job`, with `--step`, `--attempt` and `--grep`) or saves the logs of a whole run as a ZIP archive, or unpacks them into a directory with `--dir`. Forgejo 17 only. Logs on a terminal are filtered so a workflow cannot send escape sequences to it.
-
-- `fjo run list` and `fjo run view` show Forgejo Actions workflow runs on Forgejo 15 and 17. `run list` filters by event, status, branch, workflow file and commit; both support `--json`, `--jq` and `--template`, and `run view` supports `--web` and `--exit-status`.
-
-### Fixed
-
-- `fjo release download --skip-existing` no longer overwrites a file that appears while the download is running.
 
 ## [0.2.1] - 2026-12-04
 
