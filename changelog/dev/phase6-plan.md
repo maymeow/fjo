@@ -1,0 +1,17 @@
+## 2026-12-09 — Phase 6 plan from an API spike
+Phase: 6
+Spec:  §5.8, §16 Phase 6; docs/PHASE6.txt; BACKLOG B-67 .. B-70
+
+Added:
+- docs/PHASE6.txt: milestones 6a to 6e, endpoints, verified server behaviour
+  and checklist for v0.4.0 (organizations, teams, collaborators, SSH and
+  deploy keys, webhooks, secrets, variables).
+- BACKLOG B-67 .. B-70: where secret values come from, masking of webhook
+  credentials, command layout, deferred endpoints.
+- Spike method: both pinned swaggers compared, then a probe on Forgejo 15.0.11
+  and 17.0.1 containers with an admin owner, a read collaborator and an
+  outsider. The only difference in the status codes was
+  `GET /user/actions/secrets` (404 on 15, 200 on 17).
+
+Fixed:
+- docs/PHASE5.txt: B-58 was still unticked although it was closed in 5d.

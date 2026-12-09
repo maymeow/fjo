@@ -1719,7 +1719,15 @@ Acceptance criteria:
 
 ### Phase 6 — Administration and advanced features
 
-**Target: v0.4.0**
+**Target: v0.4.0** — split into 6a (organizations), 6b (teams, collaborators),
+6c (SSH and deploy keys), 6d (webhooks) and 6e (secrets, variables, closing).
+Checklist: docs/PHASE6.txt. Decisions B-67 to B-70.
+
+Scoped by the 2026-12-09 spike (swagger 15.0.11 and 17.0.1 plus a probe on
+both containers): organizations, teams, collaborators, keys, webhooks, secrets
+and variables exist on both versions with the same behaviour. Secret values
+cannot be read back, and webhook `authorization_header` is returned in clear
+text, so fjo masks it (B-68).
 
 Tasks:
 

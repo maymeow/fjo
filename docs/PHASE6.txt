@@ -1,0 +1,190 @@
+# Phase 6 — Administrácia: postup a checklist
+
+Cieľ: v0.4.0 (IMPLEMENTATION.txt §16 Phase 6; špecifikácia §5.8, §7.4, §13).
+Fáza 5 je hotová a v0.3.0 je vydaná (2026-12-09).
+
+Rozsah určil spike z 2026-12-09: kontrola pripnutých swaggerov
+(forgejo-v15.0.11.json, forgejo-v17.0.1.json) a sonda na kontajneroch
+Forgejo 15.0.11 a 17.0.1 (tri účty: admin-vlastník, člen s právom čítať,
+cudzí používateľ). Pozri BACKLOG B-67 až B-70.
+
+Hlavný nález: administrácia je takmer rovnaká na oboch verziách. Swaggery
+sa v týchto skupinách líšia jedným endpointom (`GET /user/actions/secrets`
+je iba na 17; na 15 vracia 404). Preto sa celá fáza dá postaviť bez
+capability vetvenia okrem tohto jedného, ktorý fáza 6 nepoužíva (B-70).
+
+Fáza je rozdelená na míľniky. Každý skončí samostatným PR, ktorý prejde
+`make check`, lintom a integráciou na Forgejo 15 a 17 (§17.2, §18).
+
+  6a  Organizácie: `org list|view|create|edit|delete`, `org members`
+  6b  Tímy a spolupracovníci: `org teams ...`, `repo collaborator ...`
+  6c  SSH kľúče: `ssh-key list|add|delete`, `repo deploy-key list|add|delete`
+  6d  Webhooky: `repo webhook list|view|create|edit|delete|test`
+  6e  Secrets a variables, dokumentácia, uzavretie (v0.4.0)
+
+Endpointy (obe verzie, ak nie je uvedené inak):
+
+  Organizácie
+  GET    /user/orgs                        GET /users/{u}/orgs
+  POST   /orgs                             CreateOrgOption {username*, full_name,
+                                           description, website, location, email,
+                                           visibility public|limited|private,
+                                           repo_admin_change_team_access}
+  GET    /orgs/{org}                       PATCH EditOrgOption, DELETE
+  GET    /orgs/{org}/members               GET|DELETE /orgs/{org}/members/{u}
+  GET    /orgs/{org}/public_members        (6a iba čítanie)
+
+  Tímy
+  GET    /orgs/{org}/teams                 POST CreateTeamOption {name*, description,
+                                           permission read|write|admin,
+                                           includes_all_repositories,
+                                           can_create_org_repo, units, units_map}
+  GET    /orgs/{org}/teams/search?q=       {data[], ok}
+  GET    /teams/{id}                       PATCH EditTeamOption, DELETE
+  GET    /teams/{id}/members               GET|PUT|DELETE /teams/{id}/members/{u}
+  GET    /teams/{id}/repos                 GET|PUT|DELETE /teams/{id}/repos/{org}/{repo}
+
+  Spolupracovníci
+  GET    /repos/{o}/{r}/collaborators
+  GET|PUT|DELETE /repos/{o}/{r}/collaborators/{u}     PUT {permission read|write|admin}
+  GET    /repos/{o}/{r}/collaborators/{u}/permission  {permission, role_name, user}
+
+  SSH kľúče
+  GET|POST /user/keys                      CreateKeyOption {title*, key*, read_only}
+  GET|DELETE /user/keys/{id}               GET /users/{u}/keys
+  GET|POST /repos/{o}/{r}/keys             deploy key; GET|DELETE .../keys/{id}
+
+  Webhooky
+  GET|POST /repos/{o}/{r}/hooks            CreateHookOption {type*, config*{url,
+                                           content_type, secret}, events, active,
+                                           branch_filter, authorization_header}
+  GET|PATCH|DELETE /repos/{o}/{r}/hooks/{id}      EditHookOption
+  POST   /repos/{o}/{r}/hooks/{id}/tests   204
+
+  Secrets a variables (repo)
+  GET    /repos/{o}/{r}/actions/secrets    [{name, created_at}] (hodnota sa nevracia)
+  PUT|DELETE .../actions/secrets/{name}    PUT {data*}; 201 vytvorené, 204 prepísané
+  GET    /repos/{o}/{r}/actions/variables  [{name, data, owner_id, repo_id}]
+  GET|POST|PUT|DELETE .../actions/variables/{name}   {value*}; POST a PUT dávajú 204
+
+Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
+
+  - Prístup: 403 s textom ("Must be an organization owner", "user should be an
+    owner or a collaborator with admin write of a repository"). Súkromná
+    organizácia sa cudziemu javí ako 404 (`HasOrgOrUserVisible`), nie 403.
+  - Vytvoriť organizáciu môže obyčajný používateľ (201), ak to inštancia
+    nezakázala (swagger uvádza 403).
+  - `DELETE /collaborators/{u}` vracia 204 aj pre niekoho, kto nie je
+    spolupracovník. `PUT` neexistujúceho používateľa dáva 422.
+  - Duplicitný SSH kľúč: 422 "Key content has been used as non-deploy key".
+    Neplatný kľúč: 422. Neexistujúce id: 404.
+  - Hook: `GET` vracia `authorization_header` v čistom texte (list aj detail),
+    `config.secret` sa nevracia. Nový hook je pri `POST` 201.
+  - Secrets: `GET` jedného secretu je 405 (hodnota sa nedá čítať). Neplatný
+    názov (napr. `bad-name`) 400. `DELETE` neexistujúceho 404.
+  - Variables: `POST` existujúcej premennej 409. `PUT` s `name` v tele ju
+    premenuje. `DELETE` neexistujúcej 404. Hodnota sa vracia v poli `data`.
+  - `/orgs/{org}/teams` vracia `organization: null` pri položkách zoznamu,
+    `POST` ho vyplní.
+
+---
+
+## 0. Rozhodnutia pred začatím (BACKLOG)
+
+- [ ] B-67: hodnota secretu sa nikdy nepodáva ako argument príkazu. Číta sa zo
+      stdin, `--body-file` alebo zo skrytého promptu na TTY. Premenné smú mať
+      `--body`.
+- [ ] B-68: `authorization_header` webhooku sa vo výstupe vždy maskuje
+      (tabuľka aj `--json`). `fjo api` zostáva surové a je to zdokumentované.
+- [ ] B-69: príkazy podľa §5.8 (`fjo org`, `fjo ssh-key`, `fjo repo webhook`,
+      `fjo repo deploy-key`, `fjo repo secret`, `fjo repo variable`,
+      `fjo repo collaborator`). Vo v0.4.0 iba rozsah repozitára.
+- [ ] B-70: odložené mimo v0.4.0: secrets, variables a webhooky na úrovni
+      organizácie a používateľa, runnery, GPG kľúče, block/unblock, kvóty,
+      avatar, premenovanie organizácie, `fjo user`, git hooky, admin kľúče.
+
+---
+
+## 6a — Organizácie
+
+- [ ] `internal/api/orgs.go`: modely `Org`, `CreateOrgOptions`,
+      `EditOrgOptions`. Endpointy zaregistrovať v `endpoints.go`
+      (`endpoint(http.MethodGet, ...)`), aby ich overil swagger test.
+- [ ] `org list [--user <login>]` (default prihlásený používateľ),
+      `org view <org>`, `org members <org>`, všetky s `--json/--jq/--template`.
+- [ ] `org create <name>` a `org edit <org>` s flagmi pre polia
+      `CreateOrgOption` (`--visibility` iba `public|limited|private`).
+- [ ] `org delete <org>` cez `cmdutil.ConfirmAction`; bez TTY vyžaduje `--yes`.
+      Argument je názov organizácie, nie pozícia v zozname.
+- [ ] 403 sa mapuje na exit 11, 404 na exit 12. Správa pri 404 na organizácii
+      hovorí "not found or not visible to this account".
+- [ ] Integrácia na 15 a 17: tri účty (vlastník, člen, cudzí) sa vytvoria cez
+      `POST /admin/users` z admin tokenu, bez zmeny test-forgejo.sh.
+
+## 6b — Tímy a spolupracovníci
+
+- [ ] `internal/api/teams.go`, `internal/api/collaborators.go`.
+- [ ] `org teams list|view|create|edit|delete <org> [<team>]`: tím sa určuje
+      názvom, pomocou `teams/search`, nie číslom (číslo je interné id). Dvojznačný
+      názov je chyba usage.
+- [ ] `org teams members add|remove|list`, `org teams repos add|remove|list`.
+- [ ] `repo collaborator list|add|remove|permission`; `add` má
+      `--permission read|write|admin` (default write).
+- [ ] `remove` zahlási, že `DELETE` na nespolupracovníka uspeje (204): bez
+      predkontroly sa nehlási úspech, ktorý sa nestal (kontrola cez `GET`).
+- [ ] Odstránenie člena a tímu cez `ConfirmAction`.
+
+## 6c — SSH kľúče
+
+- [ ] `internal/api/keys.go`.
+- [ ] `ssh-key list|add|delete`. `add` číta kľúč z `--key-file` alebo stdin,
+      `--title`, `--read-only`. Zobrazuje odtlačok (fingerprint), nie celý kľúč.
+- [ ] `repo deploy-key list|add|delete` (deploy key je predvolene read-only,
+      zapisovanie vyžaduje `--allow-write`).
+- [ ] 422 (duplicita, neplatný formát) sa vypíše s textom servera.
+
+## 6d — Webhooky
+
+- [ ] `internal/api/hooks.go`; `authorization_header` sa maskuje už v modeli
+      pre výstup (B-68), nie až v jednotlivých príkazoch.
+- [ ] `repo webhook list|view|create|edit|delete|test`.
+- [ ] `create`: `--url`, `--type` (default `forgejo`), `--content-type`,
+      `--event` (opakovateľné), `--branch-filter`, `--active`; tajomstvo cez
+      `--secret-file` alebo stdin, nikdy argument (B-67). `--auth-header`
+      rovnako zo súboru alebo stdin.
+- [ ] `webhook test` vracia 204: výpis hovorí, že test bol zaradený, nie že
+      doručenie uspelo.
+- [ ] Golden test, že žiadny výstup nikdy neobsahuje hodnotu
+      `authorization_header` ani `secret`.
+
+## 6e — Secrets, variables, uzavretie
+
+- [ ] `internal/api/actions_vars.go`.
+- [ ] `repo secret list|set|delete`; hodnota podľa B-67; `list` ukazuje názov
+      a čas, hodnotu nikdy. `set` rozlišuje 201 (vytvorené) a 204 (prepísané).
+- [ ] `repo variable list|get|set|delete`; `set` robí `POST`, pri 409 `PUT`
+      (alebo `--update`); `--json` vracia pole `value` (nie `data`).
+- [ ] Neplatný názov (400) je chyba usage so servrovou správou.
+- [ ] docs/commands.md (všetky nové skupiny, JSON polia v katalógu),
+      docs/compatibility.md (matica 15/17), README, INSTALL; fragmenty do
+      `changelog/`.
+- [ ] Testy odmietnutia oprávnení (403, skrytá organizácia 404) pre každú
+      skupinu; `make check`; integrácia 15 a 17.
+- [ ] Tag v0.4.0: po zlúčení release PR vytvorí GoReleaser release. Overiť
+      telo release (oprava z #56, pozri changelog/dev/release-notes-body.md).
+
+---
+
+## Acceptance criteria fázy 6
+
+- [ ] Príkazy rešpektujú oprávnenia servera: 403 a 404 sa hlásia ako exit 11 a
+      12 s textom servera.
+- [ ] Hodnoty secretov, `secret` a `authorization_header` webhookov sa nikdy
+      nevypíšu ani nelogujú (testy na výstup aj `--debug`).
+- [ ] Deštruktívne príkazy (`org delete`, odstránenie člena a tímu,
+      `ssh-key delete`, `webhook delete`, `secret delete`, `variable delete`,
+      `collaborator remove`) vyžadujú potvrdenie alebo `--yes`; bez TTY
+      nič nečaká na vstup.
+- [ ] Všetko funguje na Forgejo 15.0.11 aj 17.0.1.
+- [ ] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
+- [ ] Tag v0.4.0 vytvorí release cez GoReleaser (po merge).

@@ -51,7 +51,7 @@ runners, secrets, variables a tasks (patria do fázy 6 alebo mimo fjo).
 ## 0. Rozhodnutia pred začatím (BACKLOG)
 
 - [x] B-10: rozsah fázy podľa spiku. Hotové.
-- [ ] B-58: textový log jobu. Swagger 17 popisuje `GET /actions/jobs/{id}/logs`
+- [x] B-58: textový log jobu. Swagger 17 popisuje `GET /actions/jobs/{id}/logs`
       ako plaintext s `step`, `attempt`, `q`, `qi` a `format=ndjson`. B-10 tvrdí,
       že textový stream neexistuje (iba zip). Overiť na kontajneri 17.0.1.
       Ak plaintext funguje, `run logs --job` ho streamuje priamo a zip sa
