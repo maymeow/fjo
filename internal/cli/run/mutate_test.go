@@ -148,19 +148,24 @@ func TestAcceptedConfirmationSendsTheRequest(t *testing.T) {
 // B-9: a missing endpoint on Forgejo 15 is "unsupported" (15), decided from
 // the server and without sending the request.
 func TestMutationsOnForgejo15AreUnsupported(t *testing.T) {
-	for name, handler := range map[string]http.HandlerFunc{
-		"swagger":       forgejo15(t, noRequests(t)),
-		"version table": forgejo(t, "15.0.11+gitea-1.22.0", "", noRequests(t)),
-	} {
+	cases := []struct {
+		name        string
+		wantVersion string
+		handler     http.HandlerFunc
+	}{
+		{"version table", "15.0.11", forgejo(t, "15.0.11+gitea-1.22.0", "", noRequests(t))},
+		{"swagger", "16.0.0", forgejo(t, "16.0.0+gitea-1.22.0", "forgejo-v15.0.11.json", noRequests(t))},
+	}
+	for _, tc := range cases {
 		for _, args := range [][]string{{"rerun", "7"}, {"cancel", "7", "--yes"}, {"delete", "7", "--yes"}} {
-			got := run(t, handler, false, args...)
+			got := run(t, tc.handler, false, args...)
 			if got.code != fjoerr.ExitUnsupported {
-				t.Errorf("%s %v: %+v", name, args, got)
+				t.Errorf("%s %v: %+v", tc.name, args, got)
 				continue
 			}
-			for _, want := range []string{"needs Forgejo 17", "15.0.11", "run list, run view, run watch"} {
+			for _, want := range []string{"needs Forgejo 17", tc.wantVersion, "run list, run view, run watch"} {
 				if !strings.Contains(got.stderr, want) {
-					t.Errorf("%s %v: stderr lacks %q: %q", name, args, want, got.stderr)
+					t.Errorf("%s %v: stderr lacks %q: %q", tc.name, args, want, got.stderr)
 				}
 			}
 		}

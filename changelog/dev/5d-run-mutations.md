@@ -23,4 +23,4 @@ Added:
   and a single job with a runner, bad IDs are exit 12).
 - Docs: commands.md (three commands, version table), compatibility.md
   (`--failed` does not exist, cancel of a finished run is a 204 no-op),
-  CHANGELOG.md, IMPLEMENTATION.txt §16, PHASE5.txt 5d.
+  changelog/5d-run-mutations.added.md, IMPLEMENTATION.txt §16, PHASE5.txt 5d.
