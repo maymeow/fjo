@@ -14,6 +14,9 @@ Added:
   and 17.0.1 containers with an admin owner, a read collaborator and an
   outsider. The only difference in the status codes was
   `GET /user/actions/secrets` (404 on 15, 200 on 17).
+- docs/PHASE6-TASKS.md: self-contained task specs 6a to 6e for agents (scope,
+  checkable acceptance criteria, order, shared rules); `.agent/` added to
+  .gitignore so task and status files are not committed.
 
 Changed:
 - Spec §5.8: `webhook`, `secret` and `variable` move from `fjo repo ...` to
@@ -21,6 +24,3 @@ Changed:
 
 Fixed:
 - docs/PHASE5.txt: B-58 was still unticked although it was closed in 5d.
-- docs/PHASE6-TASKS.md: self-contained task specs 6a to 6e for agents (scope,
-  checkable acceptance criteria, order, shared rules); `.agent/` added to
-  .gitignore so task and status files are not committed.
