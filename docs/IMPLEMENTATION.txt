@@ -650,10 +650,11 @@ fjo org
 ├── view
 ├── create
 ├── edit
+├── delete
 ├── teams
 └── members
 
-fjo user
+fjo user          (deferred after v0.4.0, B-70)
 ├── view
 ├── search
 └── keys
@@ -664,13 +665,20 @@ fjo ssh-key
 └── delete
 ```
 
+Webhooks, secrets and variables are top-level groups, as in `gh`
+(decision B-69, 2026-12-09). The repository comes from `-R` or the current
+remote. Organization and user scopes (`--org`, `--user`) are deferred (B-70):
+
+```text
+fjo webhook
+fjo secret
+fjo variable
+```
+
 Repository-level management:
 
 ```text
-fjo repo webhook
 fjo repo deploy-key
-fjo repo secret
-fjo repo variable
 fjo repo collaborator
 fjo repo branch
 fjo repo tag
@@ -1719,7 +1727,15 @@ Acceptance criteria:
 
 ### Phase 6 — Administration and advanced features
 
-**Target: v0.4.0**
+**Target: v0.4.0** — split into 6a (organizations), 6b (teams, collaborators),
+6c (SSH and deploy keys), 6d (webhooks) and 6e (secrets, variables, closing).
+Checklist: docs/PHASE6.txt. Decisions B-67 to B-70.
+
+Scoped by the 2026-12-09 spike (swagger 15.0.11 and 17.0.1 plus a probe on
+both containers): organizations, teams, collaborators, keys, webhooks, secrets
+and variables exist on both versions with the same behaviour. Secret values
+cannot be read back, and webhook `authorization_header` is returned in clear
+text; how fjo masks it is decided in B-68 (accepted: always masked).
 
 Tasks:
 

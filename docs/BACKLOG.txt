@@ -1378,3 +1378,108 @@ Proposal / options:
   that uploads an artifact through a runner image that bundles node.
 Decision:
 -
+
+---
+
+Source of B-67 .. B-70: Phase 6 planning, 2026-12-09 (docs/PHASE6.txt).
+
+### B-67 — Where secret values come from
+
+Type:     decision
+Status:   accepted -> docs/PHASE6.txt
+Added:    2026-12-09
+Phase:    Phase 6 (6d, 6e)
+
+Context:
+- `repo secret set`, webhook `--secret` and `--auth-header` take values that
+  must not leak. A value in argv is visible in `ps` and shell history.
+- gh allows `--body`; Forgejo secrets can never be read back, so a mistake
+  cannot be checked afterwards.
+Proposal / options:
+- Secret values: stdin, `--body-file`, or a hidden prompt on a TTY. No flag
+  that carries the value itself. Variables are not secret: `--body` is fine.
+- Alternative: allow `--body` for secrets too, as gh does.
+Decision:
+- 2026-12-09: accepted. Secret values (secret set, webhook secret and
+  authorization header) come from stdin, a file or a hidden TTY prompt, never
+  from a flag. Variables may use `--body`.
+
+### B-68 — Masking webhook credentials in output
+
+Type:     decision
+Status:   accepted -> §16 Phase 6, docs/PHASE6.txt
+Added:    2026-12-09
+Phase:    Phase 6 (6d)
+
+Context:
+- Probe on 15.0.11 and 17.0.1: `GET /repos/{o}/{r}/hooks` and `.../hooks/{id}`
+  return `authorization_header` in clear text. `config.secret` is not returned.
+Proposal / options:
+- Always mask `authorization_header` in table and `--json` output (set or
+  unset only); `fjo api` stays raw and the docs say so.
+- Alternative: mask only in tables and keep the value in `--json`.
+Decision:
+- 2026-12-09: accepted. `authorization_header` is always masked in table and
+  `--json` output. `fjo api` stays raw and the docs say so.
+
+### B-69 — Command layout for secrets, variables and webhooks
+
+Type:     decision
+Status:   accepted -> §5.8, docs/PHASE6.txt
+Added:    2026-12-09
+Phase:    Phase 6
+
+Context:
+- §5.8 puts them under `fjo repo ...`. gh has top-level `gh secret` and
+  `gh variable` with `--repo`, `--org` and `--user` scopes.
+Proposal / options:
+- Follow §5.8 and ship the repository scope only in v0.4.0 (see B-70).
+- Alternative: top-level `fjo secret|variable|webhook` with scope flags.
+  This changes §5.8 and must be logged in docs/CHANGELOG.txt.
+Decision:
+- 2026-12-09: top-level `fjo secret|variable|webhook` as in gh, repository
+  scope via `-R` in v0.4.0. §5.8 changed accordingly. `fjo repo deploy-key`
+  and `fjo repo collaborator` stay under `repo`, `fjo org` and `fjo ssh-key`
+  as in §5.8.
+
+### B-70 — Deferred administration endpoints
+
+Type:     deferred
+Status:   accepted -> docs/PHASE6.txt
+Added:    2026-12-09
+Phase:    post-0.4.0
+
+Context:
+- Present in both swaggers but outside the v0.4.0 scope: organization and user
+  level secrets, variables and webhooks (same request shapes as the repository
+  ones); `/user/actions/secrets` listing (17 only, 404 on 15); runners (org,
+  user); GPG keys; block and unblock; quota; avatar; organization rename;
+  public membership; `fjo user`; server-side git hooks; `/admin/users/{u}/keys`;
+  organization labels (see B-22).
+Proposal / options:
+- Take them in v0.5.0 or later, driven by demand, reusing the 6d and 6e code.
+Decision:
+- 2026-12-09: accepted as listed; organization and user scopes come after
+  v0.4.0 as `--org` and `--user` on the same top-level commands.
+
+### B-71 — Remove the redundant "Set release notes" workflow step
+
+Type:     tech-debt
+Status:   open
+Added:    2026-12-09
+Phase:    before v0.4.0
+
+Context:
+- PR #57 added a `gh release edit --notes-file` step to
+  `.github/workflows/release.yaml`. PR #56 fixed the cause (GoReleaser skipped
+  the release notes file because of `changelog: disable: true`), so the step
+  now writes the same text a second time.
+- Two writers can hide whether the #56 fix works, and a failure of the step
+  would leave a red job after a published release.
+- The GitHub App has no `workflows` permission, so a person must push the
+  change.
+Proposal / options:
+- Remove the step in a PR from a person's account before tagging v0.4.0, so
+  the v0.4.0 release body shows that GoReleaser alone sets it.
+Decision:
+-

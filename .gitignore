@@ -16,3 +16,6 @@ coverage.*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Agent working files (task, status)
+/.agent/
