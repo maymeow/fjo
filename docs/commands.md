@@ -309,6 +309,35 @@ the only candidate is taken, or a prompt is shown on a terminal.
 | `-v, --view` | Print the current default (`HOST/OWNER/REPO`) |
 | `-u, --unset` | Remove the default |
 
+## fjo org
+
+Work with organizations (IMPLEMENTATION §5.8). All commands target the host
+selected by `--hostname` (default: `FJO_HOST`, `defaults.host`). A private
+organization answers 404 to accounts that cannot see it; fjo reports that as
+exit 12 with "not found or not visible to this account".
+
+| Command | Flags and behavior |
+|---|---|
+| `org list` (`ls`) | `--user NAME` (default: authenticated user), `-L/--limit` (default 30), `--hostname` |
+| `org view <org>` | `--hostname`; TTY shows details, non-TTY prints `key:<TAB>value` lines |
+| `org create <name>` | `--full-name`, `--description`, `--website`, `--location`, `--email`, `--visibility public\|limited\|private`, `--repo-admin-change-team-access`, `--hostname` |
+| `org edit <org>` | Same property flags as `create`; only the flags you pass are changed; requires owner (exit 11 otherwise) |
+| `org delete <org>` | `--yes`/`-y` required without a terminal (exit 10); otherwise a confirmation prompt |
+| `org members <org>` | `-L/--limit` (default 30), `--hostname` |
+
+`list`, `view` and `members` support `--json FIELDS`, `--jq`, `--template` and
+`--no-pager`.
+<!-- json-fields:OrgFields -->
+JSON fields: `databaseId`, `name`, `displayName`, `description`, `email`,
+`website`, `location`, `visibility`, `avatarUrl`, `repoAdminChangeTeamAccess`,
+`createdAt`.
+<!-- json-fields:OrgMemberFields -->
+JSON fields for `org members`: `databaseId`, `login`, `fullName`, `avatarUrl`.
+
+Non-TTY `org list` is a TSV: name, description (one line), visibility, created
+time (RFC 3339). `org members` lists login and full name. Empty lists print a
+diagnostic to stderr; JSON is `[]`.
+
 ## fjo issue
 
 Work with repository issues. All commands accept `-R/--repo [HOST/]OWNER/REPO`

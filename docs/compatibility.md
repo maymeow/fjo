@@ -21,6 +21,19 @@ Verified by the B-10 spike (IMPLEMENTATION §5.7):
 | List jobs, job logs (plain text), run logs (zip), rerun, cancel, delete run, artifacts | no | yes |
 | List/view workflows, enable/disable a workflow | no | no |
 
+## Organizations
+
+Verified by the Phase 6 spike (docs/PHASE6.txt "Overené správanie"): the
+organization endpoints behave identically on both pinned versions.
+
+| Capability | 15 LTS | 17 stable |
+|---|---|---|
+| List/view/create/edit/delete organizations, list members (`fjo org`, Phase 6a) | yes | yes |
+| Teams and collaborators (Phase 6b) | planned | planned |
+| SSH and deploy keys (Phase 6c) | planned | planned |
+| Webhooks (Phase 6d) | planned | planned |
+| Secrets and variables (Phase 6e) | planned | planned |
+
 ## GitHub CLI (gh) compatibility policy
 
 fjo is an alternative to `gh` for Forgejo (IMPLEMENTATION §1.4):
@@ -153,7 +166,10 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh run rerun/cancel/delete` | same | done (Phase 5d); all need Forgejo 17 |
 | `gh run download` | `run artifacts` (list), `run download` (ZIP per artifact) | done (Phase 5e); needs Forgejo 17 |
 | `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
-| `gh org`, `gh ssh-key`, `gh secret`, `gh variable` | same | planned (Phase 6) |
+| `gh org list/view/create/edit/delete/members` | same | done (Phase 6a) |
+| `gh org teams`, collaborators | same | planned (Phase 6b) |
+| `gh ssh-key`, deploy keys | same | planned (Phase 6c) |
+| `gh secret`, `gh variable`, `gh webhook` | same (top-level, B-69) | planned (Phase 6d/6e) |
 | `gh label` | same | idea (BACKLOG B-22) |
 | `gh search` | same | idea (BACKLOG B-25) |
 | `gh status` | same | idea (BACKLOG B-24) |

@@ -72,6 +72,14 @@ func OneLine(s string) string {
 	return output.Sanitize(strings.Join(strings.Fields(s), " "))
 }
 
+// ReportAction prints a short confirmation on stderr when the output is a
+// terminal; scripts get no extra output.
+func ReportAction(f *app.Factory, action, name string) {
+	if f.IO.IsStderrTTY() {
+		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, name)
+	}
+}
+
 // ResolveClient resolves the repository selected by -R or the current git
 // remotes and returns the API client for its host.
 func ResolveClient(ctx context.Context, f *app.Factory, repo string) (*api.Client, reporef.Ref, error) {

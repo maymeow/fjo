@@ -111,18 +111,18 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 ## 6a — Organizácie
 
-- [ ] `internal/api/orgs.go`: modely `Org`, `CreateOrgOptions`,
+- [x] `internal/api/orgs.go`: modely `Org`, `CreateOrgOptions`,
       `EditOrgOptions`. Endpointy zaregistrovať v `endpoints.go`
       (`endpoint(http.MethodGet, ...)`), aby ich overil swagger test.
-- [ ] `org list [--user <login>]` (default prihlásený používateľ),
+- [x] `org list [--user <login>]` (default prihlásený používateľ),
       `org view <org>`, `org members <org>`, všetky s `--json/--jq/--template`.
-- [ ] `org create <name>` a `org edit <org>` s flagmi pre polia
+- [x] `org create <name>` a `org edit <org>` s flagmi pre polia
       `CreateOrgOption` (`--visibility` iba `public|limited|private`).
-- [ ] `org delete <org>` cez `cmdutil.ConfirmAction`; bez TTY vyžaduje `--yes`.
+- [x] `org delete <org>` cez `cmdutil.ConfirmAction`; bez TTY vyžaduje `--yes`.
       Argument je názov organizácie, nie pozícia v zozname.
-- [ ] 403 sa mapuje na exit 11, 404 na exit 12. Správa pri 404 na organizácii
+- [x] 403 sa mapuje na exit 11, 404 na exit 12. Správa pri 404 na organizácii
       hovorí "not found or not visible to this account".
-- [ ] Integrácia na 15 a 17: tri účty (vlastník, člen, cudzí) sa vytvoria cez
+- [x] Integrácia na 15 a 17: tri účty (vlastník, člen, cudzí) sa vytvoria cez
       `POST /admin/users` z admin tokenu, bez zmeny test-forgejo.sh.
 
 ## 6b — Tímy a spolupracovníci
