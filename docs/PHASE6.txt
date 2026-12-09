@@ -71,7 +71,11 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
   - Prístup: 403 s textom ("Must be an organization owner", "user should be an
     owner or a collaborator with admin write of a repository"). Súkromná
-    organizácia sa cudziemu javí ako 404 (`HasOrgOrUserVisible`), nie 403.
+    organizácia sa cudziemu javí ako 404 (`HasOrgOrUserVisible`) pri `GET
+    /orgs/{org}`, ale `PATCH`/`DELETE /orgs/{org}` na súkromnej organizácii
+    dávajú cudziemu 403 ("Must be an organization owner") a `GET
+    /orgs/{org}/members` vracia prázdny zoznam (200), nie 404 (zistené
+    integračným testom 6a, 2026-12-09).
   - Vytvoriť organizáciu môže obyčajný používateľ (201), ak to inštancia
     nezakázala (swagger uvádza 403).
   - `DELETE /collaborators/{u}` vracia 204 aj pre niekoho, kto nie je

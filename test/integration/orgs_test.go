@@ -48,7 +48,15 @@ func TestOrgsAgainstForgejo(t *testing.T) {
 	if res.code != fjoerr.ExitOK {
 		t.Fatalf("create private org: exit %d, stderr %q", res.code, res.stderr)
 	}
-	if err := admin.JSON(ctx, http.MethodPut, "orgs/"+pubOrg+"/members/"+member, nil, nil); err != nil {
+	var team struct {
+		ID int64 `json:"id"`
+	}
+	if err := admin.JSON(ctx, http.MethodPost, "orgs/"+pubOrg+"/teams",
+		map[string]any{"name": "readers", "permission": "read",
+			"units": []string{"repo.code", "repo.issues", "repo.pulls"}}, &team); err != nil {
+		t.Fatalf("create team: %v", err)
+	}
+	if err := admin.JSON(ctx, http.MethodPut, fmt.Sprintf("teams/%d/members/%s", team.ID, member), nil, nil); err != nil {
 		t.Fatalf("add member: %v", err)
 	}
 
@@ -88,19 +96,28 @@ func TestOrgsAgainstForgejo(t *testing.T) {
 	if res.code != fjoerr.ExitForbidden {
 		t.Errorf("outsider delete public org: exit %d, want 11, stderr %q", res.code, res.stderr)
 	}
+	// A private org is 404 (exit 12) for view; the server answers 403
+	// (exit 11) for edit/delete and an empty list for members — recorded in
+	// docs/PHASE6.txt "Overené správanie".
+	res = o.run(oenv, "", "org", "view", privOrg)
+	if res.code != fjoerr.ExitNotFound {
+		t.Errorf("outsider view private org: exit %d, want 12, stderr %q", res.code, res.stderr)
+	}
+	if !strings.Contains(res.stderr, "not found or not visible to this account") {
+		t.Errorf("outsider view private org: stderr missing hint: %q", res.stderr)
+	}
 	for _, args := range [][]string{
-		{"org", "view", privOrg},
 		{"org", "edit", privOrg, "--description", "x"},
 		{"org", "delete", privOrg, "--yes"},
-		{"org", "members", privOrg},
 	} {
 		res = o.run(oenv, "", args...)
-		if res.code != fjoerr.ExitNotFound {
-			t.Errorf("outsider %v on private org: exit %d, want 12, stderr %q", args, res.code, res.stderr)
+		if res.code != fjoerr.ExitForbidden {
+			t.Errorf("outsider %v on private org: exit %d, want 11, stderr %q", args, res.code, res.stderr)
 		}
-		if !strings.Contains(res.stderr, "not found or not visible to this account") {
-			t.Errorf("outsider %v on private org: stderr missing hint: %q", args, res.stderr)
-		}
+	}
+	res = o.run(oenv, "", "org", "members", privOrg)
+	if res.code != fjoerr.ExitOK {
+		t.Errorf("outsider members of private org: exit %d, want 0 (server returns an empty list), stderr %q", res.code, res.stderr)
 	}
 
 	// The member can read the public org's members but not write.
