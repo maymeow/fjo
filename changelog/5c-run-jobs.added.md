@@ -1,1 +1,0 @@
-- `fjo run jobs` lists the jobs of a workflow run, and `fjo run view` lists the jobs (`--json jobs` adds them, with their steps, to the JSON output; `run jobs --json steps` shows the steps). Forgejo 17 only; on Forgejo 15 `run view` says the jobs are not available and `run jobs` exits with code 15.

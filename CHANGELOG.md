@@ -10,6 +10,24 @@ Changes that are not released yet are collected as fragments in
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+Supports Forgejo 15 and 17. Of the new Actions commands, `workflow run`, `run list`, `run view` and `run watch` work on both; the rest need Forgejo 17.
+
+### Added
+
+- `fjo run list` and `fjo run view` show Forgejo Actions workflow runs on Forgejo 15 and 17. `run list` filters by event, status, branch, workflow file and commit; both support `--json`, `--jq` and `--template`, and `run view` supports `--web` and `--exit-status`.
+- `fjo run watch` follows a workflow run until it finishes, with `--interval`, `--timeout` and `--exit-status`.
+- `fjo workflow run` triggers a workflow that has a `workflow_dispatch` trigger, with `--ref` and inputs from `-f`, `-F` or `--json`, and prints the ID of the new run.
+- `fjo run jobs` lists the jobs of a workflow run, and `fjo run view` lists the jobs (`--json jobs` adds them, with their steps, to the JSON output; `run jobs --json steps` shows the steps). Forgejo 17 only; on Forgejo 15 `run view` says the jobs are not available and `run jobs` exits with code 15.
+- `fjo run logs` prints the log of one job (`--job`, with `--step`, `--attempt` and `--grep`) or saves the logs of a whole run as a ZIP archive, or unpacks them into a directory with `--dir`. Forgejo 17 only. Logs on a terminal are filtered so a workflow cannot send escape sequences to it.
+- `fjo run rerun` reruns a workflow run, or one job of it with `--job`; `fjo run cancel` cancels a run; `fjo run delete` deletes a run with its jobs and logs. Forgejo 17 only; on Forgejo 15 they exit with code 15. `run cancel` and `run delete` ask for confirmation on a terminal and require `--yes` in a script.
+- `fjo run artifacts` lists the artifacts of a workflow run (`-n/--name` filter, `--json/--jq/--template`) and `fjo run download` downloads them as `<name>.zip` (`-n/--name`, `-D/--dir`, `--clobber`, `--skip-existing`), streaming each archive to a temporary file and verifying transfer completeness before it gets its final name. Forgejo 17 only; on Forgejo 15 they exit with code 15.
+
+### Fixed
+
+- `fjo release download --skip-existing` no longer overwrites a file that appears while the download is running.
+
 ## [0.2.1] - 2026-12-04
 
 Supports Forgejo 15 and 17.
@@ -74,7 +92,8 @@ First release. Supports Forgejo 15 and 17.
   `FJO_CONFIG_DIR` or `XDG_CONFIG_HOME`.
 - gh-compatible exit codes, plus fjo codes 10–16 (see docs/compatibility.md).
 
-[Unreleased]: https://github.com/maymeow/fjo/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/maymeow/fjo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/maymeow/fjo/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/maymeow/fjo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/maymeow/fjo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/maymeow/fjo/releases/tag/v0.1.0
