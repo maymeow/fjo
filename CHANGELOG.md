@@ -12,7 +12,7 @@ Changes that are not released yet are collected as fragments in
 
 ## [0.3.0] - 2026-12-09
 
-Supports Forgejo 15 and 17. The Actions commands (`run`, `workflow run`) work on both; most of them need Forgejo 17.
+Supports Forgejo 15 and 17. Of the new Actions commands, `workflow run`, `run list`, `run view` and `run watch` work on both; the rest need Forgejo 17.
 
 ### Added
 
