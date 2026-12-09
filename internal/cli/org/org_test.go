@@ -305,3 +305,81 @@ func TestOrgDeleteNotFound(t *testing.T) {
 		t.Errorf("stderr missing visibility hint: %q", r.stderr)
 	}
 }
+
+const orgsWithoutCreatedJSON = `[{"id":1,"username":"my-org","full_name":"","description":"Team projects","email":"","website":"","location":"","visibility":"public","avatar_url":"","repo_admin_change_team_access":false}]`
+
+func orgWithoutCreatedHandler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/api/v1/user/orgs" {
+		io.WriteString(w, orgsWithoutCreatedJSON)
+		return
+	}
+	orgHandler(w, r)
+}
+
+func TestOrgListWithoutCreatedField(t *testing.T) {
+	h := newHarness(t, orgWithoutCreatedHandler)
+	r := h.run(nil, false, "", "org", "list")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if want := "my-org\tTeam projects\tpublic\t\n"; !strings.Contains(r.stdout, want) {
+		t.Errorf("table = %q, want a row with an empty CREATED cell %q", r.stdout, want)
+	}
+	r = h.run(nil, false, "", "org", "list", "--json", "name,createdAt")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if want := `[{"createdAt":null,"name":"my-org"}]` + "\n"; r.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", r.stdout, want)
+	}
+}
+
+func TestOrgViewJSONCreatedAt(t *testing.T) {
+	h := newHarness(t, orgHandler)
+	r := h.run(nil, false, "", "org", "view", "my-org", "--json", "name,createdAt")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if want := `{"createdAt":"2026-11-01T10:00:00Z","name":"my-org"}` + "\n"; r.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", r.stdout, want)
+	}
+}
+
+func TestOrgMembersEmptyOnInvisibleOrg(t *testing.T) {
+	h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/members") {
+			io.WriteString(w, `[]`)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		io.WriteString(w, `{"message":"not found"}`)
+	})
+	r := h.run(nil, false, "", "org", "members", "secret-org")
+	if r.code != fjoerr.ExitNotFound {
+		t.Fatalf("exit %d, want 12, stderr %q", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stderr, "not found or not visible to this account") {
+		t.Errorf("stderr missing visibility hint: %q", r.stderr)
+	}
+}
+
+func TestOrgMembersEmptyOnVisibleOrg(t *testing.T) {
+	h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/members") {
+			io.WriteString(w, `[]`)
+			return
+		}
+		io.WriteString(w, orgJSON)
+	})
+	r := h.run(nil, false, "", "org", "members", "my-org")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stderr, "has no members visible to this account") {
+		t.Errorf("stderr = %q", r.stderr)
+	}
+	r = h.run(nil, false, "", "org", "members", "my-org", "--json", "login")
+	if r.code != fjoerr.ExitOK || r.stdout != "[]\n" {
+		t.Errorf("--json: exit %d stdout %q stderr %q", r.code, r.stdout, r.stderr)
+	}
+}

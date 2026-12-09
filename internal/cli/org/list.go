@@ -28,10 +28,12 @@ func newListCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List organizations",
-		Long: `List organizations of a user or organization, or of the authenticated user
-with --user omitted.`,
+		Long: `List the organizations a user belongs to, or those of the authenticated
+user when --user is omitted.
+
+The CREATED column is empty on Forgejo 15, which does not report it.`,
 		Example: `  fjo org list
-  fjo org list --user my-org
+  fjo org list --user alice
   fjo org list --json name,visibility`,
 		Aliases: []string{"ls"},
 		Args:    cobra.NoArgs,
@@ -41,7 +43,7 @@ with --user omitted.`,
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
-	fl.StringVar(&o.user, "user", "", "List organizations of this user or organization (default: authenticated user)")
+	fl.StringVar(&o.user, "user", "", "List the organizations this user belongs to (default: authenticated user)")
 	fl.IntVarP(&o.limit, "limit", "L", 30, "Maximum number of organizations to list")
 	fl.BoolVar(&o.noPager, "no-pager", false, "Disable the pager")
 	o.json = output.AddJSONFlags(cmd, output.OrgFields)
@@ -80,9 +82,12 @@ func runList(ctx context.Context, f *app.Factory, o listOptions) error {
 func orgTable(orgs []api.Org, tty bool) output.Table {
 	table := output.Table{Headers: []string{"NAME", "DESCRIPTION", "VISIBILITY", "CREATED"}}
 	for _, o := range orgs {
-		created := o.Created.UTC().Format(time.RFC3339)
-		if tty {
-			created = output.TimeAgo(o.Created)
+		created := ""
+		if o.Created != nil && !o.Created.IsZero() {
+			created = o.Created.UTC().Format(time.RFC3339)
+			if tty {
+				created = output.TimeAgo(*o.Created)
+			}
 		}
 		table.Rows = append(table.Rows, []output.Cell{
 			output.Text(cmdutil.OneLine(o.Username)),

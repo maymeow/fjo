@@ -19,8 +19,10 @@ func NewCmd(f *app.Factory) *cobra.Command {
 		Long: `Work with Forgejo organizations.
 
 All commands target the host selected by --hostname (default: FJO_HOST,
-defaults.host). A private organization looks like "not found" to accounts
-that cannot see it; fjo reports that as exit 12.`,
+defaults.host). A private organization answers 404 to "org view" from
+accounts that cannot see it; fjo reports that as exit 12 with "not found or
+not visible to this account". "org edit" and "org delete" on it answer 403
+(exit 11).`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),
@@ -47,8 +49,9 @@ func orgClient(ctx context.Context, f *app.Factory, hostname string) (*api.Clien
 	return client, host, nil
 }
 
-// notFoundErr reports an invisible or missing organization as exit 12: a
-// private org answers 404 to outsiders, not 403 (PHASE6 "Overené správanie").
+// notFoundErr reports an invisible or missing organization as exit 12. Only
+// GET /orgs/{org} answers 404 for a private org; PATCH and DELETE answer 403
+// (PHASE6 "Overené správanie", B-72).
 func notFoundErr(org string) error {
 	return fjoerr.New(fjoerr.KindNotFound, "organization %q not found or not visible to this account", org)
 }

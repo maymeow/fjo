@@ -24,7 +24,9 @@ Verified by the B-10 spike (IMPLEMENTATION §5.7):
 ## Organizations
 
 Verified by the Phase 6 spike (docs/PHASE6.txt "Overené správanie"): the
-organization endpoints behave identically on both pinned versions.
+organization endpoints behave the same on both pinned versions, except that
+Forgejo 15's `Organization` has no `created` field: `org list` leaves the
+CREATED column empty and `createdAt` is `null` there.
 
 | Capability | 15 LTS | 17 stable |
 |---|---|---|

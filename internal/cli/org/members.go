@@ -26,6 +26,10 @@ func newMembersCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "members <org>",
 		Short: "List members of an organization",
+		Long: `List the members of an organization.
+
+Accounts that are not members of the organization see only its public
+members.`,
 		Example: `  fjo org members my-org
   fjo org members my-org --json login,fullName`,
 		Args: cobra.ExactArgs(1),
@@ -53,6 +57,11 @@ func runMembers(ctx context.Context, f *app.Factory, o membersOptions, name stri
 	if err != nil {
 		return wrapOrgNotFound(err, name)
 	}
+	if len(members) == 0 {
+		if _, err := client.GetOrg(ctx, name); err != nil {
+			return wrapOrgNotFound(err, name)
+		}
+	}
 	if o.json.Changed() {
 		items := make([]output.OrgMember, 0, len(members))
 		for _, m := range members {
@@ -61,7 +70,7 @@ func runMembers(ctx context.Context, f *app.Factory, o membersOptions, name stri
 		return o.json.Write(ctx, f.IO.Out, items, cmdutil.JSONOptions(f))
 	}
 	if len(members) == 0 {
-		_, err := fmt.Fprintf(f.IO.ErrOut, "organization %s has no members\n", cmdutil.OneLine(name))
+		_, err := fmt.Fprintf(f.IO.ErrOut, "organization %s has no members visible to this account\n", cmdutil.OneLine(name))
 		return err
 	}
 	table := membersTable(members)

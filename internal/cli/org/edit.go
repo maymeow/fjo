@@ -38,8 +38,8 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 		Short: "Edit organization properties",
 		Long: `Edit the properties of an organization. Only the flags you pass are changed.
 
-Requires organization owner permission; outsiders get exit 11 on a public
-organization and exit 12 on a private one.`,
+Requires organization owner permission; accounts without it get exit 11,
+also on a private organization they cannot see.`,
 		Example: `  fjo org edit my-org --description "New description"
   fjo org edit my-org --full-name "My Org" --visibility private
   fjo org edit my-org --website https://example.com`,

@@ -8,17 +8,17 @@ import (
 
 // Org is the normalized organization model used by `org ... --json`.
 type Org struct {
-	DatabaseID                int64     `json:"databaseId"`
-	Name                      string    `json:"name"`
-	DisplayName               string    `json:"displayName"`
-	Description               string    `json:"description"`
-	Email                     string    `json:"email"`
-	Website                   string    `json:"website"`
-	Location                  string    `json:"location"`
-	Visibility                string    `json:"visibility"`
-	AvatarURL                 string    `json:"avatarUrl"`
-	RepoAdminChangeTeamAccess bool      `json:"repoAdminChangeTeamAccess"`
-	CreatedAt                 time.Time `json:"createdAt"`
+	DatabaseID                int64      `json:"databaseId"`
+	Name                      string     `json:"name"`
+	DisplayName               string     `json:"displayName"`
+	Description               string     `json:"description"`
+	Email                     string     `json:"email"`
+	Website                   string     `json:"website"`
+	Location                  string     `json:"location"`
+	Visibility                string     `json:"visibility"`
+	AvatarURL                 string     `json:"avatarUrl"`
+	RepoAdminChangeTeamAccess bool       `json:"repoAdminChangeTeamAccess"`
+	CreatedAt                 *time.Time `json:"createdAt"`
 }
 
 // OrgFields lists the selectable fields for org JSON output.

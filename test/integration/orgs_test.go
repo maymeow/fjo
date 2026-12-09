@@ -76,6 +76,18 @@ func TestOrgsAgainstForgejo(t *testing.T) {
 	if res.code != fjoerr.ExitOK || !strings.Contains(res.stdout, member) {
 		t.Errorf("org members: exit %d stdout %q stderr %q", res.code, res.stdout, res.stderr)
 	}
+	version, err := admin.ServerVersion(ctx)
+	if err != nil {
+		t.Fatalf("ServerVersion: %v", err)
+	}
+	res = r.run(env, "", "org", "view", pubOrg, "--json", "createdAt")
+	wantCreated := `"createdAt":"`
+	if strings.HasPrefix(version, "15.") {
+		wantCreated = `"createdAt":null`
+	}
+	if res.code != fjoerr.ExitOK || !strings.Contains(res.stdout, wantCreated) {
+		t.Errorf("org view --json createdAt on Forgejo %s: exit %d stdout %q, want %s", version, res.code, res.stdout, wantCreated)
+	}
 	res = r.run(env, "", "org", "edit", pubOrg, "--description", "edited by owner")
 	if res.code != fjoerr.ExitOK {
 		t.Fatalf("org edit: exit %d, stderr %q", res.code, res.stderr)
@@ -96,9 +108,15 @@ func TestOrgsAgainstForgejo(t *testing.T) {
 	if res.code != fjoerr.ExitForbidden {
 		t.Errorf("outsider delete public org: exit %d, want 11, stderr %q", res.code, res.stderr)
 	}
+	// A non-member sees only public members, and membership is private by
+	// default, so the list is empty but the command still succeeds.
+	res = o.run(oenv, "", "org", "members", pubOrg)
+	if res.code != fjoerr.ExitOK || strings.Contains(res.stdout, member) {
+		t.Errorf("outsider members of public org: exit %d stdout %q stderr %q", res.code, res.stdout, res.stderr)
+	}
 	// A private org is 404 (exit 12) for view; the server answers 403
-	// (exit 11) for edit/delete and an empty list for members — recorded in
-	// docs/PHASE6.txt "Overené správanie".
+	// (exit 11) for edit/delete and an empty list for members, which fjo
+	// turns into exit 12 by checking that the org is visible (B-72).
 	res = o.run(oenv, "", "org", "view", privOrg)
 	if res.code != fjoerr.ExitNotFound {
 		t.Errorf("outsider view private org: exit %d, want 12, stderr %q", res.code, res.stderr)
@@ -116,8 +134,11 @@ func TestOrgsAgainstForgejo(t *testing.T) {
 		}
 	}
 	res = o.run(oenv, "", "org", "members", privOrg)
-	if res.code != fjoerr.ExitOK {
-		t.Errorf("outsider members of private org: exit %d, want 0 (server returns an empty list), stderr %q", res.code, res.stderr)
+	if res.code != fjoerr.ExitNotFound {
+		t.Errorf("outsider members of private org: exit %d, want 12, stderr %q", res.code, res.stderr)
+	}
+	if !strings.Contains(res.stderr, "not found or not visible to this account") {
+		t.Errorf("outsider members of private org: stderr missing hint: %q", res.stderr)
 	}
 
 	// The member can read the public org's members but not write.

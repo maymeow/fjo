@@ -1498,6 +1498,8 @@ Context:
   17.0.1 shows: `GET /orgs/{org}` is 404, but `PATCH`/`DELETE /orgs/{org}`
   answer 403 "Must be an organization owner" and `GET /orgs/{org}/members`
   returns 200 with an empty list. Recorded in docs/PHASE6.txt.
+- `fjo org members` now calls `GET /orgs/{org}` when the list is empty, so an
+  invisible private org gives exit 12; only the 403 on PATCH/DELETE stays open.
 Proposal / options:
 - Keep the server behaviour (403 -> exit 11, empty members list); the CLI
   message "not found or not visible to this account" is only guaranteed for

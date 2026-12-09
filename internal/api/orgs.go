@@ -16,19 +16,20 @@ var (
 	epListOrgMembers = endpoint(http.MethodGet, "/orgs/{org}/members")
 )
 
-// Org is the subset of Forgejo's Organization model fjo uses.
+// Org is the subset of Forgejo's Organization model fjo uses. Created is nil
+// on Forgejo 15, whose Organization has no created field.
 type Org struct {
-	ID                        int64     `json:"id"`
-	Username                  string    `json:"username"`
-	FullName                  string    `json:"full_name"`
-	Description               string    `json:"description"`
-	Email                     string    `json:"email"`
-	Website                   string    `json:"website"`
-	Location                  string    `json:"location"`
-	Visibility                string    `json:"visibility"`
-	AvatarURL                 string    `json:"avatar_url"`
-	RepoAdminChangeTeamAccess bool      `json:"repo_admin_change_team_access"`
-	Created                   time.Time `json:"created"`
+	ID                        int64      `json:"id"`
+	Username                  string     `json:"username"`
+	FullName                  string     `json:"full_name"`
+	Description               string     `json:"description"`
+	Email                     string     `json:"email"`
+	Website                   string     `json:"website"`
+	Location                  string     `json:"location"`
+	Visibility                string     `json:"visibility"`
+	AvatarURL                 string     `json:"avatar_url"`
+	RepoAdminChangeTeamAccess bool       `json:"repo_admin_change_team_access"`
+	Created                   *time.Time `json:"created"`
 }
 
 // CreateOrgOptions holds the request payload for CreateOrg.

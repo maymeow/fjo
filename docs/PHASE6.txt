@@ -75,7 +75,10 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
     /orgs/{org}`, ale `PATCH`/`DELETE /orgs/{org}` na súkromnej organizácii
     dávajú cudziemu 403 ("Must be an organization owner") a `GET
     /orgs/{org}/members` vracia prázdny zoznam (200), nie 404 (zistené
-    integračným testom 6a, 2026-12-09).
+    integračným testom 6a, 2026-12-09). `fjo org members` preto pri prázdnom
+    zozname overí viditeľnosť cez `GET /orgs/{org}` (neviditeľná → exit 12).
+  - `Organization` na Forgejo 15.0.11 nemá pole `created` (až 17.0.1);
+    `createdAt` je tam `null`.
   - Vytvoriť organizáciu môže obyčajný používateľ (201), ak to inštancia
     nezakázala (swagger uvádza 403).
   - `DELETE /collaborators/{u}` vracia 204 aj pre niekoho, kto nie je

@@ -79,6 +79,10 @@ type orgView struct {
 }
 
 func sanitizeOrg(f *app.Factory, host string, o *api.Org) orgView {
+	var created time.Time
+	if o.Created != nil {
+		created = *o.Created
+	}
 	return orgView{
 		name:        cmdutil.OneLine(o.Username),
 		fullName:    cmdutil.OneLine(o.FullName),
@@ -87,7 +91,7 @@ func sanitizeOrg(f *app.Factory, host string, o *api.Org) orgView {
 		email:       cmdutil.OneLine(o.Email),
 		website:     cmdutil.OneLine(o.Website),
 		location:    cmdutil.OneLine(o.Location),
-		created:     o.Created,
+		created:     created,
 		url:         orgURL(f, host, o.Username),
 		avatarURL:   cmdutil.OneLine(o.AvatarURL),
 		adminCHT:    o.RepoAdminChangeTeamAccess,
