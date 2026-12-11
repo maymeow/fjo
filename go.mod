@@ -1,6 +1,6 @@
 module github.com/maymeow/fjo
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/itchyny/gojq v0.12.20
@@ -8,9 +8,9 @@ require (
 	github.com/spf13/pflag v1.0.9
 	github.com/zalando/go-keyring v0.2.8
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/term v0.48.0
-	golang.org/x/text v0.43.0
+	golang.org/x/text v0.44.0
 )
 
 require (
