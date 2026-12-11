@@ -45,7 +45,5 @@ func reportRepo(f *app.Factory, action string, r *api.Repository) {
 
 // reportName prints a stable result for commands whose response has no URL.
 func reportName(f *app.Factory, action, name string) {
-	if f.IO.IsStderrTTY() {
-		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, name)
-	}
+	cmdutil.ReportAction(f, action, name)
 }
