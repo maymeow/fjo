@@ -26,7 +26,7 @@ var streamErrorMarkers = []string{
 // that belong in cmdutil (the duplication from run download vs release
 // download / run logs).
 func TestSharedDownloadHelpersAreNotCopied(t *testing.T) {
-	root := filepath.Join("..")
+	root := ".."
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
