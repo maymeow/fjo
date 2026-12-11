@@ -920,7 +920,8 @@ job IDs are unique on their own. Forgejo has no "rerun failed jobs only", so
 there is no `--failed` flag. Rerunning a run that is still running is
 rejected by the server and exits with code 13. A run or job that does not
 exist exits with code 12; on Forgejo 15 the command exits with code 15
-without sending the request.
+without sending the request. On success a short confirmation is printed to
+stderr only when stderr is a terminal (same as other mutation commands).
 
 ### `fjo run cancel [<run-id>]` (Forgejo 17)
 
@@ -933,7 +934,8 @@ Cancels a workflow run. On a terminal fjo asks for confirmation; without a
 terminal `--yes` is required (exit 10). Cancelling a run that has already
 finished is accepted by Forgejo and changes nothing. A run that does not
 exist exits with code 12; on Forgejo 15 the command exits with code 15
-without sending the request.
+without sending the request. On success a short confirmation is printed to
+stderr only when stderr is a terminal.
 
 ### `fjo run delete [<run-id>]` (Forgejo 17)
 
@@ -946,7 +948,9 @@ Deletes a workflow run together with its jobs and logs. This cannot be
 undone: on a terminal fjo asks for confirmation, and without a terminal
 `--yes` is required (exit 10). Deleting a run that is still running is
 rejected by the server. A run that does not exist exits with code 12; on
-Forgejo 15 the command exits with code 15 without sending the request.
+Forgejo 15 the command exits with code 15 without sending the request. On
+success a short confirmation is printed to stderr only when stderr is a
+terminal.
 
 ### `fjo run artifacts [<run-id>]` (Forgejo 17)
 
