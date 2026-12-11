@@ -90,11 +90,11 @@ func (o logsFlags) validate(changed func(string) bool, args int) error {
 	if changed("step") || changed("attempt") || changed("grep") || changed("ignore-case") {
 		return fjoerr.Usage("--step, --attempt, --grep and --ignore-case need --job")
 	}
-	switch {
-	case o.clobber && o.skipExisting:
-		return fjoerr.Usage("--clobber and --skip-existing cannot be combined")
-	case changed("dir") && o.dir == "":
-		return fjoerr.Usage("--dir requires a directory")
+	if err := cmdutil.CheckClobberFlags(o.clobber, o.skipExisting); err != nil {
+		return err
+	}
+	if changed("dir") {
+		return cmdutil.RequireDir(o.dir)
 	}
 	return nil
 }
@@ -127,15 +127,7 @@ func streamLog(ctx context.Context, f *app.Factory, body io.Reader) (err error) 
 	}
 	out := cmdutil.NewErrWriter(dst)
 	_, err = io.Copy(out, body)
-	switch {
-	case out.Err() != nil:
-		return cmdutil.WriteError(out.Err(), "the log")
-	case ctx.Err() != nil:
-		return ctx.Err()
-	case err != nil:
-		return fjoerr.Wrap(fjoerr.KindUnavailable, err, "read the log")
-	}
-	return nil
+	return cmdutil.StreamError(ctx, out.Err(), err, "read", "the log")
 }
 
 func (o logsFlags) saveRunLogs(ctx context.Context, f *app.Factory, client *api.Client, ref reporef.Ref, id int64) (err error) {
