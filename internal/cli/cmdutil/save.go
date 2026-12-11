@@ -1,6 +1,7 @@
 package cmdutil
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -37,6 +38,22 @@ func ExistingFromFlags(clobber, skipExisting bool) ExistingFile {
 		return ExistingSkip
 	}
 	return ExistingFail
+}
+
+// CheckClobberFlags rejects combining --clobber with --skip-existing.
+func CheckClobberFlags(clobber, skipExisting bool) error {
+	if clobber && skipExisting {
+		return fjoerr.Usage("--clobber and --skip-existing cannot be combined")
+	}
+	return nil
+}
+
+// RequireDir rejects an empty --dir value.
+func RequireDir(dir string) error {
+	if dir == "" {
+		return fjoerr.Usage("--dir requires a directory")
+	}
+	return nil
 }
 
 // SaveFile writes name into dir through a temporary file: fill streams the
@@ -207,6 +224,22 @@ func WriteError(err error, name string) error {
 		return nil
 	}
 	return fjoerr.Wrap(fjoerr.KindGeneral, err, "write %s", output.Sanitize(name))
+}
+
+// StreamError classifies a failed io.Copy into an ErrWriter: a local write
+// failure, a cancelled context, or a source/read failure (unavailable).
+// readVerb is the verb in the unavailable message (for example "download" or
+// "read"); name is sanitized in both messages.
+func StreamError(ctx context.Context, writeErr, copyErr error, readVerb, name string) error {
+	switch {
+	case writeErr != nil:
+		return WriteError(writeErr, name)
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case copyErr != nil:
+		return fjoerr.Wrap(fjoerr.KindUnavailable, copyErr, "%s %s", readVerb, output.Sanitize(name))
+	}
+	return nil
 }
 
 // SafeFileName rejects a server-supplied name that is not a plain file name.
