@@ -31,7 +31,7 @@ Instructions for AI coding agents working on `fjo`.
 
 ## Shared helpers
 
-- Helpers used by more than one command package live in `internal/cli/cmdutil` (`AddRepoFlag`, `JSONOptions`, `TableOptions`, `Page`, `OpenBrowser`, `OneLine`, `CheckClobberFlags`, `RequireDir`, `StreamError`, `ReadBody`, `ResolveMilestoneID`, `ResolveUserLogins`, ...); formatting helpers live in `internal/output`. Check both before writing a new helper.
+- Helpers used by more than one command package live in `internal/cli/cmdutil` (`AddRepoFlag`, `JSONOptions`, `TableOptions`, `Page`, `OpenBrowser`, `OneLine`, `ReportAction`, `CheckClobberFlags`, `RequireDir`, `StreamError`, `ReadBody`, `ResolveMilestoneID`, `ResolveUserLogins`, ...); formatting helpers live in `internal/output`. Check both before writing a new helper.
 - Do not create a new command package by copying an existing one. Start from the shared helpers and add only what is specific to the new commands.
 - `forbidigo` rejects direct `output.WriteOptions`, `output.TableOptions`, `output.ResolvePager`, and `os.{Stdout,Stderr,Stdin,Getenv,LookupEnv}` use in command packages outside `cmdutil`.
 - `TestNoDuplicateFunctions` (`internal/cli/duplicates_test.go`) fails when two functions in `internal/` have identical bodies (ignoring local variable and parameter names). Move the helper to a shared package instead. Only when the functions must stay separate, add them to `allowedDuplicates` with a comment giving the reason.
@@ -45,7 +45,7 @@ Instructions for AI coding agents working on `fjo`.
   - `io.Copy(dst, src)` and check the error,
   - a `bufio.Writer` (`fmt.Fprintf(bw, ...)` is allowed) followed by a checked `bw.Flush()`.
 - The `fmtwrite` linter enforces this. Test files are exempt (fake HTTP servers in tests may use `fmt.Fprint(w, ...)`).
-- Wrap server-provided strings from `internal/api` in `cmdutil.OneLine` or `output.Sanitize` before writing them to CLI output. The `termsanitize` linter enforces this in `internal/cli/`.
+- Wrap server-provided strings from `internal/api` in `cmdutil.OneLine` or `output.Sanitize` before writing them to CLI output, or pass them to `cmdutil.ReportAction` (which sanitizes). The `termsanitize` linter enforces this in `internal/cli/`.
 
 ## Lint rules to keep in mind
 

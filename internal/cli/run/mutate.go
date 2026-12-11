@@ -42,8 +42,8 @@ func newRerunCmd(f *app.Factory) *cobra.Command {
 			if err := client.RerunJob(ctx, ref.Owner, ref.Name, job); err != nil {
 				return rerunError(err, "job", job, ref)
 			}
-			_, err := fmt.Fprintf(f.IO.ErrOut, "Rerun requested for job %d in %s\n", job, ref.FullName())
-			return err
+			cmdutil.ReportAction(f, "Rerun requested for job", fmt.Sprintf("%d in %s", job, ref.FullName()))
+			return nil
 		}
 		id, err := runIDFromArgs(ctx, f, client, ref, args)
 		if err != nil {
@@ -52,8 +52,8 @@ func newRerunCmd(f *app.Factory) *cobra.Command {
 		if err := client.RerunRun(ctx, ref.Owner, ref.Name, id); err != nil {
 			return rerunError(err, "run", id, ref)
 		}
-		_, err = fmt.Fprintf(f.IO.ErrOut, "Rerun requested for run %d in %s\n", id, ref.FullName())
-		return err
+		cmdutil.ReportAction(f, "Rerun requested for run", fmt.Sprintf("%d in %s", id, ref.FullName()))
+		return nil
 	}
 	return cmd
 }
@@ -83,8 +83,8 @@ func newCancelCmd(f *app.Factory) *cobra.Command {
 		if err := client.CancelRun(ctx, ref.Owner, ref.Name, id); err != nil {
 			return mutationError(err, "run", id, ref)
 		}
-		_, err = fmt.Fprintf(f.IO.ErrOut, "Cancelled run %d in %s\n", id, ref.FullName())
-		return err
+		cmdutil.ReportAction(f, "Cancelled run", fmt.Sprintf("%d in %s", id, ref.FullName()))
+		return nil
 	}
 	return cmd
 }
@@ -114,8 +114,8 @@ func newDeleteCmd(f *app.Factory) *cobra.Command {
 		if err := client.DeleteRun(ctx, ref.Owner, ref.Name, id); err != nil {
 			return mutationError(err, "run", id, ref)
 		}
-		_, err = fmt.Fprintf(f.IO.ErrOut, "Deleted run %d from %s\n", id, ref.FullName())
-		return err
+		cmdutil.ReportAction(f, "Deleted run", fmt.Sprintf("%d from %s", id, ref.FullName()))
+		return nil
 	}
 	return cmd
 }
