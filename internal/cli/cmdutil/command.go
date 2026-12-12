@@ -73,10 +73,11 @@ func OneLine(s string) string {
 }
 
 // ReportAction prints a short confirmation on stderr when the output is a
-// terminal; scripts get no extra output.
+// terminal; scripts get no extra output. name is passed through OneLine so
+// server-provided values cannot inject control sequences.
 func ReportAction(f *app.Factory, action, name string) {
 	if f.IO.IsStderrTTY() {
-		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, name)
+		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, OneLine(name))
 	}
 }
 

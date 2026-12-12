@@ -35,8 +35,8 @@ func confirmByName(f *app.Factory, yes bool, want, full string) error {
 // reportRepo prints the URL on stdout and a short confirmation on stderr when
 // the output is a terminal (scripts get a stable URL).
 func reportRepo(f *app.Factory, action string, r *api.Repository) {
-	if f.IO.IsStderrTTY() && r.FullName != "" {
-		fmt.Fprintf(f.IO.ErrOut, "✓ %s %s\n", action, cmdutil.OneLine(r.FullName))
+	if r.FullName != "" {
+		cmdutil.ReportAction(f, action, r.FullName)
 	}
 	if r.HTMLURL != "" {
 		fmt.Fprintln(f.IO.Out, cmdutil.OneLine(r.HTMLURL))

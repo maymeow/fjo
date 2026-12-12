@@ -1,6 +1,13 @@
 package cmdutil
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/build"
+	"github.com/maymeow/fjo/internal/iostreams"
+)
 
 func TestOneLine(t *testing.T) {
 	for in, want := range map[string]string{
@@ -11,5 +18,22 @@ func TestOneLine(t *testing.T) {
 		if got := OneLine(in); got != want {
 			t.Errorf("OneLine(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestReportActionSanitizesAndSkipsNonTTY(t *testing.T) {
+	streams, _, _, errOut := iostreams.Test()
+	f := app.New(streams, func(string) string { return "" }, build.Info{})
+
+	ReportAction(f, "Created", "org/\x1b]52;c;x\x07name")
+	if errOut.Len() != 0 {
+		t.Fatalf("printed on a non-TTY: %q", errOut.String())
+	}
+
+	streams.SetTTY(false, false, true)
+	ReportAction(f, "Created", "org/\x1b]52;c;x\x07name")
+	got := errOut.String()
+	if !strings.Contains(got, "✓ Created ") || strings.Contains(got, "\x1b") || !strings.Contains(got, "^[]52;c;x^G") {
+		t.Fatalf("unsanitized or missing confirmation: %q", got)
 	}
 }

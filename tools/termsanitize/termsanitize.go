@@ -44,7 +44,7 @@ func (plugin) GetLoadMode() string {
 // Analyzer is the termsanitize analysis pass.
 var Analyzer = &analysis.Analyzer{
 	Name:     "termsanitize",
-	Doc:      "forbids writing unsanitized internal/api strings to CLI output; wrap in cmdutil.OneLine or output.Sanitize",
+	Doc:      "forbids writing unsanitized internal/api strings to CLI output; wrap in cmdutil.OneLine or output.Sanitize, or pass them to cmdutil.ReportAction",
 	Requires: []*analysis.Analyzer{inspect.Analyzer},
 	Run:      run,
 }
@@ -209,6 +209,11 @@ func outputArgs(pass *analysis.Pass, call *ast.CallExpr) []ast.Expr {
 	case "io":
 		if fn.Name() == "WriteString" && len(call.Args) > 1 {
 			return call.Args[1:]
+		}
+	case cmdutilPkgPath:
+		// ReportAction applies OneLine before writing; trusted sanitizing sink.
+		if fn.Name() == "ReportAction" {
+			return nil
 		}
 	}
 	return nil

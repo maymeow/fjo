@@ -1,6 +1,7 @@
 package cmdutil
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -226,6 +227,41 @@ func TestErrWriterRemembersTheWriteError(t *testing.T) {
 	}
 	if WriteError(nil, "x") != nil {
 		t.Error("nil must stay nil")
+	}
+}
+
+func TestCheckClobberFlags(t *testing.T) {
+	if err := CheckClobberFlags(true, true); err == nil || !strings.Contains(err.Error(), "--clobber and --skip-existing cannot be combined") {
+		t.Fatalf("got %v", err)
+	}
+	if err := CheckClobberFlags(true, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRequireDir(t *testing.T) {
+	if err := RequireDir(""); err == nil || !strings.Contains(err.Error(), "--dir requires a directory") {
+		t.Fatalf("got %v", err)
+	}
+	if err := RequireDir("."); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStreamErrorClassifiesWriteCancelAndNetwork(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := StreamError(context.Background(), errors.New("disk full"), errors.New("ignored"), "download", "a.zip"); fjoerr.KindOf(got) != fjoerr.KindGeneral || !strings.Contains(got.Error(), "write a.zip") {
+		t.Fatalf("write: %v", got)
+	}
+	if got := StreamError(ctx, nil, errors.New("ignored"), "download", "a.zip"); !errors.Is(got, context.Canceled) {
+		t.Fatalf("cancel: %v", got)
+	}
+	if got := StreamError(context.Background(), nil, errors.New("connection reset"), "download", "a.zip"); fjoerr.KindOf(got) != fjoerr.KindUnavailable || !strings.Contains(got.Error(), "download a.zip") {
+		t.Fatalf("network: %v", got)
+	}
+	if got := StreamError(context.Background(), nil, nil, "download", "a.zip"); got != nil {
+		t.Fatalf("nil: %v", got)
 	}
 }
 

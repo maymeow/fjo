@@ -33,17 +33,19 @@ type downloadOptions struct {
 }
 
 func (o downloadOptions) validate(dirChanged bool) error {
+	if err := cmdutil.CheckClobberFlags(o.clobber, o.skipExisting); err != nil {
+		return err
+	}
 	switch {
-	case o.clobber && o.skipExisting:
-		return fjoerr.Usage("--clobber and --skip-existing cannot be combined")
 	case o.archive != "" && o.archive != "zip" && o.archive != "tar.gz":
 		return fjoerr.Usage("--archive must be zip or tar.gz")
 	case o.archive != "" && len(o.patterns) > 0:
 		return fjoerr.Usage("--archive and --pattern cannot be combined")
 	case o.output != "" && dirChanged:
 		return fjoerr.Usage("--output and --dir cannot be combined")
-	case o.dir == "":
-		return fjoerr.Usage("--dir requires a directory")
+	}
+	if err := cmdutil.RequireDir(o.dir); err != nil {
+		return err
 	}
 	for _, pattern := range o.patterns {
 		if _, err := path.Match(pattern, ""); err != nil {
@@ -306,13 +308,8 @@ func (d *downloader) fetch(ctx context.Context, target downloadTarget, w io.Writ
 	progress := newProgress(d.f, resp.Body, "Downloading", "Downloaded", target.name, total)
 	result.size, err = io.Copy(io.MultiWriter(dst, hash), progress.reader())
 	progress.finish(err == nil, d.verifiedNote(target, hash.Sum(nil)))
-	switch {
-	case dst.Err() != nil:
-		return result, cmdutil.WriteError(dst.Err(), target.name)
-	case ctx.Err() != nil:
-		return result, ctx.Err()
-	case err != nil:
-		return result, fjoerr.Wrap(fjoerr.KindUnavailable, err, "download %s", output.Sanitize(target.name))
+	if err := cmdutil.StreamError(ctx, dst.Err(), err, "download", target.name); err != nil {
+		return result, err
 	}
 	result.digest = hash.Sum(nil)
 	return result, nil

@@ -46,6 +46,9 @@ func bad(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 	for _, topic := range r.Topics {
 		fmt.Fprintln(w, topic) // want `unsanitized server string topic \(from Repository\.Topics\) written to output`
 	}
+
+	// A hand-rolled confirmation must still sanitize; ReportAction is the fix.
+	fmt.Fprintf(w, "✓ Created %s\n", r.FullName) // want `unsanitized server string Repository\.FullName written to output`
 }
 
 func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
@@ -70,4 +73,7 @@ func good(w io.Writer, r *api.Repository, u *api.User, c *api.Client) {
 	for _, topic := range r.Topics {
 		fmt.Fprintln(w, cmdutil.OneLine(topic))
 	}
+
+	// ReportAction sanitizes name itself (cmdutil.OneLine).
+	cmdutil.ReportAction(nil, "Created repository", r.FullName)
 }

@@ -45,14 +45,22 @@ func mutateRoutes(t *testing.T) http.HandlerFunc {
 
 func TestRerunWholeRun(t *testing.T) {
 	got := run(t, forgejo17(t, mutateRoutes(t)), false, "rerun", "7")
-	if got.code != 0 || got.stdout != "" || !strings.Contains(got.stderr, "Rerun requested for run 7 in org/project") {
+	if got.code != 0 || got.stdout != "" || got.stderr != "" {
+		t.Fatalf("non-TTY should stay quiet: %+v", got)
+	}
+	got = run(t, forgejo17(t, mutateRoutes(t)), true, "rerun", "7")
+	if got.code != 0 || !strings.Contains(got.stderr, "✓ Rerun requested for run 7 in org/project") {
 		t.Fatalf("%+v", got)
 	}
 }
 
 func TestRerunSingleJob(t *testing.T) {
 	got := run(t, forgejo17(t, mutateRoutes(t)), false, "rerun", "--job", "71")
-	if got.code != 0 || !strings.Contains(got.stderr, "Rerun requested for job 71 in org/project") {
+	if got.code != 0 || got.stderr != "" {
+		t.Fatalf("non-TTY should stay quiet: %+v", got)
+	}
+	got = run(t, forgejo17(t, mutateRoutes(t)), true, "rerun", "--job", "71")
+	if got.code != 0 || !strings.Contains(got.stderr, "✓ Rerun requested for job 71 in org/project") {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -95,7 +103,11 @@ func TestRerunOfAnUnknownRunOrJobIsNotFound(t *testing.T) {
 
 func TestCancelRun(t *testing.T) {
 	got := run(t, forgejo17(t, mutateRoutes(t)), false, "cancel", "7", "--yes")
-	if got.code != 0 || !strings.Contains(got.stderr, "Cancelled run 7 in org/project") {
+	if got.code != 0 || got.stderr != "" {
+		t.Fatalf("non-TTY should stay quiet: %+v", got)
+	}
+	got = run(t, forgejo17(t, mutateRoutes(t)), true, "cancel", "7", "--yes")
+	if got.code != 0 || !strings.Contains(got.stderr, "✓ Cancelled run 7 in org/project") {
 		t.Fatalf("%+v", got)
 	}
 	if got := run(t, forgejo17(t, mutateRoutes(t)), false, "cancel", "404", "--yes"); got.code != fjoerr.ExitNotFound ||
@@ -106,7 +118,11 @@ func TestCancelRun(t *testing.T) {
 
 func TestDeleteRun(t *testing.T) {
 	got := run(t, forgejo17(t, mutateRoutes(t)), false, "delete", "7", "--yes")
-	if got.code != 0 || !strings.Contains(got.stderr, "Deleted run 7 from org/project") {
+	if got.code != 0 || got.stderr != "" {
+		t.Fatalf("non-TTY should stay quiet: %+v", got)
+	}
+	got = run(t, forgejo17(t, mutateRoutes(t)), true, "delete", "7", "--yes")
+	if got.code != 0 || !strings.Contains(got.stderr, "✓ Deleted run 7 from org/project") {
 		t.Fatalf("%+v", got)
 	}
 	if got := run(t, forgejo17(t, mutateRoutes(t)), false, "delete", "404", "-y"); got.code != fjoerr.ExitNotFound {

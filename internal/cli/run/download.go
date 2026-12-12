@@ -42,11 +42,13 @@ func newDownloadCmd(f *app.Factory) *cobra.Command {
 	flags.BoolVar(&o.clobber, "clobber", false, "Overwrite existing files")
 	flags.BoolVar(&o.skipExisting, "skip-existing", false, "Skip files that already exist")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		if o.clobber && o.skipExisting {
-			return fjoerr.Usage("--clobber and --skip-existing cannot be combined")
+		if err := cmdutil.CheckClobberFlags(o.clobber, o.skipExisting); err != nil {
+			return err
 		}
-		if flags.Changed("dir") && o.dir == "" {
-			return fjoerr.Usage("--dir requires a directory")
+		if flags.Changed("dir") {
+			if err := cmdutil.RequireDir(o.dir); err != nil {
+				return err
+			}
 		}
 		ctx := cmd.Context()
 		client, ref, err := cmdutil.ResolveClient(ctx, f, o.repo)
@@ -176,15 +178,7 @@ func downloadArtifact(ctx context.Context, f *app.Factory, client *api.Client, r
 func copyArtifact(ctx context.Context, w io.Writer, body io.Reader, a api.ActionArtifact) error {
 	out := cmdutil.NewErrWriter(w)
 	_, err := io.Copy(out, body)
-	switch {
-	case out.Err() != nil:
-		return cmdutil.WriteError(out.Err(), a.Name+".zip")
-	case ctx.Err() != nil:
-		return ctx.Err()
-	case err != nil:
-		return fjoerr.Wrap(fjoerr.KindUnavailable, err, "download artifact %q", output.Sanitize(a.Name))
-	}
-	return nil
+	return cmdutil.StreamError(ctx, out.Err(), err, "download", a.Name+".zip")
 }
 
 // artifactDownloadError maps the answers of the ZIP endpoint: an unknown
