@@ -58,6 +58,8 @@ func documentedJSONFieldCatalogs() []struct {
 		{"ArtifactFields", ArtifactFields},
 		{"OrgFields", OrgFields},
 		{"OrgMemberFields", OrgMemberFields},
+		{"TeamFields", TeamFields},
+		{"CollaboratorPermissionFields", CollaboratorPermissionFields},
 	}
 }
 

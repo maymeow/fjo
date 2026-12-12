@@ -1507,3 +1507,25 @@ Proposal / options:
   hide a real permission denial.
 Decision:
 -
+
+### B-73 — Team lookup and team write errors for non-owners
+Type:     decision
+Status:   accepted
+Added:    2026-12-12
+Phase:    Phase 6b
+
+Context:
+- Verified on Forgejo 15.0.11 and 17.0.1 with a member of one read team:
+  `GET /orgs/{org}/teams/search` returns only the teams the caller belongs to,
+  while `GET /orgs/{org}/teams` returns all of them.
+- Writes to the caller's own team by a non-owner (`PATCH`/`DELETE /teams/{id}`,
+  `PUT`/`DELETE /teams/{id}/members/{u}`) answer 404, not 403.
+Decision:
+- 2026-12-12: `fjo org teams` resolves a team name from the full team list, not
+  from the search endpoint named in docs/PHASE6-TASKS.md, so another team gives
+  "permission denied" (exit 11) instead of "not found".
+- 2026-12-12: after a 404 on a team write fjo reads
+  `GET /users/{u}/orgs/{org}/permissions`; a caller who is neither owner nor
+  site admin gets exit 11.
+- Deferred: editing team units beyond `--permission` and
+  `--includes-all-repositories`.

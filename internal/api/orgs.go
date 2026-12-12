@@ -14,6 +14,7 @@ var (
 	epEditOrg        = endpoint(http.MethodPatch, "/orgs/{org}")
 	epDeleteOrg      = endpoint(http.MethodDelete, "/orgs/{org}")
 	epListOrgMembers = endpoint(http.MethodGet, "/orgs/{org}/members")
+	epOrgPermissions = endpoint(http.MethodGet, "/users/{username}/orgs/{org}/permissions")
 )
 
 // Org is the subset of Forgejo's Organization model fjo uses. Created is nil
@@ -96,4 +97,16 @@ func (c *Client) DeleteOrg(ctx context.Context, org string) error {
 // all).
 func (c *Client) ListOrgMembers(ctx context.Context, org string, limit int) ([]User, error) {
 	return List[User](ctx, c, epListOrgMembers.Expand(org), nil, limit)
+}
+
+// OrgPermissions is what one user may do in an organization.
+type OrgPermissions struct {
+	IsOwner bool `json:"is_owner"`
+}
+
+// GetOrgPermissions returns the permissions of username in org.
+func (c *Client) GetOrgPermissions(ctx context.Context, username, org string) (*OrgPermissions, error) {
+	var v OrgPermissions
+	err := c.JSON(ctx, epOrgPermissions.Method, epOrgPermissions.Expand(username, org), nil, &v)
+	return &v, err
 }

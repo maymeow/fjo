@@ -1,0 +1,2 @@
+- `fjo org teams` lists, views, creates, edits and deletes the teams of an organization, and manages their members (`org teams members`) and repositories (`org teams repos`). Teams are selected by name.
+- `fjo repo collaborator` lists, adds, removes and shows the permission of the collaborators of a repository. Removing a user who is not a collaborator fails instead of reporting success.
