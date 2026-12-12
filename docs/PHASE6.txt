@@ -98,6 +98,9 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
   - Zápis do vlastného tímu bez práv vlastníka (`PATCH`/`DELETE /teams/{id}`,
     `PUT`/`DELETE .../members/{u}`) vracia 404, nie 403 (B-73).
   - Tím s právom `read` alebo `write` musí mať `units`.
+  - `PATCH /teams/{id}` použije `includes_all_repositories` iba spolu s
+    `permission`; bez `units` ostávajú práva na sekcie zachované. Pri tíme
+    Owners ignoruje `permission` aj `includes_all_repositories`.
 
 ---
 

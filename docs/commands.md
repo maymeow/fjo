@@ -369,7 +369,7 @@ private organization that the account cannot see is exit 12.
 | `org teams list <org>` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
 | `org teams view <org> <team>` | Prints `key:<TAB>value` lines |
 | `org teams create <org> <team>` | `--description`, `--permission read\|write\|admin` (default `read`), `--includes-all-repositories`, `--can-create-org-repo`; a `read` or `write` team gets every repository section |
-| `org teams edit <org> <team>` | Same flags as `create` plus `--name`; only the flags you pass are changed |
+| `org teams edit <org> <team>` | Same flags as `create` plus `--name`; only the flags you pass are changed; the permission and repository access of the `Owners` team cannot be changed (exit 10) |
 | `org teams delete <org> <team>` | `--yes`/`-y` required without a terminal |
 | `org teams members list\|add\|remove <org> <team> [<user>]` | `remove` needs `--yes` without a terminal and is exit 12 for a non-member |
 | `org teams repos list\|add\|remove <org> <team> [<repo>]` | `<repo>` is `REPO` or `ORG/REPO` of the same organization; `remove` needs `--yes` without a terminal and is exit 12 for a repository the team does not have |

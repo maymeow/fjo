@@ -243,3 +243,26 @@ func TestTeamWriteNotFoundByPermission(t *testing.T) {
 		})
 	}
 }
+
+func TestTeamEditIncludesAllRepositoriesSendsPermission(t *testing.T) {
+	h := newHarness(t, teamsServer(devTeamJSON))
+	for flag, want := range map[string]string{
+		"--includes-all-repositories":       `{"name":"Dev","permission":"write","includes_all_repositories":true}`,
+		"--includes-all-repositories=false": `{"name":"Dev","permission":"write","includes_all_repositories":false}`,
+	} {
+		res := h.run(nil, false, "", "org", "teams", "edit", "acme", "dev", flag)
+		if body := strings.TrimSpace(h.bodies[len(h.bodies)-1]); res.code != fjoerr.ExitOK || body != want {
+			t.Errorf("%s: exit %d body %s, want %s", flag, res.code, body, want)
+		}
+	}
+}
+
+func TestTeamEditRefusesOwnerTeam(t *testing.T) {
+	h := newHarness(t, teamsServer(`{"id":7,"name":"Owners","permission":"owner"}`))
+	for _, flag := range []string{"--permission=read", "--includes-all-repositories=false"} {
+		res := h.run(nil, false, "", "org", "teams", "edit", "acme", "owners", flag)
+		if res.code != fjoerr.ExitUsage || h.countRequests(http.MethodPatch, "/api/v1/teams/7") != 0 {
+			t.Errorf("%s: exit %d stderr %q", flag, res.code, res.stderr)
+		}
+	}
+}

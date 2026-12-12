@@ -113,6 +113,29 @@ func TestTeamsAndCollaboratorsAgainstForgejo(t *testing.T) {
 	if !strings.Contains(out, `"permission":"read"`) || !strings.Contains(out, `"description":"developers"`) || !strings.Contains(out, `"repo.code"`) {
 		t.Errorf("after permission edit: %q", out)
 	}
+	var mixed api.Team
+	if err := admin.JSON(ctx, http.MethodPost, "orgs/"+pubOrg+"/teams", map[string]any{
+		"name": "mixed", "permission": "read", "units_map": map[string]string{"repo.code": "write", "repo.issues": "read"},
+	}, &mixed); err != nil {
+		t.Fatalf("create mixed team: %v", err)
+	}
+	for _, want := range []string{"true", "false"} {
+		owner.expect(t, fjoerr.ExitOK, "org", "teams", "edit", pubOrg, "mixed", "--includes-all-repositories="+want)
+		out = owner.expect(t, fjoerr.ExitOK, "org", "teams", "view", pubOrg, "mixed", "--json", "includesAllRepositories")
+		if !strings.Contains(out, `"includesAllRepositories":`+want) {
+			t.Errorf("after --includes-all-repositories=%s: %q", want, out)
+		}
+	}
+	var kept struct {
+		UnitsMap map[string]string `json:"units_map"`
+	}
+	if err := admin.JSON(ctx, http.MethodGet, fmt.Sprintf("teams/%d", mixed.ID), nil, &kept); err != nil {
+		t.Fatalf("get mixed team: %v", err)
+	}
+	if kept.UnitsMap["repo.code"] != "write" || kept.UnitsMap["repo.issues"] != "read" {
+		t.Errorf("per-unit access changed: %v", kept.UnitsMap)
+	}
+	owner.expect(t, fjoerr.ExitUsage, "org", "teams", "edit", pubOrg, "Owners", "--includes-all-repositories=false")
 	owner.expect(t, fjoerr.ExitOK, "org", "teams", "edit", pubOrg, "devops", "--name", "ops")
 	owner.expect(t, fjoerr.ExitOK, "org", "teams", "view", pubOrg, "ops")
 

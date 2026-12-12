@@ -376,11 +376,24 @@ func teamPatch(o teamFlags, changed teamChanges, team *api.Team) api.EditTeamOpt
 	}
 	if changed.allRepos {
 		patch.IncludesAllRepositories = &o.allRepos
+		// Forgejo ignores includes_all_repositories without permission; no units keeps per-unit access.
+		if !changed.permission {
+			patch.Permission = team.Permission
+		}
 	}
 	if changed.createOrgRepo {
 		patch.CanCreateOrgRepo = &o.createOrgRepo
 	}
 	return patch
+}
+
+// checkOwnerTeam rejects changes that Forgejo accepts and then ignores for the
+// owner team.
+func checkOwnerTeam(team *api.Team, changed teamChanges) error {
+	if team.Permission == "owner" && (changed.permission || changed.allRepos) {
+		return fjoerr.Usage("the permission and repository access of team %q cannot be changed", team.Name)
+	}
+	return nil
 }
 
 func runTeamEdit(ctx context.Context, f *app.Factory, o teamFlags, changed teamChanges, org, name string) error {
@@ -389,6 +402,9 @@ func runTeamEdit(ctx context.Context, f *app.Factory, o teamFlags, changed teamC
 	}
 	client, team, err := teamSession(ctx, f, o.hostname, org, name)
 	if err != nil {
+		return err
+	}
+	if err := checkOwnerTeam(team, changed); err != nil {
 		return err
 	}
 	patch := teamPatch(o, changed, team)
