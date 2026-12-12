@@ -31,6 +31,7 @@ not visible to this account". "org edit" and "org delete" on it answer 403
 		newEditCmd(f),
 		newDeleteCmd(f),
 		newMembersCmd(f),
+		newTeamsCmd(f),
 	)
 	return cmd
 }

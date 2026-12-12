@@ -38,6 +38,7 @@ Single-repository commands also accept -R/--repo, which takes precedence.`,
 		newUnarchiveCmd(f),
 		newSyncCmd(f),
 		newSetDefaultCmd(f),
+		newCollaboratorCmd(f),
 	)
 	return cmd
 }

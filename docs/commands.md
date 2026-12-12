@@ -309,6 +309,24 @@ the only candidate is taken, or a prompt is shown on a terminal.
 | `-v, --view` | Print the current default (`HOST/OWNER/REPO`) |
 | `-u, --unset` | Remove the default |
 
+### fjo repo collaborator
+
+Work with the collaborators of a repository. All commands accept
+`-R/--repo`. Changing collaborators requires admin permission on the
+repository (exit 11 otherwise).
+
+| Command | Flags and behavior |
+|---|---|
+| `repo collaborator list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `repo collaborator add <user>` | `--permission read\|write\|admin` (default `write`); for an existing collaborator it changes the permission; an unknown user is exit 13 |
+| `repo collaborator remove <user>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 when the user is not a collaborator |
+| `repo collaborator permission <user>` | Prints the effective permission of the user |
+
+`list` and `permission` support `--json FIELDS`, `--jq` and `--template`.
+`list --json` uses the same fields as `org members`.
+<!-- json-fields:CollaboratorPermissionFields -->
+JSON fields for `permission`: `login`, `permission`, `roleName`.
+
 ## fjo org
 
 Work with organizations (IMPLEMENTATION §5.8). All commands target the host
@@ -338,6 +356,30 @@ JSON fields for `org members`: `databaseId`, `login`, `fullName`, `avatarUrl`.
 Non-TTY `org list` is a TSV: name, description (one line), visibility, created
 time (RFC 3339; empty on Forgejo 15). `org members` lists login and full name. Empty lists print a
 diagnostic to stderr; JSON is `[]`.
+
+### fjo org teams
+
+Teams are selected by name, ignoring case; an unknown name is exit 12. Accounts
+that are not organization members cannot list teams (exit 11).
+Changing teams requires organization owner permission (exit 11 otherwise). A
+private organization that the account cannot see is exit 12.
+
+| Command | Flags and behavior |
+|---|---|
+| `org teams list <org>` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `org teams view <org> <team>` | Prints `key:<TAB>value` lines |
+| `org teams create <org> <team>` | `--description`, `--permission read\|write\|admin` (default `read`), `--includes-all-repositories`, `--can-create-org-repo`; a `read` or `write` team gets every repository section |
+| `org teams edit <org> <team>` | Same flags as `create` plus `--name`; only the flags you pass are changed |
+| `org teams delete <org> <team>` | `--yes`/`-y` required without a terminal |
+| `org teams members list\|add\|remove <org> <team> [<user>]` | `remove` needs `--yes` without a terminal and is exit 12 for a non-member |
+| `org teams repos list\|add\|remove <org> <team> [<repo>]` | `<repo>` is `REPO` or `ORG/REPO` of the same organization; `remove` needs `--yes` without a terminal and is exit 12 for a repository the team does not have |
+
+All commands accept `--hostname`. `list`, `view`, `members list` and
+`repos list` support `--json FIELDS`, `--jq` and `--template`. `members list`
+uses the fields of `org members`, `repos list` those of `repo list`.
+<!-- json-fields:TeamFields -->
+JSON fields for teams: `databaseId`, `name`, `description`, `permission`,
+`includesAllRepositories`, `canCreateOrgRepo`, `units`.
 
 ## fjo issue
 

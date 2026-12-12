@@ -93,6 +93,11 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
     premenuje. `DELETE` neexistujúcej 404. Hodnota sa vracia v poli `data`.
   - `/orgs/{org}/teams` vracia `organization: null` pri položkách zoznamu,
     `POST` ho vyplní.
+  - `/orgs/{org}/teams/search` vracia neowner používateľovi iba jeho tímy;
+    zoznam `/orgs/{org}/teams` vracia všetky (B-73).
+  - Zápis do vlastného tímu bez práv vlastníka (`PATCH`/`DELETE /teams/{id}`,
+    `PUT`/`DELETE .../members/{u}`) vracia 404, nie 403 (B-73).
+  - Tím s právom `read` alebo `write` musí mať `units`.
 
 ---
 
@@ -134,18 +139,18 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 ## 6b — Tímy a spolupracovníci
 
-- [ ] `internal/api/teams.go`, `internal/api/collaborators.go`.
-- [ ] `org teams list|view|create|edit|delete <org> [<team>]`: tím sa určuje
-      názvom, pomocou `teams/search`, nie číslom (číslo je interné id). Hľadanie
-      vracia podreťazce (`dev` nájde aj `devops`), preto sa vyberie výsledok so
-      zhodným názvom (bez ohľadu na veľkosť písmen). Žiadna zhoda je exit 12,
-      viac zhodných názvov je chyba usage so zoznamom kandidátov.
-- [ ] `org teams members add|remove|list`, `org teams repos add|remove|list`.
-- [ ] `repo collaborator list|add|remove|permission`; `add` má
+- [x] `internal/api/teams.go`, `internal/api/collaborators.go`.
+- [x] `org teams list|view|create|edit|delete <org> [<team>]`: tím sa určuje
+      názvom (bez ohľadu na veľkosť písmen), nie číslom (číslo je interné id).
+      Názov sa hľadá v úplnom zozname `/orgs/{org}/teams`, nie cez
+      `teams/search` (B-73). Žiadna zhoda je exit 12, viac zhodných názvov je
+      chyba usage so zoznamom kandidátov.
+- [x] `org teams members add|remove|list`, `org teams repos add|remove|list`.
+- [x] `repo collaborator list|add|remove|permission`; `add` má
       `--permission read|write|admin` (default write).
-- [ ] `remove` zahlási, že `DELETE` na nespolupracovníka uspeje (204): bez
+- [x] `remove` zahlási, že `DELETE` na nespolupracovníka uspeje (204): bez
       predkontroly sa nehlási úspech, ktorý sa nestal (kontrola cez `GET`).
-- [ ] Odstránenie člena a tímu cez `ConfirmAction`.
+- [x] Odstránenie člena a tímu cez `ConfirmAction`.
 
 ## 6c — SSH kľúče
 
