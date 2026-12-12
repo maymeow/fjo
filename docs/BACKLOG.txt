@@ -1483,3 +1483,27 @@ Proposal / options:
   the v0.4.0 release body shows that GoReleaser alone sets it.
 Decision:
 -
+
+---
+
+### B-72 — Private org answers 403 (not 404) on PATCH/DELETE and 200-empty on members
+Type:     question
+Status:   open
+Added:    2026-12-09
+Phase:    Phase 6a
+
+Context:
+- The Phase 6 spike assumed a private organization looks like 404 to an
+  outsider on every endpoint. The 6a integration test on Forgejo 15.0.11 and
+  17.0.1 shows: `GET /orgs/{org}` is 404, but `PATCH`/`DELETE /orgs/{org}`
+  answer 403 "Must be an organization owner" and `GET /orgs/{org}/members`
+  returns 200 with an empty list. Recorded in docs/PHASE6.txt.
+- `fjo org members` now calls `GET /orgs/{org}` when the list is empty, so an
+  invisible private org gives exit 12; only the 403 on PATCH/DELETE stays open.
+Proposal / options:
+- Keep the server behaviour (403 -> exit 11, empty members list); the CLI
+  message "not found or not visible to this account" is only guaranteed for
+  `GET`. Or map 403 on a private org to the same exit-12 message, which would
+  hide a real permission denial.
+Decision:
+-

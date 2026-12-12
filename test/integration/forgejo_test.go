@@ -403,18 +403,7 @@ func readFile(t *testing.T, path string) string {
 // the plain-HTTP opt-in stored for the test host.
 func envRunner(t *testing.T, inst instance) (*runner, map[string]string) {
 	t.Helper()
-	r := newRunner(t)
-	hostID, err := config.NormalizeHost(inst.url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := config.New()
-	cfg.Hosts[hostID] = &config.Host{InsecureHTTP: strings.HasPrefix(inst.url, "http://")}
-	cfg.Defaults.Host = hostID
-	if err := config.Save(filepath.Join(r.dir, config.FileName), cfg); err != nil {
-		t.Fatal(err)
-	}
-	return r, map[string]string{"FJO_HOST": inst.url, "FJO_TOKEN": inst.token}
+	return envRunnerToken(t, inst, inst.token)
 }
 
 func TestRepositoriesAgainstForgejo(t *testing.T) {
