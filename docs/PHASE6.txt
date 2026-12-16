@@ -165,7 +165,8 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 - [x] `repo deploy-key list|add|delete` (deploy key je predvolene read-only,
       zapisovanie vyžaduje `--allow-write`).
 - [x] 422 (duplicita, neplatný formát) sa vypíše s textom servera; exit 13
-      podľa existujúceho mapovania (422 je konflikt).
+      podľa existujúceho mapovania (422 je konflikt). Vstup, ktorý nevyzerá ako
+      verejný kľúč, odmietne fjo sám (exit 10) a na server ho neodošle.
 
 ## 6d — Webhooky
 

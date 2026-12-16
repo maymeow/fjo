@@ -1,8 +1,10 @@
 package cmdutil
 
 import (
+	"encoding/base64"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/maymeow/fjo/internal/app"
@@ -11,9 +13,12 @@ import (
 
 const maxKeyBytes = 64 << 10
 
+var openSSHKeyPrefixes = []string{"ssh-", "ecdsa-sha2-", "sk-"}
+
 // ReadKeyInput returns the trimmed public key from keyFile, or from standard
 // input when keyFile is empty or "-". Standard input must not be a terminal.
-// A private key is refused so that it is never sent to the server.
+// Only input shaped like a public key is returned, so that a private key or
+// another file named by mistake is never sent to the server.
 func ReadKeyInput(f *app.Factory, keyFile string) (string, error) {
 	if keyFile != "" && keyFile != "-" {
 		return readKeyFile(keyFile)
@@ -49,10 +54,43 @@ func readKey(r io.Reader, source string) (string, error) {
 		return "", fjoerr.Usage("%s holds a private key, which was not sent", source).
 			WithHint("pass the public key instead, usually the file ending in .pub")
 	}
+	if !isPublicKey(key) {
+		return "", fjoerr.Usage("%s does not hold a public key, so it was not sent", source).
+			WithHint("pass one OpenSSH, SSH2 or PEM public key, usually the file ending in .pub")
+	}
 	return key, nil
 }
 
 func isPrivateKey(key string) bool {
 	return strings.Contains(key, "PRIVATE KEY-") || strings.Contains(key, "PRIVATE KEY ----") ||
 		strings.HasPrefix(key, "PuTTY-User-Key-File-")
+}
+
+// isPublicKey accepts the public key forms Forgejo takes.
+func isPublicKey(key string) bool {
+	return isOpenSSHPublicKey(key) ||
+		isSingleBlock(key, "---- BEGIN SSH2 PUBLIC KEY ----", "---- END SSH2 PUBLIC KEY ----") ||
+		isSingleBlock(key, "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----") ||
+		isSingleBlock(key, "-----BEGIN RSA PUBLIC KEY-----", "-----END RSA PUBLIC KEY-----")
+}
+
+func isOpenSSHPublicKey(key string) bool {
+	fields := strings.Fields(key)
+	if strings.ContainsAny(key, "\r\n") || len(fields) < 2 {
+		return false
+	}
+	if !slices.ContainsFunc(openSSHKeyPrefixes, func(p string) bool { return strings.HasPrefix(fields[0], p) }) {
+		return false
+	}
+	_, err := base64.StdEncoding.DecodeString(fields[1])
+	return err == nil
+}
+
+func isSingleBlock(key, begin, end string) bool {
+	body, found := strings.CutPrefix(key, begin)
+	if !found {
+		return false
+	}
+	_, rest, found := strings.Cut(body, end)
+	return found && rest == ""
 }

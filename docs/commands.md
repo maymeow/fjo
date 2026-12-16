@@ -337,7 +337,7 @@ admin permission on the repository (exit 11 otherwise).
 |---|---|
 | `repo deploy-key list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
 | `repo deploy-key add` | `--title` (required), `--key-file <path>` (`-` or omitted reads stdin when it is not a TTY; reading from an interactive terminal without `--key-file` is exit 10), `--allow-write` (deploy keys are read-only by default) |
-| `repo deploy-key delete <id>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 for an id the repository does not have (checked before deleting, because Forgejo reports success for it) |
+| `repo deploy-key delete <id>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 for an id the repository does not have (checked before the confirmation, because Forgejo reports success for it) |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show the
 fingerprint, never the full key. A duplicate key answers 422 with the server
@@ -415,7 +415,9 @@ selected by `--hostname` (default: `FJO_HOST`, `defaults.host`).
 fingerprint, never the full key. `POST /user/keys` ignores `read_only` on
 Forgejo 15 and 17, so there is no `--read-only` flag. A duplicate or invalid key
 answers 422 with the server message (exit 13). `ssh-key add` and
-`repo deploy-key add` refuse a private key (exit 10) without sending it.
+`repo deploy-key add` send only one public key (OpenSSH `ssh-*`,
+`ecdsa-sha2-*` or `sk-*` line, SSH2 or PEM public key block); a private key or
+any other input is refused locally (exit 10).
 <!-- json-fields:SSHKeyFields -->
 JSON fields: `databaseId`, `title`, `key`, `keyType`, `fingerprint`, `url`,
 `createdAt`.

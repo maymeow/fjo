@@ -94,3 +94,44 @@ func TestParsePositiveID(t *testing.T) {
 		t.Errorf("got %d, %v", got, err)
 	}
 }
+
+func TestReadKeyInputAcceptsOnlyPublicKeys(t *testing.T) {
+	const ssh2 = "---- BEGIN SSH2 PUBLIC KEY ----\nComment: \"laptop\"\nAAAA\n---- END SSH2 PUBLIC KEY ----"
+	const pkix = "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"
+	const pkcs1 = "-----BEGIN RSA PUBLIC KEY-----\nAAAA\n-----END RSA PUBLIC KEY-----"
+	for name, tc := range map[string]struct {
+		input    string
+		accepted bool
+	}{
+		"ed25519":                 {"ssh-ed25519 AAAA", true},
+		"rsa with comment":        {"ssh-rsa AAAA me@host", true},
+		"ecdsa":                   {"ecdsa-sha2-nistp256 AAAA", true},
+		"security key":            {"sk-ssh-ed25519@openssh.com AAAA", true},
+		"ssh2 block":              {ssh2, true},
+		"pem pkix":                {pkix, true},
+		"pem pkcs1":               {pkcs1, true},
+		"ssh config":              {"Host *\n  User git", false},
+		"token":                   {"0123456789abcdef0123456789abcdef01234567", false},
+		"binary":                  {"\x30\x82\x01\x00\x02\x01", false},
+		"type without data":       {"ssh-ed25519", false},
+		"data not base64":         {"ssh-add -l", false},
+		"second line":             {"ssh-ed25519 AAAA\nhunter2", false},
+		"text after ssh2 block":   {ssh2 + "\nhunter2", false},
+		"text after pem block":    {pkix + "\nhunter2", false},
+		"text before pem block":   {"hunter2\n" + pkix, false},
+		"certificate":             {"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----", false},
+		"unterminated ssh2 block": {"---- BEGIN SSH2 PUBLIC KEY ----\nAAAA", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ios, stdin, _, _ := iostreams.Test()
+			stdin.WriteString(tc.input)
+			key, err := cmdutil.ReadKeyInput(&app.Factory{IO: ios}, "")
+			if tc.accepted && (err != nil || key != tc.input) {
+				t.Fatalf("key=%q err=%v; want the input", key, err)
+			}
+			if !tc.accepted && (key != "" || fjoerr.ExitCodeOf(err) != fjoerr.ExitUsage) {
+				t.Fatalf("key returned=%t err=%v; want usage error", key != "", err)
+			}
+		})
+	}
+}

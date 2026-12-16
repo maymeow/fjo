@@ -1,4 +1,4 @@
 - `fjo ssh-key list|add|delete` manages the SSH keys of the authenticated user. `add` takes `--title` and reads the public key from `--key-file` or stdin.
 - `fjo repo deploy-key list|add|delete` manages the deploy keys of a repository. Deploy keys are read-only by default; `--allow-write` grants write access.
 - Lists show the key fingerprint, never the full key; `--json` output uses the documented field catalogs.
-- `ssh-key add` and `repo deploy-key add` refuse a private key before anything is sent to the server.
+- `ssh-key add` and `repo deploy-key add` send only a public key: a private key or any other file is refused before anything leaves your machine.

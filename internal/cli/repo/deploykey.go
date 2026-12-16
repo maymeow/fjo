@@ -197,11 +197,11 @@ func runDeployKeyDelete(ctx context.Context, f *app.Factory, o deployKeyDeleteOp
 	if err != nil {
 		return err
 	}
-	shown := strconv.FormatInt(id, 10)
-	if err := cmdutil.ConfirmAction(f, o.yes, "Delete deploy key", shown+" from "+ref.String()); err != nil {
+	if err := requireDeployKey(ctx, client, ref, id); err != nil {
 		return err
 	}
-	if err := requireDeployKey(ctx, client, ref, id); err != nil {
+	shown := strconv.FormatInt(id, 10)
+	if err := cmdutil.ConfirmAction(f, o.yes, "Delete deploy key", shown+" from "+ref.String()); err != nil {
 		return err
 	}
 	if err := client.DeleteDeployKey(ctx, ref.Owner, ref.Name, id); err != nil {

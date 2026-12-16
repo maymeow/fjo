@@ -8,8 +8,10 @@ Added:
 - `cmdutil.ResolveHostClient`, `cmdutil.ParsePositiveID`,
   `cmdutil.ReadKeyInput` (64 KiB limit, refuses a terminal on stdin) and
   `cmdutil.TableTime`.
-- `cmdutil.ReadKeyInput` refuses PEM, OpenSSH, SSH2 and PuTTY private keys
+- `cmdutil.ReadKeyInput` returns only an OpenSSH public key line or an SSH2
+  or PEM public key block, and refuses private keys and any other input
   (exit 10), so a wrong `--key-file` does not send a secret to the server.
+  Forgejo 15.0.11 and 17.0.1 accept all of these forms.
 
 Changed:
 - `fjo org` uses `cmdutil.ResolveHostClient` instead of its own `orgClient`.
