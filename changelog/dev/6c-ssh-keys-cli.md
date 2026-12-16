@@ -8,6 +8,8 @@ Added:
 - `cmdutil.ResolveHostClient`, `cmdutil.ParsePositiveID`,
   `cmdutil.ReadKeyInput` (64 KiB limit, refuses a terminal on stdin) and
   `cmdutil.TableTime`.
+- `cmdutil.ReadKeyInput` refuses PEM, OpenSSH, SSH2 and PuTTY private keys
+  (exit 10), so a wrong `--key-file` does not send a secret to the server.
 
 Changed:
 - `fjo org` uses `cmdutil.ResolveHostClient` instead of its own `orgClient`.

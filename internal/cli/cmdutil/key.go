@@ -13,6 +13,7 @@ const maxKeyBytes = 64 << 10
 
 // ReadKeyInput returns the trimmed public key from keyFile, or from standard
 // input when keyFile is empty or "-". Standard input must not be a terminal.
+// A private key is refused so that it is never sent to the server.
 func ReadKeyInput(f *app.Factory, keyFile string) (string, error) {
 	if keyFile != "" && keyFile != "-" {
 		return readKeyFile(keyFile)
@@ -44,5 +45,14 @@ func readKey(r io.Reader, source string) (string, error) {
 	if key == "" {
 		return "", fjoerr.Usage("the public key from %s is empty", source)
 	}
+	if isPrivateKey(key) {
+		return "", fjoerr.Usage("%s holds a private key, which was not sent", source).
+			WithHint("pass the public key instead, usually the file ending in .pub")
+	}
 	return key, nil
+}
+
+func isPrivateKey(key string) bool {
+	return strings.Contains(key, "PRIVATE KEY-") || strings.Contains(key, "PRIVATE KEY ----") ||
+		strings.HasPrefix(key, "PuTTY-User-Key-File-")
 }

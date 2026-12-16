@@ -414,7 +414,8 @@ selected by `--hostname` (default: `FJO_HOST`, `defaults.host`).
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show the
 fingerprint, never the full key. `POST /user/keys` ignores `read_only` on
 Forgejo 15 and 17, so there is no `--read-only` flag. A duplicate or invalid key
-answers 422 with the server message (exit 13).
+answers 422 with the server message (exit 13). `ssh-key add` and
+`repo deploy-key add` refuse a private key (exit 10) without sending it.
 <!-- json-fields:SSHKeyFields -->
 JSON fields: `databaseId`, `title`, `key`, `keyType`, `fingerprint`, `url`,
 `createdAt`.
