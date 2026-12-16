@@ -19,13 +19,7 @@ import (
 // allowedUnusedOptionsFields lists "Type.Field" entries that may exist in
 // internal/api without a CLI assignment. Every entry needs a comment with the
 // reason (same pattern as cli.allowedDuplicates).
-var allowedUnusedOptionsFields = map[string]bool{
-	// Assigned by `fjo ssh-key add` / `fjo repo deploy-key add` in the Phase 6c
-	// command task; listed here until that change lands on this branch.
-	"CreateKeyOptions.Title":    true,
-	"CreateKeyOptions.Key":      true,
-	"CreateKeyOptions.ReadOnly": true,
-}
+var allowedUnusedOptionsFields = map[string]bool{}
 
 // TestAPIOptionsFieldsUsedByCLI fails when an exported field on an *Options or
 // *Search struct in internal/api is never assigned from internal/cli.

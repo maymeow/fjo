@@ -158,13 +158,13 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 ## 6c — SSH kľúče
 
 - [x] `internal/api/keys.go`.
-- [ ] `ssh-key list|add|delete`. `add` číta kľúč z `--key-file` alebo stdin a
+- [x] `ssh-key list|add|delete`. `add` číta kľúč z `--key-file` alebo stdin a
       `--title`. Bez `--read-only`: sonda 2026-12-09 ukázala, že `POST /user/keys`
       pole `read_only` ignoruje (v odpovedi ani v zozname nie je) na 15 aj 17.
       Zobrazuje odtlačok (fingerprint), nie celý kľúč.
-- [ ] `repo deploy-key list|add|delete` (deploy key je predvolene read-only,
+- [x] `repo deploy-key list|add|delete` (deploy key je predvolene read-only,
       zapisovanie vyžaduje `--allow-write`).
-- [ ] 422 (duplicita, neplatný formát) sa vypíše s textom servera; exit 13
+- [x] 422 (duplicita, neplatný formát) sa vypíše s textom servera; exit 13
       podľa existujúceho mapovania (422 je konflikt).
 
 ## 6d — Webhooky

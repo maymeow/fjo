@@ -43,7 +43,7 @@ func runDelete(ctx context.Context, f *app.Factory, o deleteOptions, arg string)
 	if err := cmdutil.ConfirmAction(f, o.yes, "Delete organization", name); err != nil {
 		return err
 	}
-	client, _, err := orgClient(ctx, f, o.hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}

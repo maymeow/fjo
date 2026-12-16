@@ -54,7 +54,7 @@ func runList(ctx context.Context, f *app.Factory, o listOptions) error {
 	if o.limit < 1 {
 		return fjoerr.Usage("invalid --limit %d: must be at least 1", o.limit)
 	}
-	client, _, err := orgClient(ctx, f, o.hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}

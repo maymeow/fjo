@@ -61,7 +61,7 @@ func runCreate(ctx context.Context, f *app.Factory, o createOptions, arg string)
 			return err
 		}
 	}
-	client, _, err := orgClient(ctx, f, o.hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}

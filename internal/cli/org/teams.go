@@ -106,7 +106,7 @@ func teamSession(ctx context.Context, f *app.Factory, hostname, org, name string
 	if err := requireNames("organization", org, "team", name); err != nil {
 		return nil, nil, err
 	}
-	client, _, err := orgClient(ctx, f, hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, hostname)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -151,7 +151,7 @@ func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, org stri
 	if err := requireNames("organization", org); err != nil {
 		return err
 	}
-	client, _, err := orgClient(ctx, f, o.hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}
@@ -295,7 +295,7 @@ func runTeamCreate(ctx context.Context, f *app.Factory, o teamFlags, org, name s
 	if err := cmdutil.CheckPermission(o.permission); err != nil {
 		return err
 	}
-	client, host, err := orgClient(ctx, f, o.hostname)
+	client, host, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}

@@ -330,14 +330,14 @@ JSON fields for `permission`: `login`, `permission`, `roleName`.
 ### fjo repo deploy-key
 
 Work with the deploy keys of a repository. All commands accept
-`-R/--repo [HOST/]OWNER/REPO`. Adding or deleting a deploy key requires write
-permission on the repository (exit 11 otherwise).
+`-R/--repo [HOST/]OWNER/REPO`. Listing, adding and deleting deploy keys requires
+admin permission on the repository (exit 11 otherwise).
 
 | Command | Flags and behavior |
 |---|---|
 | `repo deploy-key list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
 | `repo deploy-key add` | `--title` (required), `--key-file <path>` (`-` or omitted reads stdin when it is not a TTY; reading from an interactive terminal without `--key-file` is exit 10), `--allow-write` (deploy keys are read-only by default) |
-| `repo deploy-key delete <id>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 for an unknown id |
+| `repo deploy-key delete <id>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 for an id the repository does not have (checked before deleting, because Forgejo reports success for it) |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show the
 fingerprint, never the full key. A duplicate key answers 422 with the server
