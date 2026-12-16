@@ -139,9 +139,17 @@ func TestKeysAgainstForgejo(t *testing.T) {
 		name string
 		code fjoerr.ExitCode
 	}{{public, fjoerr.ExitForbidden}, {private, fjoerr.ExitNotFound}} {
-		res := other.run(otherEnv, "", "repo", "deploy-key", "list", "-R", me.Login+"/"+tc.name)
-		if res.code != tc.code {
-			t.Errorf("outsider %s: exit %d want %d stderr %q", tc.name, res.code, tc.code, res.stderr)
+		for _, args := range [][]string{
+			{"list"},
+			{"add", "--title", "outsider"},
+			{"delete", "999999999", "--yes"},
+		} {
+			command := append([]string{"repo", "deploy-key"}, args...)
+			command = append(command, "-R", me.Login+"/"+tc.name)
+			res := other.run(otherEnv, generatedPublicKey(t), command...)
+			if res.code != tc.code {
+				t.Errorf("outsider %s %s: exit %d want %d stderr %q", tc.name, args[0], res.code, tc.code, res.stderr)
+			}
 		}
 	}
 }
