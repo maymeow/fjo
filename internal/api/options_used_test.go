@@ -20,8 +20,11 @@ import (
 // internal/api without a CLI assignment. Every entry needs a comment with the
 // reason (same pattern as cli.allowedDuplicates).
 var allowedUnusedOptionsFields = map[string]bool{
-	// none today — past offenders (RunNumber, PullSearch.Sort/Milestone,
-	// CreateRepoOptions.Readme, IssueSearch.MentionedBy) were removed when unused
+	// Assigned by `fjo ssh-key add` / `fjo repo deploy-key add` in the Phase 6c
+	// command task; listed here until that change lands on this branch.
+	"CreateKeyOptions.Title":    true,
+	"CreateKeyOptions.Key":      true,
+	"CreateKeyOptions.ReadOnly": true,
 }
 
 // TestAPIOptionsFieldsUsedByCLI fails when an exported field on an *Options or

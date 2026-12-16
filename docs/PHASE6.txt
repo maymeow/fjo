@@ -157,7 +157,7 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 ## 6c — SSH kľúče
 
-- [ ] `internal/api/keys.go`.
+- [x] `internal/api/keys.go`.
 - [ ] `ssh-key list|add|delete`. `add` číta kľúč z `--key-file` alebo stdin a
       `--title`. Bez `--read-only`: sonda 2026-12-09 ukázala, že `POST /user/keys`
       pole `read_only` ignoruje (v odpovedi ani v zozname nie je) na 15 aj 17.
