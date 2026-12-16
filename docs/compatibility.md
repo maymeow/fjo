@@ -32,7 +32,7 @@ CREATED column empty and `createdAt` is `null` there.
 |---|---|---|
 | List/view/create/edit/delete organizations, list members (`fjo org`, Phase 6a) | yes | yes |
 | Teams and collaborators (`fjo org teams`, `fjo repo collaborator`, Phase 6b) | yes | yes |
-| SSH and deploy keys (Phase 6c) | planned | planned |
+| SSH and deploy keys (Phase 6c) | yes | yes |
 | Webhooks (Phase 6d) | planned | planned |
 | Secrets and variables (Phase 6e) | planned | planned |
 
@@ -170,7 +170,7 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh workflow list/view/enable/disable`, `gh run approve` | — | n/a: no Forgejo API on 15 or 17 |
 | `gh org list/view/create/edit/delete/members` | same | done (Phase 6a) |
 | `gh org teams`, collaborators | `org teams`, `repo collaborator` (gh has no built-in equivalent) | done (Phase 6b) |
-| `gh ssh-key`, deploy keys | same | planned (Phase 6c) |
+| `gh ssh-key`, deploy keys | same | done (Phase 6c) |
 | `gh secret`, `gh variable`, `gh webhook` | same (top-level, B-69) | planned (Phase 6d/6e) |
 | `gh label` | same | idea (BACKLOG B-22) |
 | `gh search` | same | idea (BACKLOG B-25) |

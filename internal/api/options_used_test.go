@@ -19,10 +19,7 @@ import (
 // allowedUnusedOptionsFields lists "Type.Field" entries that may exist in
 // internal/api without a CLI assignment. Every entry needs a comment with the
 // reason (same pattern as cli.allowedDuplicates).
-var allowedUnusedOptionsFields = map[string]bool{
-	// none today — past offenders (RunNumber, PullSearch.Sort/Milestone,
-	// CreateRepoOptions.Readme, IssueSearch.MentionedBy) were removed when unused
-}
+var allowedUnusedOptionsFields = map[string]bool{}
 
 // TestAPIOptionsFieldsUsedByCLI fails when an exported field on an *Options or
 // *Search struct in internal/api is never assigned from internal/cli.

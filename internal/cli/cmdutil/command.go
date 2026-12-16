@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -33,6 +34,18 @@ func JSONOptions(f *app.Factory) output.WriteOptions {
 // TableOptions returns table printer options for the current terminal.
 func TableOptions(f *app.Factory) output.TableOptions {
 	return output.TableOptions{TTY: f.IO.IsStdoutTTY(), Color: f.IO.ColorEnabled(), Width: f.IO.TerminalWidth()}
+}
+
+// TableTime renders a timestamp table cell: a relative age on a terminal,
+// RFC 3339 otherwise, and nothing when the server reported no time.
+func TableTime(t *time.Time, tty bool) string {
+	switch {
+	case t == nil || t.IsZero():
+		return ""
+	case tty:
+		return output.TimeAgo(*t)
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 // Page runs write through the configured pager unless disabled is set or
@@ -90,6 +103,30 @@ func ResolveClient(ctx context.Context, f *app.Factory, repo string) (*api.Clien
 	}
 	client, _, err := f.ClientFor(ref.Host)
 	return client, ref, err
+}
+
+// ResolveHostClient resolves the host selected by --hostname and returns its
+// API client, for commands that do not take a repository.
+func ResolveHostClient(f *app.Factory, hostname string) (*api.Client, string, error) {
+	host, err := f.ResolveHost(hostname)
+	if err != nil {
+		return nil, "", err
+	}
+	client, _, err := f.ClientFor(host)
+	if err != nil {
+		return nil, host, err
+	}
+	return client, host, nil
+}
+
+// ParsePositiveID parses a numeric server ID given as an argument. noun names
+// the object in the usage error, for example "SSH key".
+func ParsePositiveID(raw, noun string) (int64, error) {
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id < 1 {
+		return 0, fjoerr.Usage("invalid %s ID %q: it must be a positive number", noun, raw)
+	}
+	return id, nil
 }
 
 // ConfirmAction asks for confirmation unless yes was given. Destructive

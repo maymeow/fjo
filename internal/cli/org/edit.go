@@ -100,7 +100,7 @@ func runEdit(ctx context.Context, f *app.Factory, o editOptions, name string) er
 	if o.adminCHTSet {
 		patch.RepoAdminChangeTeamAccess = &o.adminChangeCHT
 	}
-	client, _, err := orgClient(ctx, f, o.hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}

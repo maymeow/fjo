@@ -2,11 +2,8 @@
 package org
 
 import (
-	"context"
-
 	"github.com/spf13/cobra"
 
-	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
@@ -34,20 +31,6 @@ not visible to this account". "org edit" and "org delete" on it answer 403
 		newTeamsCmd(f),
 	)
 	return cmd
-}
-
-// orgClient resolves the host and its API client for commands that do not
-// take a repository.
-func orgClient(ctx context.Context, f *app.Factory, hostname string) (*api.Client, string, error) {
-	host, err := f.ResolveHost(hostname)
-	if err != nil {
-		return nil, "", err
-	}
-	client, _, err := f.ClientFor(host)
-	if err != nil {
-		return nil, host, err
-	}
-	return client, host, nil
 }
 
 // notFoundErr reports an invisible or missing organization as exit 12. Only

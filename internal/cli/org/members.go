@@ -57,7 +57,7 @@ func runMembers(ctx context.Context, f *app.Factory, o membersOptions, name stri
 	if err := checkLimit(o.limit); err != nil {
 		return err
 	}
-	client, _, err := orgClient(ctx, f, o.hostname)
+	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
 	}

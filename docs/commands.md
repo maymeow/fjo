@@ -327,6 +327,25 @@ repository (exit 11 otherwise).
 <!-- json-fields:CollaboratorPermissionFields -->
 JSON fields for `permission`: `login`, `permission`, `roleName`.
 
+### fjo repo deploy-key
+
+Work with the deploy keys of a repository. All commands accept
+`-R/--repo [HOST/]OWNER/REPO`. Listing, adding and deleting deploy keys requires
+admin permission on the repository (exit 11 otherwise).
+
+| Command | Flags and behavior |
+|---|---|
+| `repo deploy-key list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `repo deploy-key add` | `--title` (required), `--key-file <path>` (`-` or omitted reads stdin when it is not a TTY; reading from an interactive terminal without `--key-file` is exit 10), `--allow-write` (deploy keys are read-only by default) |
+| `repo deploy-key delete <id>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 for an id the repository does not have (checked before the confirmation, because Forgejo reports success for it) |
+
+`list` supports `--json FIELDS`, `--jq` and `--template`. Tables show the
+fingerprint, never the full key. A duplicate key answers 422 with the server
+message (exit 13).
+<!-- json-fields:DeployKeyFields -->
+JSON fields: `databaseId`, `title`, `key`, `fingerprint`, `readOnly`, `url`,
+`createdAt`.
+
 ## fjo org
 
 Work with organizations (IMPLEMENTATION §5.8). All commands target the host
@@ -380,6 +399,28 @@ uses the fields of `org members`, `repos list` those of `repo list`.
 <!-- json-fields:TeamFields -->
 JSON fields for teams: `databaseId`, `name`, `description`, `permission`,
 `includesAllRepositories`, `canCreateOrgRepo`, `units`.
+
+## fjo ssh-key
+
+Work with the SSH keys of the authenticated user. All commands target the host
+selected by `--hostname` (default: `FJO_HOST`, `defaults.host`).
+
+| Command | Flags and behavior |
+|---|---|
+| `ssh-key list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `ssh-key add` | `--title` (required), `--key-file <path>` (`-` or omitted reads stdin when it is not a TTY; reading from an interactive terminal without `--key-file` is exit 10) |
+| `ssh-key delete <id>` | `--yes`/`-y` required without a terminal (exit 10); exit 12 for an unknown id |
+
+`list` supports `--json FIELDS`, `--jq` and `--template`. Tables show the
+fingerprint, never the full key. `POST /user/keys` ignores `read_only` on
+Forgejo 15 and 17, so there is no `--read-only` flag. A duplicate or invalid key
+answers 422 with the server message (exit 13). `ssh-key add` and
+`repo deploy-key add` send only one public key (OpenSSH `ssh-*`,
+`ecdsa-sha2-*` or `sk-*` line, SSH2 or PEM public key block); a private key or
+any other input is refused locally (exit 10).
+<!-- json-fields:SSHKeyFields -->
+JSON fields: `databaseId`, `title`, `key`, `keyType`, `fingerprint`, `url`,
+`createdAt`.
 
 ## fjo issue
 
