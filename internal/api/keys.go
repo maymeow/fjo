@@ -17,13 +17,14 @@ var (
 )
 
 // PublicKey is the subset of Forgejo's user SSH key model fjo uses.
+// read_only is absent: /user/keys ignores it on Forgejo 15 and 17, so the
+// server never reports it.
 type PublicKey struct {
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`
 	Key         string     `json:"key"`
 	KeyType     string     `json:"key_type"`
 	Fingerprint string     `json:"fingerprint"`
-	ReadOnly    bool       `json:"read_only"`
 	URL         string     `json:"url"`
 	CreatedAt   *time.Time `json:"created_at"`
 }
@@ -39,9 +40,16 @@ type DeployKey struct {
 	CreatedAt   *time.Time `json:"created_at"`
 }
 
-// CreateKeyOptions holds the request payload for CreateUserKey and
-// CreateDeployKey.
-type CreateKeyOptions struct {
+// CreateUserKeyOptions holds the request payload for CreateUserKey. Forgejo
+// ignores read_only on /user/keys, so it is not part of the payload.
+type CreateUserKeyOptions struct {
+	Title string `json:"title"`
+	Key   string `json:"key"`
+}
+
+// CreateDeployKeyOptions holds the request payload for CreateDeployKey.
+// Deploy keys are read-only unless ReadOnly is false.
+type CreateDeployKeyOptions struct {
 	Title    string `json:"title"`
 	Key      string `json:"key"`
 	ReadOnly bool   `json:"read_only"`
@@ -54,7 +62,7 @@ func (c *Client) ListUserKeys(ctx context.Context, limit int) ([]PublicKey, erro
 }
 
 // CreateUserKey adds an SSH public key to the authenticated user.
-func (c *Client) CreateUserKey(ctx context.Context, opt CreateKeyOptions) (*PublicKey, error) {
+func (c *Client) CreateUserKey(ctx context.Context, opt CreateUserKeyOptions) (*PublicKey, error) {
 	var v PublicKey
 	err := c.JSON(ctx, epCreateUserKey.Method, epCreateUserKey.Expand(), opt, &v)
 	return &v, err
@@ -72,7 +80,7 @@ func (c *Client) ListDeployKeys(ctx context.Context, owner, repo string, limit i
 }
 
 // CreateDeployKey adds a deploy key to a repository.
-func (c *Client) CreateDeployKey(ctx context.Context, owner, repo string, opt CreateKeyOptions) (*DeployKey, error) {
+func (c *Client) CreateDeployKey(ctx context.Context, owner, repo string, opt CreateDeployKeyOptions) (*DeployKey, error) {
 	var v DeployKey
 	err := c.JSON(ctx, epCreateDeployKey.Method, epCreateDeployKey.Expand(owner, repo), opt, &v)
 	return &v, err

@@ -53,7 +53,7 @@ func runAdd(ctx context.Context, f *app.Factory, o addOptions) error {
 	if err != nil {
 		return err
 	}
-	added, err := client.CreateUserKey(ctx, api.CreateKeyOptions{Title: o.title, Key: key})
+	added, err := client.CreateUserKey(ctx, api.CreateUserKeyOptions{Title: o.title, Key: key})
 	if err != nil {
 		return err
 	}

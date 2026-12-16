@@ -154,7 +154,7 @@ func runDeployKeyAdd(ctx context.Context, f *app.Factory, o deployKeyAddOptions)
 	if err != nil {
 		return err
 	}
-	added, err := client.CreateDeployKey(ctx, ref.Owner, ref.Name, api.CreateKeyOptions{
+	added, err := client.CreateDeployKey(ctx, ref.Owner, ref.Name, api.CreateDeployKeyOptions{
 		Title:    o.title,
 		Key:      key,
 		ReadOnly: !o.allowWrite,

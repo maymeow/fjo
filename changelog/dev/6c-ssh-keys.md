@@ -16,8 +16,10 @@ Added:
   `docs/compatibility.md` marks Phase 6c as supported on 15 and 17.
 
 Changed:
-- `allowedUnusedOptionsFields` temporarily allows `CreateKeyOptions.Title`,
-  `.Key` and `.ReadOnly` until the Phase 6c command package assigns them.
+- Split the create payloads per the review: `CreateUserKeyOptions{Title, Key}`
+  (Forgejo ignores `read_only` on `/user/keys`) and
+  `CreateDeployKeyOptions{Title, Key, ReadOnly}`; `PublicKey.ReadOnly` removed
+  because `/user/keys` never reports it.
 Tests:
 - `TestEndpointsExistInPinnedSpecs` covers the six new endpoints on both
   pinned specs; `TestJSONFieldsDocumented` covers the new catalogs.
