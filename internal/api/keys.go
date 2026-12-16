@@ -48,7 +48,8 @@ type CreateUserKeyOptions struct {
 }
 
 // CreateDeployKeyOptions holds the request payload for CreateDeployKey.
-// Deploy keys are read-only unless ReadOnly is false.
+// ReadOnly defaults to false, which grants write access; callers must set it
+// explicitly (the CLI sets it to !--allow-write).
 type CreateDeployKeyOptions struct {
 	Title    string `json:"title"`
 	Key      string `json:"key"`
