@@ -68,10 +68,15 @@ func isPrivateKey(key string) bool {
 
 // isPublicKey accepts the public key forms Forgejo takes.
 func isPublicKey(key string) bool {
-	return isOpenSSHPublicKey(key) ||
-		isSingleBlock(key, "---- BEGIN SSH2 PUBLIC KEY ----", "---- END SSH2 PUBLIC KEY ----") ||
-		isSingleBlock(key, "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----") ||
-		isSingleBlock(key, "-----BEGIN RSA PUBLIC KEY-----", "-----END RSA PUBLIC KEY-----")
+	if body, ok := blockBody(key, "---- BEGIN SSH2 PUBLIC KEY ----", "---- END SSH2 PUBLIC KEY ----"); ok {
+		return isBase64Block(skipSSH2Headers(body))
+	}
+	for _, label := range []string{"PUBLIC KEY", "RSA PUBLIC KEY"} {
+		if body, ok := blockBody(key, "-----BEGIN "+label+"-----", "-----END "+label+"-----"); ok {
+			return isBase64Block(body)
+		}
+	}
+	return isOpenSSHPublicKey(key)
 }
 
 func isOpenSSHPublicKey(key string) bool {
@@ -86,11 +91,31 @@ func isOpenSSHPublicKey(key string) bool {
 	return err == nil
 }
 
-func isSingleBlock(key, begin, end string) bool {
-	body, found := strings.CutPrefix(key, begin)
+// blockBody returns the text between begin and end when the two markers
+// enclose the whole key.
+func blockBody(key, begin, end string) (string, bool) {
+	after, found := strings.CutPrefix(key, begin)
 	if !found {
-		return false
+		return "", false
 	}
-	_, rest, found := strings.Cut(body, end)
-	return found && rest == ""
+	body, rest, found := strings.Cut(after, end)
+	return body, found && rest == ""
+}
+
+// skipSSH2Headers drops the RFC 4716 header lines, and their backslash
+// continuations, that precede the key data.
+func skipSSH2Headers(body string) string {
+	lines := strings.Split(strings.TrimSpace(body), "\n")
+	continued := false
+	for len(lines) > 0 && (continued || strings.Contains(lines[0], ":")) {
+		continued = strings.HasSuffix(strings.TrimSpace(lines[0]), `\`)
+		lines = lines[1:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+func isBase64Block(body string) bool {
+	data := strings.Join(strings.Fields(body), "")
+	_, err := base64.StdEncoding.DecodeString(data)
+	return data != "" && err == nil
 }
