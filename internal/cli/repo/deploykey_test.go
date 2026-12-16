@@ -94,17 +94,19 @@ func TestKeyCommands(t *testing.T) {
 		if res.code != fjoerr.ExitConflict || !strings.Contains(res.stderr, "duplicate") {
 			t.Errorf("duplicate: %+v", res)
 		}
+		before := len(h.bodies)
 		res = h.run(nil, false, "ssh-ed25519 AAAA", args("add", "--title", "laptop")...)
-		if res.code != fjoerr.ExitOK {
-			t.Errorf("stdin: %+v", res)
+		if res.code != fjoerr.ExitOK || len(h.bodies) != before+1 || !strings.Contains(h.bodies[len(h.bodies)-1], `"key":"ssh-ed25519 AAAA"`) || !strings.Contains(h.bodies[len(h.bodies)-1], `"title":"laptop"`) {
+			t.Errorf("stdin: %+v body %q", res, h.bodies[len(h.bodies)-1])
 		}
 	}
 	path := filepath.Join(t.TempDir(), "key.pub")
 	if err := os.WriteFile(path, []byte("ssh-ed25519 AAAA"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if res := h.run(nil, false, "", "ssh-key", "add", "--title", "laptop", "--key-file", path); res.code != fjoerr.ExitOK {
-		t.Errorf("file: %+v", res)
+	before := len(h.bodies)
+	if res := h.run(nil, false, "", "ssh-key", "add", "--title", "laptop", "--key-file", path); res.code != fjoerr.ExitOK || len(h.bodies) != before+1 || !strings.Contains(h.bodies[len(h.bodies)-1], `"key":"ssh-ed25519 AAAA"`) || !strings.Contains(h.bodies[len(h.bodies)-1], `"title":"laptop"`) {
+		t.Errorf("file: %+v body %q", res, h.bodies[len(h.bodies)-1])
 	}
 	for _, tc := range []struct {
 		flag  string

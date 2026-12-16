@@ -139,10 +139,14 @@ func TestKeysAgainstForgejo(t *testing.T) {
 		name string
 		code fjoerr.ExitCode
 	}{{public, fjoerr.ExitForbidden}, {private, fjoerr.ExitNotFound}} {
+		key, err := c.CreateDeployKey(ctx, me.Login, tc.name, api.CreateDeployKeyOptions{Title: "protected", Key: generatedPublicKey(t), ReadOnly: true})
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, args := range [][]string{
 			{"list"},
 			{"add", "--title", "outsider"},
-			{"delete", "999999999", "--yes"},
+			{"delete", strconv.FormatInt(key.ID, 10), "--yes"},
 		} {
 			command := append([]string{"repo", "deploy-key"}, args...)
 			command = append(command, "-R", me.Login+"/"+tc.name)
@@ -150,6 +154,13 @@ func TestKeysAgainstForgejo(t *testing.T) {
 			if res.code != tc.code {
 				t.Errorf("outsider %s %s: exit %d want %d stderr %q", tc.name, args[0], res.code, tc.code, res.stderr)
 			}
+		}
+		keys, err := c.ListDeployKeys(ctx, me.Login, tc.name, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(keys) != 1 || keys[0].ID != key.ID {
+			t.Errorf("outsider deleted key from %s: %+v", tc.name, keys)
 		}
 	}
 }
