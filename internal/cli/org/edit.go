@@ -57,7 +57,7 @@ also on a private organization they cannot see.`,
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.StringVar(&o.fullName, "full-name", "", "Display name of the organization")
 	fl.StringVar(&o.description, "description", "", "Organization description")
 	fl.StringVar(&o.website, "website", "", "Organization website URL")

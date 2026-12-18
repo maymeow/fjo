@@ -20,7 +20,7 @@ type membersOptions struct {
 
 func addListFlags(cmd *cobra.Command, o *membersOptions, noun string, fields []string) {
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.IntVarP(&o.limit, "limit", "L", 30, "Maximum number of "+noun+" to list")
 	fl.BoolVar(&o.noPager, "no-pager", false, "Disable the pager")
 	o.json = output.AddJSONFlags(cmd, fields)
