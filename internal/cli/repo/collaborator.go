@@ -3,7 +3,6 @@ package repo
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -29,13 +28,6 @@ collaborators requires admin permission on the repository.`,
 		newCollaboratorPermissionCmd(f),
 	)
 	return cmd
-}
-
-func requireUser(user string) error {
-	if strings.TrimSpace(user) == "" {
-		return fjoerr.Usage("user name must not be empty")
-	}
-	return nil
 }
 
 type collaboratorListOptions struct {
@@ -104,7 +96,7 @@ func newCollaboratorAddCmd(f *app.Factory) *cobra.Command {
 }
 
 func runCollaboratorAdd(ctx context.Context, f *app.Factory, o collaboratorAddOptions, user string) error {
-	if err := requireUser(user); err != nil {
+	if err := cmdutil.RequireNames("user", user); err != nil {
 		return err
 	}
 	if err := cmdutil.CheckPermission(o.permission); err != nil {
@@ -143,7 +135,7 @@ func newCollaboratorRemoveCmd(f *app.Factory) *cobra.Command {
 }
 
 func runCollaboratorRemove(ctx context.Context, f *app.Factory, o collaboratorRemoveOptions, user string) error {
-	if err := requireUser(user); err != nil {
+	if err := cmdutil.RequireNames("user", user); err != nil {
 		return err
 	}
 	client, ref, err := cmdutil.ResolveClient(ctx, f, o.repo)
@@ -190,7 +182,7 @@ func newCollaboratorPermissionCmd(f *app.Factory) *cobra.Command {
 }
 
 func runCollaboratorPermission(ctx context.Context, f *app.Factory, o collaboratorPermissionOptions, user string) error {
-	if err := requireUser(user); err != nil {
+	if err := cmdutil.RequireNames("user", user); err != nil {
 		return err
 	}
 	client, ref, err := cmdutil.ResolveClient(ctx, f, o.repo)

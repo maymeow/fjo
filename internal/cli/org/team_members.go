@@ -67,7 +67,7 @@ func newTeamMemberAddCmd(f *app.Factory) *cobra.Command {
 }
 
 func runTeamMemberAdd(ctx context.Context, f *app.Factory, hostname, org, name, user string) error {
-	if err := requireNames("user", user); err != nil {
+	if err := cmdutil.RequireNames("user", user); err != nil {
 		return err
 	}
 	client, team, err := teamSession(ctx, f, hostname, org, name)
@@ -97,7 +97,7 @@ func newTeamMemberRemoveCmd(f *app.Factory) *cobra.Command {
 }
 
 func runTeamMemberRemove(ctx context.Context, f *app.Factory, o confirmOptions, org, name, user string) error {
-	if err := requireNames("user", user); err != nil {
+	if err := cmdutil.RequireNames("user", user); err != nil {
 		return err
 	}
 	if err := cmdutil.ConfirmAction(f, o.yes, "Remove team member", user+" from "+org+"/"+name); err != nil {

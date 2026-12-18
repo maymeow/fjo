@@ -2,7 +2,6 @@ package org
 
 import (
 	"context"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -69,8 +68,8 @@ also on a private organization they cannot see.`,
 }
 
 func runEdit(ctx context.Context, f *app.Factory, o editOptions, name string) error {
-	if strings.TrimSpace(name) == "" {
-		return fjoerr.Usage("organization name must not be empty")
+	if err := cmdutil.RequireNames("organization", name); err != nil {
+		return err
 	}
 	if !o.fullNameSet && !o.descriptionSet && !o.websiteSet && !o.locationSet && !o.emailSet && !o.visibilitySet && !o.adminCHTSet {
 		return fjoerr.Usage("nothing to change: pass --full-name, --description, --website, --location, --email, --visibility or --repo-admin-change-team-access")
