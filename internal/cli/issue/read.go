@@ -112,11 +112,7 @@ func newListCmd(f *app.Factory) *cobra.Command {
 			for _, l := range v.Labels {
 				labels = append(labels, l.Name)
 			}
-			updated := v.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z")
-			if f.IO.IsStdoutTTY() {
-				updated = output.TimeAgo(v.UpdatedAt)
-			}
-			table.Rows = append(table.Rows, []output.Cell{output.Text(fmt.Sprintf("#%d", v.Number)), output.Text(cmdutil.OneLine(v.Title)), output.Text(cmdutil.OneLine(strings.Join(labels, ", "))), output.Text(updated)})
+			table.Rows = append(table.Rows, []output.Cell{output.Text(fmt.Sprintf("#%d", v.Number)), output.Text(cmdutil.OneLine(v.Title)), output.Text(cmdutil.OneLine(strings.Join(labels, ", "))), output.Text(cmdutil.TableTime(&v.UpdatedAt, f.IO.IsStdoutTTY()))})
 		}
 		return cmdutil.Page(ctx, f, noPager, func(w io.Writer) error {
 			return table.Print(w, cmdutil.TableOptions(f))

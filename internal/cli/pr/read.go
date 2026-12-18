@@ -116,13 +116,9 @@ func newListCmd(f *app.Factory) *cobra.Command {
 			if owner := pulls[i].Head.Owner(); pull.IsCrossRepo && owner != "" {
 				branch = owner + ":" + branch
 			}
-			updated := pull.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z")
-			if f.IO.IsStdoutTTY() {
-				updated = output.TimeAgo(pull.UpdatedAt)
-			}
 			table.Rows = append(table.Rows, []output.Cell{
 				output.Text(fmt.Sprintf("#%d", pull.Number)), output.Text(cmdutil.OneLine(pull.Title)),
-				output.Text(cmdutil.OneLine(branch)), output.Text(state), output.Text(updated),
+				output.Text(cmdutil.OneLine(branch)), output.Text(state), output.Text(cmdutil.TableTime(&pull.UpdatedAt, f.IO.IsStdoutTTY())),
 			})
 		}
 		return cmdutil.Page(ctx, f, noPager, func(w io.Writer) error {
