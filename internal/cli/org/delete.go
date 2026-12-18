@@ -30,7 +30,7 @@ func newDeleteCmd(f *app.Factory) *cobra.Command {
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.BoolVarP(&o.yes, "yes", "y", false, "Confirm the deletion without prompting")
 	return cmd
 }

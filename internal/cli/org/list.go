@@ -42,7 +42,7 @@ The CREATED column is empty on Forgejo 15, which does not report it.`,
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.StringVar(&o.user, "user", "", "List the organizations this user belongs to (default: authenticated user)")
 	fl.IntVarP(&o.limit, "limit", "L", 30, "Maximum number of organizations to list")
 	fl.BoolVar(&o.noPager, "no-pager", false, "Disable the pager")

@@ -210,7 +210,7 @@ func newTeamViewCmd(f *app.Factory) *cobra.Command {
 			return runTeamView(cmd.Context(), f, o, args[0], args[1])
 		},
 	}
-	cmd.Flags().StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	o.json = output.AddJSONFlags(cmd, output.TeamFields)
 	return cmd
 }
@@ -249,7 +249,7 @@ type teamFlags struct {
 
 func addTeamFlags(cmd *cobra.Command, o *teamFlags, permission string) {
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.StringVar(&o.description, "description", "", "Team description")
 	fl.StringVar(&o.permission, "permission", permission, `Repository permission: "read", "write" or "admin"`)
 	fl.BoolVar(&o.allRepos, "includes-all-repositories", false, "Give the team every repository of the organization")
@@ -422,7 +422,7 @@ type confirmOptions struct {
 
 func addConfirmFlags(cmd *cobra.Command, o *confirmOptions) {
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.BoolVarP(&o.yes, "yes", "y", false, "Confirm without prompting")
 }
 
