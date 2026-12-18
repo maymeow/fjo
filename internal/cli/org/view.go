@@ -33,7 +33,7 @@ func newViewCmd(f *app.Factory) *cobra.Command {
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.BoolVar(&o.noPager, "no-pager", false, "Disable the pager")
 	o.json = output.AddJSONFlags(cmd, output.OrgFields)
 	return cmd

@@ -98,7 +98,7 @@ to stderr; the exit code reflects the error class (4 auth, 11 forbidden,
 	}
 	fl := cmd.Flags()
 	// No -h shorthand: gh api uses --hostname only.
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host: host ID or URL (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.StringVarP(&o.method, "method", "X", http.MethodGet, "HTTP method")
 	fl.StringArrayVarP(&o.fields, "field", "F", nil, "Add a typed parameter in key=value format")
 	fl.StringArrayVarP(&o.rawFields, "raw-field", "f", nil, "Add a string parameter in key=value format")

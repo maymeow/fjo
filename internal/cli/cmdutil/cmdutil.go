@@ -12,7 +12,7 @@ const AnnotationNoConfig = "fjo/no-config"
 // (IMPLEMENTATION §5.2 examples). With short=true "-h" is the shorthand, as
 // in `gh auth`; cobra then keeps only the long --help on that command.
 func AddHostnameFlag(cmd *cobra.Command, p *string, short bool) {
-	usage := "Forgejo host: host ID or URL (e.g. git.example.com, example.com/forgejo)"
+	usage := "Forgejo host: host ID or URL (default: FJO_HOST, defaults.host)"
 	if short {
 		// Define --help without a shorthand first; cobra then does not try
 		// to register -h for help (it would panic on the clash).

@@ -106,7 +106,7 @@ func newTeamRepoAddCmd(f *app.Factory) *cobra.Command {
 			return runTeamRepoAdd(cmd.Context(), f, hostname, args[0], args[1], args[2])
 		},
 	}
-	cmd.Flags().StringVar(&hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &hostname, false)
 	return cmd
 }
 

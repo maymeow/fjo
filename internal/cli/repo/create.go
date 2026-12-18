@@ -46,7 +46,7 @@ initial commit; --gitignore, --license and --default-branch require it.`,
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.StringVar(&o.owner, "owner", "", "Organization that will own the repository")
 	fl.StringVar(&o.description, "description", "", "Repository description")
 	fl.BoolVar(&o.private, "private", false, "Create a private repository")
