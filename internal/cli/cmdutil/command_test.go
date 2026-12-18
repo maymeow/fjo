@@ -9,6 +9,15 @@ import (
 	"github.com/maymeow/fjo/internal/iostreams"
 )
 
+func TestRequireNames(t *testing.T) {
+	if err := RequireNames("user", "  "); err == nil || !strings.Contains(err.Error(), "user name must not be empty") {
+		t.Fatalf("RequireNames empty user = %v", err)
+	}
+	if err := RequireNames("organization", "acme", "team", "devs"); err != nil {
+		t.Fatalf("RequireNames ok = %v", err)
+	}
+}
+
 func TestOneLine(t *testing.T) {
 	for in, want := range map[string]string{
 		"  two\twords\n":       "two words",
