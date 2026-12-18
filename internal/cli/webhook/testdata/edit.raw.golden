@@ -1,0 +1,12 @@
+id:	7
+type:	forgejo
+url:	https://ci.example.com/hook
+content_type:	json
+active:	true
+events:	push,pull_request
+branch_filter:	main
+has_authorization_header:	true
+created_at:	2026-11-01T10:00:00Z
+updated_at:	2026-11-02T10:00:00Z
+config.content_type:	json
+config.url:	https://ci.example.com/hook
