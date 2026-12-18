@@ -1529,3 +1529,52 @@ Decision:
   site admin gets exit 11.
 - Deferred: editing team units beyond `--permission` and
   `--includes-all-repositories`.
+
+### B-74 — `webhook edit --secret-file` is probably ignored by Forgejo PATCH
+Type:     question
+Status:   open
+Added:    2026-12-18
+Phase:    Phase 6d
+
+Context:
+- Forgejo 15.0.11 and 17.0.1 never return config.secret in any API response,
+  so no test can observe it. Reading routers/api/v1/utils/hook.go of both tags
+  (2026-12-18): addHook stores `form.Config["secret"]`, but editHook never
+  touches the secret. An edit therefore leaves the stored secret as it is
+  (survival after a partial-config PATCH is settled by the source), and a new
+  secret sent by `webhook edit --secret-file` is accepted (200) and ignored.
+- Not verified live: a delivery that checks the HMAC signature would need a
+  receiver the Forgejo container may call.
+Proposal / options:
+- Keep the flag and document that Forgejo cannot rotate a secret in place
+  (delete and create the hook instead).
+- Or remove `--secret-file` from `webhook edit` and point to delete + create.
+- Or check live with a local receiver and decide afterwards.
+Decision:
+- 2026-12-18: keep `--secret-file` on `webhook edit` and document the caveat
+  (help text and docs/commands.md). Live verification stays open.
+
+### B-75 — json-fields doc guard does not cover CLI-package field catalogues
+Type:     question
+Status:   open
+Added:    2026-12-18
+Phase:    Phase 6d
+
+Context:
+- internal/output/fields_docs_test.go verifies that every fields catalogue
+  declared in internal/output has a <!-- json-fields:Name --> entry in
+  docs/commands.md, but it scans only package internal/output. Field lists
+  declared in CLI packages (e.g. webhook.HookFields in
+  internal/cli/webhook/output.go, added in Phase 6d) are invisible to the
+  guard: package output cannot import internal/cli/webhook (import cycle),
+  so the HookFields catalogue in docs/commands.md is currently verified only
+  by hand. Found by the 6d output-proj agent and confirmed by the 6d
+  reviewer; the catalogue itself was double-checked manually and matches.
+Proposal / options:
+- Extend the guard, e.g. a small catalogue test inside package webhook (or a
+  shared internal/output helper that CLI packages call with their field
+  list), so docs/commands.md catalogues cannot silently drift for
+  CLI-declared field lists.
+- Or accept the gap and keep manual verification for CLI-package catalogues.
+Decision:
+-

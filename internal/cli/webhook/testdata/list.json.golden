@@ -1,0 +1,1 @@
+[{"active":true,"branchFilter":"main","config":{"content_type":"json","url":"https://ci.example.com/hook"},"contentType":"json","createdAt":"2026-11-01T10:00:00Z","events":["push","pull_request"],"hasAuthorizationHeader":true,"id":7,"type":"forgejo","updatedAt":"2026-11-02T10:00:00Z","url":"https://ci.example.com/hook"}]
