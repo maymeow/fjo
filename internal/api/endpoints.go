@@ -130,3 +130,14 @@ var (
 	epGetArtifact     = endpointSince(17, http.MethodGet, actionsRepoPath+"/artifacts/{artifact_id}")
 	epArtifactZip     = endpointSince(17, http.MethodGet, actionsRepoPath+"/artifacts/{artifact_id}/zip")
 )
+
+const hooksRepoPath = "/repos/{owner}/{repo}/hooks"
+
+var (
+	epListRepoHooks  = endpoint(http.MethodGet, hooksRepoPath)
+	epCreateRepoHook = endpoint(http.MethodPost, hooksRepoPath)
+	epGetRepoHook    = endpoint(http.MethodGet, hooksRepoPath+"/{id}")
+	epEditRepoHook   = endpoint(http.MethodPatch, hooksRepoPath+"/{id}")
+	epDeleteRepoHook = endpoint(http.MethodDelete, hooksRepoPath+"/{id}")
+	epTestRepoHook   = endpoint(http.MethodPost, hooksRepoPath+"/{id}/tests")
+)
