@@ -174,7 +174,10 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
       Maskuje sa v jedinom výstupnom type pre tabuľku, `--json` a `--debug`
       (B-68), nie v API modeli. Maskovaný model by pri `edit` (GET, zmena,
       PATCH) prepísal skutočný údaj na serveri. `edit` posiela iba polia, ktoré
-      používateľ zmenil, nikdy hodnotu z `GET`.
+      používateľ zmenil. Z `GET` dopĺňa výhradne `events` a `branch_filter`,
+      lebo Forgejo 15 aj 17 ich pri PATCH bez nich resetuje (na `push` a prázdny
+      filter, sonda 2026-12-18). `authorization_header` a `secret` sa nikdy
+      nečítajú ani neposielajú späť.
 - [x] `webhook list|view|create|edit|delete|test` (`-R` ako inde).
 - [x] `create`: `--url`, `--type` (default `forgejo`), `--content-type`,
       `--event` (opakovateľné), `--branch-filter`, `--active`; tajomstvo cez
