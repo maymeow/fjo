@@ -1,0 +1,5 @@
+- `fjo webhook list|view|create|edit|delete|test` manages the webhooks of a repository (`-R/--repo`), as a top-level group like `gh webhook`.
+- `webhook create` takes `--url`, `--type`, `--content-type`, repeatable `--event`, `--branch-filter` and `--active`; `webhook edit` sends only the flags you pass, and `webhook delete` asks for confirmation (`--yes` without a terminal).
+- Webhook secrets and authorization headers are never passed as plain flag arguments: `--secret-file` and `--auth-header-file` read them from a file, stdin (`-`) or a hidden terminal prompt, at most one value from stdin per invocation.
+- Every `fjo webhook` output form (table, detail, `--json`/`--jq`/`--template`, `--debug`) masks credentials: the authorization header appears only as `hasAuthorizationHeader` (set/unset) and the config secret is never printed. `fjo api` remains the raw fallback and returns `authorization_header` unmasked.
+- `webhook test` reports that the test delivery was queued (HTTP 204), not that the delivery succeeded.

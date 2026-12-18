@@ -33,8 +33,20 @@ CREATED column empty and `createdAt` is `null` there.
 | List/view/create/edit/delete organizations, list members (`fjo org`, Phase 6a) | yes | yes |
 | Teams and collaborators (`fjo org teams`, `fjo repo collaborator`, Phase 6b) | yes | yes |
 | SSH and deploy keys (Phase 6c) | yes | yes |
-| Webhooks (Phase 6d) | planned | planned |
+| Webhooks (Phase 6d) | yes | yes |
 | Secrets and variables (Phase 6e) | planned | planned |
+
+Webhooks (Phase 6d) are at parity on the pinned 15.0.11 and 17.0.1: all six
+repository hook endpoints exist identically in both specs, so no capability
+branching is needed. On both versions `GET /repos/{o}/{r}/hooks` returns
+`authorization_header` in clear text and does not return `config.secret`;
+`fjo webhook` therefore masks the header in every output form (set/unset
+indicator only, B-68) while `fjo api` stays raw and is documented as such.
+Secret values are never accepted as plain flag arguments (B-67): they come
+from `--secret-file`/`--auth-header-file`, stdin or a hidden TTY prompt, at
+most one value from stdin per invocation. The commands are top-level
+`fjo webhook ...` with the repository selected via `-R`, as in gh (B-69);
+organization and user level webhooks are deferred (B-70).
 
 ## GitHub CLI (gh) compatibility policy
 
@@ -171,7 +183,8 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh org list/view/create/edit/delete/members` | same | done (Phase 6a) |
 | `gh org teams`, collaborators | `org teams`, `repo collaborator` (gh has no built-in equivalent) | done (Phase 6b) |
 | `gh ssh-key`, deploy keys | same | done (Phase 6c) |
-| `gh secret`, `gh variable`, `gh webhook` | same (top-level, B-69) | planned (Phase 6d/6e) |
+| `gh webhook` | `fjo webhook list\|view\|create\|edit\|delete\|test` (top-level, `-R`, B-69) | done (Phase 6d) |
+| `gh secret`, `gh variable` | same (top-level, B-69) | planned (Phase 6e) |
 | `gh label` | same | idea (BACKLOG B-22) |
 | `gh search` | same | idea (BACKLOG B-25) |
 | `gh status` | same | idea (BACKLOG B-24) |
