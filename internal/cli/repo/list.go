@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -145,15 +144,11 @@ func runList(ctx context.Context, f *app.Factory, o listOptions, owner string) e
 	rows := make([][]output.Cell, len(repos))
 	for i := range repos {
 		r := &repos[i]
-		updated := r.UpdatedAt.UTC().Format(time.RFC3339)
-		if tty {
-			updated = output.TimeAgo(r.UpdatedAt)
-		}
 		rows[i] = []output.Cell{
 			output.Text(r.FullName),
 			output.Text(cmdutil.OneLine(r.Description)),
 			output.Text(info(r)),
-			output.Text(updated),
+			output.Text(cmdutil.TableTime(&r.UpdatedAt, tty)),
 		}
 	}
 	table := &output.Table{Headers: []string{"NAME", "DESCRIPTION", "INFO", "UPDATED"}, Rows: rows}

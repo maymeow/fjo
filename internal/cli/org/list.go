@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -82,18 +81,11 @@ func runList(ctx context.Context, f *app.Factory, o listOptions) error {
 func orgTable(orgs []api.Org, tty bool) output.Table {
 	table := output.Table{Headers: []string{"NAME", "DESCRIPTION", "VISIBILITY", "CREATED"}}
 	for _, o := range orgs {
-		created := ""
-		if o.Created != nil && !o.Created.IsZero() {
-			created = o.Created.UTC().Format(time.RFC3339)
-			if tty {
-				created = output.TimeAgo(*o.Created)
-			}
-		}
 		table.Rows = append(table.Rows, []output.Cell{
 			output.Text(cmdutil.OneLine(o.Username)),
 			output.Text(cmdutil.OneLine(o.Description)),
 			output.Text(cmdutil.OneLine(o.Visibility)),
-			output.Text(created),
+			output.Text(cmdutil.TableTime(o.Created, tty)),
 		})
 	}
 	return table
