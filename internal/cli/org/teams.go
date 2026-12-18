@@ -102,8 +102,12 @@ func resolveTeam(ctx context.Context, client *api.Client, org, name string) (*ap
 
 // teamSession resolves the API client and the team named by the <org> <team>
 // arguments.
-func teamSession(ctx context.Context, f *app.Factory, hostname, org, name string) (*api.Client, *api.Team, error) {
-	if err := requireNames("organization", org, "team", name); err != nil {
+func teamSession(ctx context.Context, f *app.Factory, hostname, orgArg, name string) (*api.Client, *api.Team, error) {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := requireNames("team", name); err != nil {
 		return nil, nil, err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, hostname)
@@ -144,11 +148,12 @@ func newTeamListCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, org string) error {
+func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, orgArg string) error {
 	if err := checkLimit(o.limit); err != nil {
 		return err
 	}
-	if err := requireNames("organization", org); err != nil {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
@@ -288,8 +293,12 @@ requests, releases, wiki, projects, packages and actions).`,
 	return cmd
 }
 
-func runTeamCreate(ctx context.Context, f *app.Factory, o teamFlags, org, name string) error {
-	if err := requireNames("organization", org, "team", name); err != nil {
+func runTeamCreate(ctx context.Context, f *app.Factory, o teamFlags, orgArg, name string) error {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return err
+	}
+	if err := requireNames("team", name); err != nil {
 		return err
 	}
 	if err := cmdutil.CheckPermission(o.permission); err != nil {

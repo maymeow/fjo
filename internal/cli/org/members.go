@@ -53,7 +53,11 @@ members.`,
 	return cmd
 }
 
-func runMembers(ctx context.Context, f *app.Factory, o membersOptions, name string) error {
+func runMembers(ctx context.Context, f *app.Factory, o membersOptions, arg string) error {
+	name, err := parseOrgName(arg)
+	if err != nil {
+		return err
+	}
 	if err := checkLimit(o.limit); err != nil {
 		return err
 	}

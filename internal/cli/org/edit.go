@@ -2,7 +2,6 @@ package org
 
 import (
 	"context"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -13,14 +12,8 @@ import (
 )
 
 type editOptions struct {
-	hostname       string
-	fullName       string
-	description    string
-	website        string
-	location       string
-	email          string
-	visibility     string
-	adminChangeCHT bool
+	hostname string
+	props    orgProps
 
 	fullNameSet    bool
 	descriptionSet bool
@@ -56,49 +49,43 @@ also on a private organization they cannot see.`,
 			return runEdit(cmd.Context(), f, o, args[0])
 		},
 	}
-	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
-	fl.StringVar(&o.fullName, "full-name", "", "Display name of the organization")
-	fl.StringVar(&o.description, "description", "", "Organization description")
-	fl.StringVar(&o.website, "website", "", "Organization website URL")
-	fl.StringVar(&o.location, "location", "", "Organization location")
-	fl.StringVar(&o.email, "email", "", "Public contact email of the organization")
-	fl.StringVar(&o.visibility, "visibility", "", `Visibility: "public", "limited" or "private"`)
-	fl.BoolVar(&o.adminChangeCHT, "repo-admin-change-team-access", false, "Repository admins may change team access")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
+	addOrgPropertyFlags(cmd, &o.props)
 	return cmd
 }
 
-func runEdit(ctx context.Context, f *app.Factory, o editOptions, name string) error {
-	if strings.TrimSpace(name) == "" {
-		return fjoerr.Usage("organization name must not be empty")
+func runEdit(ctx context.Context, f *app.Factory, o editOptions, arg string) error {
+	name, err := parseOrgName(arg)
+	if err != nil {
+		return err
 	}
 	if !o.fullNameSet && !o.descriptionSet && !o.websiteSet && !o.locationSet && !o.emailSet && !o.visibilitySet && !o.adminCHTSet {
 		return fjoerr.Usage("nothing to change: pass --full-name, --description, --website, --location, --email, --visibility or --repo-admin-change-team-access")
 	}
 	var patch api.EditOrgOptions
 	if o.fullNameSet {
-		patch.FullName = &o.fullName
+		patch.FullName = &o.props.fullName
 	}
 	if o.descriptionSet {
-		patch.Description = &o.description
+		patch.Description = &o.props.description
 	}
 	if o.websiteSet {
-		patch.Website = &o.website
+		patch.Website = &o.props.website
 	}
 	if o.locationSet {
-		patch.Location = &o.location
+		patch.Location = &o.props.location
 	}
 	if o.emailSet {
-		patch.Email = &o.email
+		patch.Email = &o.props.email
 	}
 	if o.visibilitySet {
-		if err := checkVisibility(o.visibility); err != nil {
+		if err := checkVisibility(o.props.visibility); err != nil {
 			return err
 		}
-		patch.Visibility = &o.visibility
+		patch.Visibility = &o.props.visibility
 	}
 	if o.adminCHTSet {
-		patch.RepoAdminChangeTeamAccess = &o.adminChangeCHT
+		patch.RepoAdminChangeTeamAccess = &o.props.adminChangeCHT
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
