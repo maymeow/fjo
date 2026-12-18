@@ -37,7 +37,7 @@ func newTeamMemberListCmd(f *app.Factory) *cobra.Command {
 }
 
 func runTeamMemberList(ctx context.Context, f *app.Factory, o membersOptions, org, name string) error {
-	if err := checkLimit(o.limit); err != nil {
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
 		return err
 	}
 	client, team, err := teamSession(ctx, f, o.hostname, org, name)

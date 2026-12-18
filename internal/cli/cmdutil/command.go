@@ -119,6 +119,14 @@ func ResolveHostClient(f *app.Factory, hostname string) (*api.Client, string, er
 	return client, host, nil
 }
 
+// CheckLimit rejects a --limit value below 1.
+func CheckLimit(limit int) error {
+	if limit < 1 {
+		return fjoerr.Usage("invalid --limit %d: must be at least 1", limit)
+	}
+	return nil
+}
+
 // ParsePositiveID parses a numeric server ID given as an argument. noun names
 // the object in the usage error, for example "SSH key".
 func ParsePositiveID(raw, noun string) (int64, error) {

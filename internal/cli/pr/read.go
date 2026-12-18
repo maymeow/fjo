@@ -26,8 +26,8 @@ func newListCmd(f *app.Factory) *cobra.Command {
 	j := output.AddJSONFlags(cmd, output.PullRequestFields)
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
-		if limit < 1 {
-			return fjoerr.Usage("--limit must be at least 1")
+		if err := cmdutil.CheckLimit(limit); err != nil {
+			return err
 		}
 		switch search.State {
 		case "open", "closed", "merged", "all":

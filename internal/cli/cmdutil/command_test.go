@@ -9,6 +9,15 @@ import (
 	"github.com/maymeow/fjo/internal/iostreams"
 )
 
+func TestCheckLimit(t *testing.T) {
+	if err := CheckLimit(0); err == nil || !strings.Contains(err.Error(), "invalid --limit 0") {
+		t.Fatalf("CheckLimit(0) = %v", err)
+	}
+	if err := CheckLimit(1); err != nil {
+		t.Fatalf("CheckLimit(1) = %v", err)
+	}
+}
+
 func TestOneLine(t *testing.T) {
 	for in, want := range map[string]string{
 		"  two\twords\n":       "two words",
