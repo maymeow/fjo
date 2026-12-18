@@ -39,7 +39,11 @@ func newViewCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runView(ctx context.Context, f *app.Factory, o viewOptions, name string) error {
+func runView(ctx context.Context, f *app.Factory, o viewOptions, arg string) error {
+	name, err := parseOrgName(arg)
+	if err != nil {
+		return err
+	}
 	client, host, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {
 		return err
