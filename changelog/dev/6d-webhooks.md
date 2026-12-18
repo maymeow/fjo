@@ -23,9 +23,14 @@ Added:
   `HookView`/`newHookView` (B-68): `authorization_header` appears only as
   `hasAuthorizationHeader`, `config.secret` is omitted, server strings are
   sanitized, and returned credentials are registered with the redactor so
-  `--debug` cannot leak them. `edit` sends only the flags that changed and
-  never reads the hook back, so an existing `authorization_header` or
-  `config.secret` is never overwritten; a no-op edit is exit 10.
+  `--debug` cannot leak them. `edit` sends only the flags that changed, so an
+  existing `authorization_header` or `config.secret` is never re-sent or
+  overwritten; a no-op edit is exit 10. Forgejo 15 and 17 reset the events to
+  `push` and clear `branch_filter` when a PATCH omits them (live probe
+  2026-12-18), so `edit` reads the stored hook and re-sends only those two
+  fields unless `--event` or `--branch-filter` is given. Reported review events
+  (`pull_request_review_approved/_rejected/_comment`) are sent back as
+  `pull_request_review`, the only name the PATCH accepts.
 - Tests: `internal/api/hooks_test.go` (all six methods, pagination, PATCH
   omission of unset fields, 403/404/422 mapping) and
   `internal/cli/cmdutil/secret_test.go` (full `ReadSecret` contract).
@@ -38,12 +43,13 @@ Added:
 Notes / next steps:
 - CLI unit/golden tests (`internal/cli/webhook/webhook_test.go`: 26-scenario
   leak-prevention goldens, two-stdin exit 10 with zero HTTP requests,
-  byte-exact `edit --active=false` PATCH, delete TTY confirm, sanitization)
+  `edit --active=false` GET + PATCH keeping events and branch filter, delete TTY confirm, sanitization)
   and Forgejo 15/17 integration tests (`test/integration/hooks_test.go`:
   full lifecycle, preservation checks via raw GET, permission exits 11/12)
   are implemented and green; the PHASE6.txt golden-test checkbox is ticked.
 - PATCH partial-config semantics verified live on 15.0.11 and 17.0.1:
   Forgejo MERGES a partial `config` map (content_type and
   authorization_header survive an url-only PATCH), so the changed-keys-only
-  edit is safe for every API-observable field. Server-side `config.secret`
-  survival is API-invisible and remains open as BACKLOG B-74.
+  edit is safe for every API-observable field. Forgejo's editHook never
+  reads `config.secret` (source of both tags), so the stored secret survives
+  every edit and `edit --secret-file` is probably ignored; open as BACKLOG B-74.

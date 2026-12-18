@@ -112,7 +112,7 @@ func TestWebhooksAgainstForgejo(t *testing.T) {
 	}
 
 	res := run(fjoerr.ExitOK, "webhook", "create", "-R", full,
-		"--url", url1, "--event", "push",
+		"--url", url1, "--event", "push", "--event", "pull_request", "--event", "issues", "--branch-filter", "main",
 		"--secret-file", secretFile, "--auth-header-file", authHeaderFile,
 		"--json", "id,url,active,contentType,hasAuthorizationHeader")
 	var created struct {
@@ -160,7 +160,7 @@ func TestWebhooksAgainstForgejo(t *testing.T) {
 		"url:\t" + url1 + "\n",
 		"content_type:\tjson\n",
 		"active:\ttrue\n",
-		"events:\tpush\n",
+		"branch_filter:\tmain\n",
 		"has_authorization_header:\ttrue\n",
 	} {
 		if !strings.Contains(res.stdout, want) {
@@ -215,12 +215,19 @@ func TestWebhooksAgainstForgejo(t *testing.T) {
 	}
 
 	// checkPreserved asserts the B-68 contract on a raw GET taken after an
-	// edit: the credentials and the content type must survive edits that do
-	// not touch them. A mismatch is the PLAN.md open risk materializing
-	// (Forgejo replacing the config map on a partial PATCH) and must stay a
-	// loud failure, not something the test works around.
+	// edit: the credentials, the content type, the events and the branch filter
+	// must survive edits that do not touch them. Forgejo resets events and the
+	// branch filter when a PATCH omits them, so a mismatch there means the CLI
+	// stopped re-sending the stored values; it must stay a loud failure.
+	baseEvents := fmt.Sprint(base["events"])
 	checkPreserved := func(stage string, raw map[string]any) {
 		t.Helper()
+		if got := fmt.Sprint(raw["events"]); got != baseEvents {
+			t.Errorf("%s: events = %s, want the original %s preserved (Forgejo %s)", stage, got, baseEvents, inst.version)
+		}
+		if got := rawString(raw, "branch_filter"); got != "main" {
+			t.Errorf("%s: branch_filter = %q, want main preserved (Forgejo %s)", stage, got, inst.version)
+		}
 		if got := rawString(raw, "authorization_header"); got != authHeaderValue {
 			t.Errorf("%s: authorization_header = %q, want the original %q preserved (Forgejo %s)", stage, got, authHeaderValue, inst.version)
 		}
@@ -271,6 +278,51 @@ func TestWebhooksAgainstForgejo(t *testing.T) {
 	res = run(fjoerr.ExitOK, "webhook", "list", "-R", full)
 	if !strings.Contains(res.stderr, "no webhooks") {
 		t.Errorf("list after delete: stderr %q, want a 'no webhooks' note", res.stderr)
+	}
+}
+
+// TestWebhookEditKeepsReviewEventsAgainstForgejo checks that editing a hook
+// that listens only to pull request reviews does not drop the subscription:
+// Forgejo reports it under other names than it accepts.
+func TestWebhookEditKeepsReviewEventsAgainstForgejo(t *testing.T) {
+	inst := configured(t)
+	ctx := t.Context()
+	c, err := api.New(api.Options{BaseURL: apiURL(inst.url), Token: inst.token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, err := c.CurrentUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := "fjo-hookrev-" + fmt.Sprint(time.Now().UnixNano()%1e10)
+	private := false
+	if _, err := c.CreateRepository(ctx, "", api.CreateRepoOptions{Name: repo, Private: &private, AutoInit: true}); err != nil {
+		t.Fatalf("create repo: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := c.DeleteRepository(context.Background(), me.Login, repo); err != nil {
+			t.Logf("cleanup repo: %v", err)
+		}
+	})
+	r, env := envRunner(t, inst)
+	full := me.Login + "/" + repo
+	created, err := c.CreateRepoHook(ctx, me.Login, repo, api.CreateHookOptions{
+		Type:   "forgejo",
+		Config: map[string]string{"url": "https://ci.example.com/review", "content_type": "json"},
+		Events: []string{"pull_request_review"},
+		Active: true,
+	})
+	if err != nil {
+		t.Fatalf("create hook: %v", err)
+	}
+	before := fmt.Sprint(rawHook(t, c, ctx, me.Login, repo, created.ID)["events"])
+	res := r.run(env, "", "webhook", "edit", strconv.FormatInt(created.ID, 10), "-R", full, "--active=false")
+	if res.code != fjoerr.ExitOK {
+		t.Fatalf("edit: exit %d, stderr %q", res.code, res.stderr)
+	}
+	if after := fmt.Sprint(rawHook(t, c, ctx, me.Login, repo, created.ID)["events"]); after != before {
+		t.Errorf("events after edit = %s, want %s preserved (Forgejo %s)", after, before, inst.version)
 	}
 }
 

@@ -361,12 +361,12 @@ func TestMutationsSendSecretsToServer(t *testing.T) {
 	if r.code != fjoerr.ExitOK {
 		t.Fatalf("edit: exit %d, stderr %q", r.code, r.stderr)
 	}
-	if len(h.reqs) != 2 || h.reqs[1].method != http.MethodPatch || h.reqs[1].path != hookPath {
+	if len(h.reqs) != 3 || h.reqs[2].method != http.MethodPatch || h.reqs[2].path != hookPath {
 		t.Fatalf("edit requests: %+v", h.reqs)
 	}
 	for _, want := range []string{`"secret":"` + secretMarker + `"`, `"authorization_header":"` + authMarker + `"`} {
-		if !strings.Contains(h.reqs[1].body, want) {
-			t.Errorf("edit body misses %s: %s", want, h.reqs[1].body)
+		if !strings.Contains(h.reqs[2].body, want) {
+			t.Errorf("edit body misses %s: %s", want, h.reqs[2].body)
 		}
 	}
 }
@@ -422,32 +422,104 @@ func TestTwoStdinSourcesAreRejectedBeforeAnyRequest(t *testing.T) {
 	})
 }
 
-// TestEditActiveFalseSendsOnlyActive pins B-68: an edit touches only the
-// flags that changed, never reads the hook back, and never sends the
-// authorization header or the config secret.
-func TestEditActiveFalseSendsOnlyActive(t *testing.T) {
+// TestEditKeepsStoredEventsAndBranchFilter pins B-68 and the Forgejo PATCH
+// reset: an edit sends only the flags that changed plus the stored events and
+// branch filter (Forgejo resets both when a PATCH omits them), and never sends
+// the authorization header or the config secret.
+func TestEditKeepsStoredEventsAndBranchFilter(t *testing.T) {
 	h := newHarness(t, hookHandler)
 	r := h.run(false, "", "webhook", "edit", "7", "-R", "acme/site", "--active=false")
 	if r.code != fjoerr.ExitOK {
 		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
 	}
-	if len(h.reqs) != 1 {
-		t.Fatalf("edit must not read the hook back before patching: %+v", h.reqs)
+	if len(h.reqs) != 2 {
+		t.Fatalf("want one GET then one PATCH: %+v", h.reqs)
 	}
-	req := h.reqs[0]
-	if req.method != http.MethodPatch || req.path != hookPath {
-		t.Fatalf("request = %s %s", req.method, req.path)
+	if get := h.reqs[0]; get.method != http.MethodGet || get.path != hookPath {
+		t.Fatalf("first request = %s %s, want GET %s", get.method, get.path, hookPath)
 	}
-	if req.body != `{"active":false}` {
-		t.Errorf("body = %s, want exactly %s", req.body, `{"active":false}`)
+	patch := h.reqs[1]
+	if patch.method != http.MethodPatch || patch.path != hookPath {
+		t.Fatalf("second request = %s %s", patch.method, patch.path)
 	}
-	if strings.Contains(req.body, "authorization_header") || strings.Contains(req.body, "secret") {
-		t.Errorf("body must not carry credentials: %s", req.body)
+	want := `{"active":false,"branch_filter":"main","events":["push","pull_request"]}`
+	if patch.body != want {
+		t.Errorf("body = %s, want exactly %s", patch.body, want)
+	}
+	if strings.Contains(patch.body, "authorization_header") || strings.Contains(patch.body, "secret") {
+		t.Errorf("body must not carry credentials: %s", patch.body)
 	}
 	for _, marker := range []string{secretMarker, authMarker} {
 		if strings.Contains(r.stdout+r.stderr, marker) {
 			t.Errorf("output leaked %q", marker)
 		}
+	}
+}
+
+// TestEditSkipsReadBackWhenEventsAndBranchFilterAreGiven checks that the hook
+// is read only when Forgejo would otherwise reset a field.
+func TestEditSkipsReadBackWhenEventsAndBranchFilterAreGiven(t *testing.T) {
+	h := newHarness(t, hookHandler)
+	r := h.run(false, "", "webhook", "edit", "7", "-R", "acme/site",
+		"--event", "push", "--branch-filter", "release/*")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if len(h.reqs) != 1 || h.reqs[0].method != http.MethodPatch {
+		t.Fatalf("want a single PATCH: %+v", h.reqs)
+	}
+	want := `{"branch_filter":"release/*","events":["push"]}`
+	if h.reqs[0].body != want {
+		t.Errorf("body = %s, want exactly %s", h.reqs[0].body, want)
+	}
+}
+
+// TestEditChangesOneOfEventsAndBranchFilter checks that the field the user
+// did not change still comes from the stored hook.
+func TestEditChangesOneOfEventsAndBranchFilter(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"event only", []string{"--event", "issues"}, `{"branch_filter":"main","events":["issues"]}`},
+		{"branch filter only", []string{"--branch-filter", "dev"}, `{"branch_filter":"dev","events":["push","pull_request"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, hookHandler)
+			args := append([]string{"webhook", "edit", "7", "-R", "acme/site"}, tc.args...)
+			r := h.run(false, "", args...)
+			if r.code != fjoerr.ExitOK {
+				t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+			}
+			if len(h.reqs) != 2 || h.reqs[1].body != tc.want {
+				t.Errorf("requests: %+v, want PATCH body %s", h.reqs, tc.want)
+			}
+		})
+	}
+}
+
+// TestEditResendsReviewEventsUnderTheNameForgejoAccepts covers a hook that
+// listens only to pull request reviews: Forgejo reports it as
+// pull_request_review_approved/_rejected but accepts just pull_request_review.
+func TestEditResendsReviewEventsUnderTheNameForgejoAccepts(t *testing.T) {
+	reviewHook := `{"id":7,"type":"forgejo","url":"https://ci.example.com/hook","content_type":"json",` +
+		`"active":true,"events":["push","pull_request_review_approved","pull_request_review_rejected"],` +
+		`"branch_filter":"","config":{"content_type":"json","url":"https://ci.example.com/hook"}}`
+	h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodPatch {
+			fmt.Fprint(w, reviewHook)
+			return
+		}
+		hookHandler(w, r)
+	})
+	r := h.run(false, "", "webhook", "edit", "7", "-R", "acme/site", "--active=false")
+	if r.code != fjoerr.ExitOK {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	want := `{"active":false,"branch_filter":"","events":["push","pull_request_review"]}`
+	if len(h.reqs) != 2 || h.reqs[1].body != want {
+		t.Errorf("requests: %+v, want PATCH body %s", h.reqs, want)
 	}
 }
 

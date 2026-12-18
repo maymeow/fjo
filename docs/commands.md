@@ -435,7 +435,7 @@ exit 12.
 | `webhook list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
 | `webhook view <id>` | TTY shows details, non-TTY prints `key:<TAB>value` lines; `--no-pager` |
 | `webhook create` | `--url` (required), `--type` (default `forgejo`), `--content-type json\|form` (default `json`), `--event` (repeatable), `--branch-filter`, `--active` (default on), `--secret-file <path>`, `--auth-header-file <path>` |
-| `webhook edit <id>` | `--url`, `--content-type`, `--event`, `--branch-filter`, `--active`, `--secret-file`, `--auth-header-file`; only the flags you pass are sent in the PATCH, and an edit that changes nothing is a usage error (exit 10) |
+| `webhook edit <id>` | `--url`, `--content-type`, `--event`, `--branch-filter`, `--active`, `--secret-file`, `--auth-header-file`; only the flags you pass are sent in the PATCH (plus the stored events and branch filter, see below), and an edit that changes nothing is a usage error (exit 10) |
 | `webhook delete <id>` | `--yes`/`-y` required without a terminal (exit 10); otherwise a confirmation prompt |
 | `webhook test <id>` | Queues a test delivery; HTTP 204 confirms the delivery was queued, not that it succeeded |
 
@@ -444,6 +444,10 @@ exit 12.
 <!-- json-fields:HookFields -->
 JSON fields: `active`, `branchFilter`, `config`, `contentType`, `createdAt`,
 `events`, `hasAuthorizationHeader`, `id`, `type`, `updatedAt`, `url`.
+
+`webhook edit --secret-file` may have no effect: the Forgejo 15 and 17 sources
+never apply a secret sent in a PATCH (B-74, not verified against a live
+delivery). To rotate a webhook secret, delete the webhook and create it again.
 
 Secret values are never passed as plain flag arguments (B-67): `--secret-file`
 and `--auth-header-file` name a file, `-` reads standard input, and an
@@ -455,9 +459,12 @@ redactor so `--debug` diagnostics cannot leak it.
 All output forms — table, detail, `--json`/`--jq`/`--template` and `--debug`
 diagnostics — mask credentials (B-68): the authorization header appears only
 as the `hasAuthorizationHeader` set/unset indicator and the config `secret`
-entry is never shown. `webhook edit` never reads a hook back before patching,
-so an `authorization_header` or `config.secret` already stored on the server
-is never overwritten by an unrelated edit. `fjo api` is the raw fallback: it
+entry is never shown. `webhook edit` never re-sends the
+`authorization_header` or `config.secret`, so values already stored on the
+server are not overwritten by an unrelated edit. Forgejo resets the events to
+`push` and clears the branch filter when a PATCH omits them, so `webhook edit`
+reads the stored hook and re-sends those two fields unless you pass `--event`
+or `--branch-filter`. `fjo api` is the raw fallback: it
 returns the `authorization_header` of a hook in clear text (Forgejo returns it
 on both 15 and 17) and does not mask it; use `fjo webhook` when the value must
 not appear in output.
