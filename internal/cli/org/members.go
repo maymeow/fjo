@@ -7,7 +7,6 @@ import (
 
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
-	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/output"
 )
 
@@ -24,13 +23,6 @@ func addListFlags(cmd *cobra.Command, o *membersOptions, noun string, fields []s
 	fl.IntVarP(&o.limit, "limit", "L", 30, "Maximum number of "+noun+" to list")
 	fl.BoolVar(&o.noPager, "no-pager", false, "Disable the pager")
 	o.json = output.AddJSONFlags(cmd, fields)
-}
-
-func checkLimit(limit int) error {
-	if limit < 1 {
-		return fjoerr.Usage("invalid --limit %d: must be at least 1", limit)
-	}
-	return nil
 }
 
 func newMembersCmd(f *app.Factory) *cobra.Command {
@@ -54,7 +46,7 @@ members.`,
 }
 
 func runMembers(ctx context.Context, f *app.Factory, o membersOptions, name string) error {
-	if err := checkLimit(o.limit); err != nil {
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
 		return err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)

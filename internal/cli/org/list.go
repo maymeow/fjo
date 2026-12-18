@@ -11,7 +11,6 @@ import (
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
-	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/output"
 )
 
@@ -51,8 +50,8 @@ The CREATED column is empty on Forgejo 15, which does not report it.`,
 }
 
 func runList(ctx context.Context, f *app.Factory, o listOptions) error {
-	if o.limit < 1 {
-		return fjoerr.Usage("invalid --limit %d: must be at least 1", o.limit)
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
+		return err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
 	if err != nil {

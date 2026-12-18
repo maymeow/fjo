@@ -63,8 +63,8 @@ first. Without an owner, the repositories of the authenticated user are listed.`
 }
 
 func runList(ctx context.Context, f *app.Factory, o listOptions, owner string) error {
-	if o.limit < 1 {
-		return fjoerr.Usage("invalid --limit %d: must be at least 1", o.limit)
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
+		return err
 	}
 	if o.archived && o.noArchived {
 		return fjoerr.Usage("--archived and --no-archived cannot be used together")
