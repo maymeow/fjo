@@ -103,7 +103,7 @@ func resolveTeam(ctx context.Context, client *api.Client, org, name string) (*ap
 // teamSession resolves the API client and the team named by the <org> <team>
 // arguments.
 func teamSession(ctx context.Context, f *app.Factory, hostname, org, name string) (*api.Client, *api.Team, error) {
-	if err := requireNames("organization", org, "team", name); err != nil {
+	if err := cmdutil.RequireNames("organization", org, "team", name); err != nil {
 		return nil, nil, err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, hostname)
@@ -115,16 +115,6 @@ func teamSession(ctx context.Context, f *app.Factory, hostname, org, name string
 		return nil, nil, err
 	}
 	return client, team, nil
-}
-
-// requireNames rejects empty positional arguments, given as kind/value pairs.
-func requireNames(pairs ...string) error {
-	for i := 0; i+1 < len(pairs); i += 2 {
-		if strings.TrimSpace(pairs[i+1]) == "" {
-			return fjoerr.Usage("%s name must not be empty", pairs[i])
-		}
-	}
-	return nil
 }
 
 func newTeamListCmd(f *app.Factory) *cobra.Command {
@@ -148,7 +138,7 @@ func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, org stri
 	if err := checkLimit(o.limit); err != nil {
 		return err
 	}
-	if err := requireNames("organization", org); err != nil {
+	if err := cmdutil.RequireNames("organization", org); err != nil {
 		return err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
@@ -289,7 +279,7 @@ requests, releases, wiki, projects, packages and actions).`,
 }
 
 func runTeamCreate(ctx context.Context, f *app.Factory, o teamFlags, org, name string) error {
-	if err := requireNames("organization", org, "team", name); err != nil {
+	if err := cmdutil.RequireNames("organization", org, "team", name); err != nil {
 		return err
 	}
 	if err := cmdutil.CheckPermission(o.permission); err != nil {
@@ -351,7 +341,7 @@ func checkTeamChanges(o teamFlags, changed teamChanges) error {
 		return fjoerr.Usage("nothing to change: pass --name, --description, --permission, --includes-all-repositories or --can-create-org-repo")
 	}
 	if changed.name {
-		if err := requireNames("new team", o.name); err != nil {
+		if err := cmdutil.RequireNames("new team", o.name); err != nil {
 			return err
 		}
 	}

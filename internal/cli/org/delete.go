@@ -8,7 +8,6 @@ import (
 
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
-	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
 type deleteOptions struct {
@@ -37,8 +36,8 @@ func newDeleteCmd(f *app.Factory) *cobra.Command {
 
 func runDelete(ctx context.Context, f *app.Factory, o deleteOptions, arg string) error {
 	name := strings.TrimSpace(arg)
-	if name == "" {
-		return fjoerr.Usage("organization name must not be empty")
+	if err := cmdutil.RequireNames("organization", name); err != nil {
+		return err
 	}
 	if err := cmdutil.ConfirmAction(f, o.yes, "Delete organization", name); err != nil {
 		return err

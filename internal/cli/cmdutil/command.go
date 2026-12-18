@@ -119,6 +119,20 @@ func ResolveHostClient(f *app.Factory, hostname string) (*api.Client, string, er
 	return client, host, nil
 }
 
+// RequireNames rejects empty positional arguments given as kind/value pairs
+// (for example "user", login or "organization", org, "team", name).
+func RequireNames(pairs ...string) error {
+	if len(pairs)%2 != 0 {
+		panic("cmdutil.RequireNames: kind/value pairs required")
+	}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if strings.TrimSpace(pairs[i+1]) == "" {
+			return fjoerr.Usage("%s name must not be empty", pairs[i])
+		}
+	}
+	return nil
+}
+
 // ParsePositiveID parses a numeric server ID given as an argument. noun names
 // the object in the usage error, for example "SSH key".
 func ParsePositiveID(raw, noun string) (int64, error) {

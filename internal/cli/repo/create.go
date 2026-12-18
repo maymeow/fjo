@@ -78,8 +78,8 @@ func runCreate(ctx context.Context, f *app.Factory, o createOptions, arg string)
 			return fjoerr.Usage("invalid repository name %q: use NAME or OWNER/NAME", arg)
 		}
 	}
-	if name == "" {
-		return fjoerr.Usage("repository name must not be empty")
+	if err := cmdutil.RequireNames("repository", name); err != nil {
+		return err
 	}
 
 	host, err := f.ResolveHost(o.hostname)
