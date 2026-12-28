@@ -73,8 +73,8 @@ func newListCmd(f *app.Factory) *cobra.Command {
 }
 
 func (o listFlags) options() (api.ListRunsOptions, error) {
-	if o.limit < 1 {
-		return api.ListRunsOptions{}, fjoerr.Usage("--limit must be at least 1")
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
+		return api.ListRunsOptions{}, err
 	}
 	statuses := make([]string, 0, len(o.statuses))
 	for _, status := range o.statuses {

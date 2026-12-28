@@ -145,7 +145,7 @@ func newTeamListCmd(f *app.Factory) *cobra.Command {
 }
 
 func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, org string) error {
-	if err := checkLimit(o.limit); err != nil {
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
 		return err
 	}
 	if err := requireNames("organization", org); err != nil {

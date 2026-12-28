@@ -34,8 +34,8 @@ func newListCmd(f *app.Factory) *cobra.Command {
 	flags.BoolVar(&noPager, "no-pager", false, "Disable the pager")
 	jsonFlags := output.AddJSONFlags(cmd, output.ReleaseFields)
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
-		if limit < 1 {
-			return fjoerr.Usage("--limit must be at least 1")
+		if err := cmdutil.CheckLimit(limit); err != nil {
+			return err
 		}
 		if order != "asc" && order != "desc" {
 			return fjoerr.Usage("--order must be asc or desc")

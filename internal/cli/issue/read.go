@@ -24,8 +24,8 @@ func newListCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{Use: "list", Aliases: []string{"ls"}, Short: "List issues in a repository", Args: cobra.NoArgs}
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
-		if limit < 1 {
-			return fjoerr.Usage("--limit must be at least 1")
+		if err := cmdutil.CheckLimit(limit); err != nil {
+			return err
 		}
 		if s.State != "open" && s.State != "closed" && s.State != "all" {
 			return fjoerr.Usage("invalid --state: use open, closed or all")
