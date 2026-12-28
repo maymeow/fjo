@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-var hostnameFlagRE = regexp.MustCompile(`StringVar(?:P)?\([^)]*"hostname"`)
+var hostnameFlagRE = regexp.MustCompile(`String(?:Var)?P?\([^)]*"hostname"`)
 
 // TestHostnameFlagUsesHelper fails when a command package hand-registers
 // --hostname instead of calling cmdutil.AddHostnameFlag (the inconsistency
