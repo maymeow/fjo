@@ -70,11 +70,20 @@ func runCreate(ctx context.Context, f *app.Factory, cmd *cobra.Command, o create
 	if strings.TrimSpace(o.contentType) == "" {
 		return fjoerr.Usage("--content-type cannot be empty")
 	}
+	if cmd.Flags().Changed("event") && len(o.events) == 0 {
+		return fjoerr.Usage("--event cannot be empty")
+	}
 	events, err := cleanEvents(o.events)
 	if err != nil {
 		return err
 	}
 	fl := cmd.Flags()
+	if fl.Changed("secret-file") && o.secretFile == "" {
+		return fjoerr.Usage("--secret-file cannot be empty: pass a file path or \"-\" for standard input")
+	}
+	if fl.Changed("auth-header-file") && o.authHeaderFile == "" {
+		return fjoerr.Usage("--auth-header-file cannot be empty: pass a file path or \"-\" for standard input")
+	}
 	secretSrc := cmdutil.SecretSource{File: o.secretFile}
 	authHeaderSrc := cmdutil.SecretSource{File: o.authHeaderFile}
 	var sources []cmdutil.SecretSource

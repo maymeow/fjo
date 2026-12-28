@@ -102,8 +102,17 @@ func runEdit(ctx context.Context, f *app.Factory, cmd *cobra.Command, o editOpti
 	if changed.contentType && strings.TrimSpace(o.contentType) == "" {
 		return fjoerr.Usage("--content-type cannot be empty")
 	}
+	if changed.secret && o.secretFile == "" {
+		return fjoerr.Usage("--secret-file cannot be empty: pass a file path or \"-\" for standard input")
+	}
+	if changed.authHeader && o.authHeaderFile == "" {
+		return fjoerr.Usage("--auth-header-file cannot be empty: pass a file path or \"-\" for standard input")
+	}
 	var events *[]string
 	if changed.events {
+		if len(o.events) == 0 {
+			return fjoerr.Usage("--event cannot be empty")
+		}
 		cleaned, err := cleanEvents(o.events)
 		if err != nil {
 			return err

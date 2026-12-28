@@ -12,7 +12,6 @@ import (
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
-	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/output"
 )
 
@@ -45,8 +44,8 @@ func newListCmd(f *app.Factory) *cobra.Command {
 }
 
 func runList(ctx context.Context, f *app.Factory, o listOptions) error {
-	if o.limit < 1 {
-		return fjoerr.Usage("invalid --limit %d: must be at least 1", o.limit)
+	if err := cmdutil.CheckLimit(o.limit); err != nil {
+		return err
 	}
 	client, ref, err := cmdutil.ResolveClient(ctx, f, o.repo)
 	if err != nil {

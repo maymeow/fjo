@@ -233,13 +233,13 @@ func TestReadSecretSizeCap(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		"exact file":         {src: cmdutil.SecretSource{File: writeSecretFile(t, exact)}, want: exact},
-		"exact file + LF":    {src: cmdutil.SecretSource{File: writeSecretFile(t, exact+"\n")}, want: exact},
-		"over file":          {src: cmdutil.SecretSource{File: writeSecretFile(t, over)}, wantErr: true},
-		"over file + LF":     {src: cmdutil.SecretSource{File: writeSecretFile(t, over+"\n")}, wantErr: true},
-		"exact stdin CRLF":   {src: cmdutil.SecretSource{File: "-"}, stdin: exact + "\r\n", want: exact},
-		"over stdin":         {src: cmdutil.SecretSource{File: "-"}, stdin: over, wantErr: true},
-		"over default stdin": {src: cmdutil.SecretSource{}, stdin: over, wantErr: true},
+		"exact file":          {src: cmdutil.SecretSource{File: writeSecretFile(t, exact)}, want: exact},
+		"exact file + LF":     {src: cmdutil.SecretSource{File: writeSecretFile(t, exact+"\n")}, wantErr: true},
+		"over file":           {src: cmdutil.SecretSource{File: writeSecretFile(t, over)}, wantErr: true},
+		"over file + LF":      {src: cmdutil.SecretSource{File: writeSecretFile(t, over+"\n")}, wantErr: true},
+		"exact stdin CRLF":    {src: cmdutil.SecretSource{File: "-"}, stdin: exact + "\r\n", wantErr: true},
+		"over stdin":          {src: cmdutil.SecretSource{File: "-"}, stdin: over, wantErr: true},
+		"over default stdin":  {src: cmdutil.SecretSource{}, stdin: over, wantErr: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ios, in, _, _ := iostreams.Test()

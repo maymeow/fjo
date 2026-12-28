@@ -131,15 +131,16 @@ func promptSecret(f *app.Factory, noun string) (string, error) {
 	return checkSecretValue(raw, "the prompt", noun)
 }
 
-// checkSecretValue trims trailing newlines and rejects empty or oversized
-// values; source names where the raw value came from in messages.
+// checkSecretValue rejects oversized raw input before trimming, then trims
+// trailing newlines and rejects empty values; source names where the raw
+// value came from in messages.
 func checkSecretValue(raw, source, noun string) (string, error) {
+	if len(raw) > maxSecretBytes {
+		return "", fjoerr.Usage("the %s from %s is larger than %d KiB", noun, source, maxSecretBytes>>10)
+	}
 	value := strings.TrimRight(raw, "\r\n")
 	if value == "" {
 		return "", fjoerr.Usage("the %s from %s is empty", noun, source)
-	}
-	if len(value) > maxSecretBytes {
-		return "", fjoerr.Usage("the %s from %s is larger than %d KiB", noun, source, maxSecretBytes>>10)
 	}
 	return value, nil
 }
