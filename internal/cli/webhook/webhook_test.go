@@ -677,3 +677,35 @@ func TestServerControlSequencesAreSanitized(t *testing.T) {
 		})
 	}
 }
+
+// TestEmptyFlagValuesAreRejected pins the usage errors for --event "",
+// --secret-file "" and --auth-header-file "" on both create and edit: each
+// must fail with exit 10 before any API request is sent.
+func TestEmptyFlagValuesAreRejected(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{"create --event empty", []string{"webhook", "create", "-R", "acme/site", "--url", "https://ci.example.com/hook", "--event", ""}, "--event cannot be empty"},
+		{"create --secret-file empty", []string{"webhook", "create", "-R", "acme/site", "--url", "https://ci.example.com/hook", "--secret-file", ""}, "--secret-file cannot be empty"},
+		{"create --auth-header-file empty", []string{"webhook", "create", "-R", "acme/site", "--url", "https://ci.example.com/hook", "--auth-header-file", ""}, "--auth-header-file cannot be empty"},
+		{"edit --event empty", []string{"webhook", "edit", "7", "-R", "acme/site", "--event", ""}, "--event cannot be empty"},
+		{"edit --secret-file empty", []string{"webhook", "edit", "7", "-R", "acme/site", "--secret-file", ""}, "--secret-file cannot be empty"},
+		{"edit --auth-header-file empty", []string{"webhook", "edit", "7", "-R", "acme/site", "--auth-header-file", ""}, "--auth-header-file cannot be empty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, hookHandler)
+			r := h.run(false, "", tc.args...)
+			if r.code != fjoerr.ExitUsage {
+				t.Errorf("exit %d, want %d (stderr %q)", r.code, fjoerr.ExitUsage, r.stderr)
+			}
+			if !strings.Contains(r.stderr, tc.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", r.stderr, tc.wantErr)
+			}
+			if len(h.reqs) != 0 {
+				t.Errorf("rejected invocation sent requests: %+v", h.reqs)
+			}
+		})
+	}
+}
