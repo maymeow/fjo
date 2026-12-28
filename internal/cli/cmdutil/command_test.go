@@ -3,6 +3,7 @@ package cmdutil
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/build"
@@ -27,6 +28,19 @@ func TestRequireNames(t *testing.T) {
 	}
 	if err := RequireNames("organization", "acme", "team", " "); err == nil || !strings.Contains(err.Error(), "team name must not be empty") {
 		t.Fatalf("RequireNames empty second pair = %v", err)
+	}
+}
+
+func TestTableTime(t *testing.T) {
+	ts := time.Date(2024, 6, 15, 12, 0, 0, 0, time.UTC)
+	if got := TableTime(nil, true); got != "" {
+		t.Fatalf("nil = %q", got)
+	}
+	if got := TableTime(&ts, false); got != "2024-06-15T12:00:00Z" {
+		t.Fatalf("non-TTY = %q", got)
+	}
+	if got := TableTime(&ts, true); got == "" || got == "2024-06-15T12:00:00Z" {
+		t.Fatalf("TTY should be relative, got %q", got)
 	}
 }
 
