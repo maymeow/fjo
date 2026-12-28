@@ -36,8 +36,12 @@ func newTeamMemberListCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamMemberList(ctx context.Context, f *app.Factory, o membersOptions, org, name string) error {
+func runTeamMemberList(ctx context.Context, f *app.Factory, o membersOptions, orgArg, name string) error {
 	if err := cmdutil.CheckLimit(o.limit); err != nil {
+		return err
+	}
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	client, team, err := teamSession(ctx, f, o.hostname, org, name)
@@ -66,8 +70,12 @@ func newTeamMemberAddCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamMemberAdd(ctx context.Context, f *app.Factory, hostname, org, name, user string) error {
+func runTeamMemberAdd(ctx context.Context, f *app.Factory, hostname, orgArg, name, user string) error {
 	if err := cmdutil.RequireNames("user", user); err != nil {
+		return err
+	}
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	client, team, err := teamSession(ctx, f, hostname, org, name)
@@ -96,8 +104,12 @@ func newTeamMemberRemoveCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamMemberRemove(ctx context.Context, f *app.Factory, o confirmOptions, org, name, user string) error {
+func runTeamMemberRemove(ctx context.Context, f *app.Factory, o confirmOptions, orgArg, name, user string) error {
 	if err := cmdutil.RequireNames("user", user); err != nil {
+		return err
+	}
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	if err := cmdutil.ConfirmAction(f, o.yes, "Remove team member", user+" from "+org+"/"+name); err != nil {

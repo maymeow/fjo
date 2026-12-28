@@ -2,7 +2,6 @@ package org
 
 import (
 	"context"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -35,8 +34,8 @@ func newDeleteCmd(f *app.Factory) *cobra.Command {
 }
 
 func runDelete(ctx context.Context, f *app.Factory, o deleteOptions, arg string) error {
-	name := strings.TrimSpace(arg)
-	if err := cmdutil.RequireNames("organization", name); err != nil {
+	name, err := parseOrgName(arg)
+	if err != nil {
 		return err
 	}
 	if err := cmdutil.ConfirmAction(f, o.yes, "Delete organization", name); err != nil {

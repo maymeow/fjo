@@ -55,8 +55,12 @@ func newTeamRepoListCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamRepoList(ctx context.Context, f *app.Factory, o membersOptions, org, name string) error {
+func runTeamRepoList(ctx context.Context, f *app.Factory, o membersOptions, orgArg, name string) error {
 	if err := cmdutil.CheckLimit(o.limit); err != nil {
+		return err
+	}
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	client, team, err := teamSession(ctx, f, o.hostname, org, name)
@@ -110,7 +114,11 @@ func newTeamRepoAddCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamRepoAdd(ctx context.Context, f *app.Factory, hostname, org, name, arg string) error {
+func runTeamRepoAdd(ctx context.Context, f *app.Factory, hostname, orgArg, name, arg string) error {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return err
+	}
 	repo, err := teamRepoName(org, arg)
 	if err != nil {
 		return err
@@ -141,7 +149,11 @@ func newTeamRepoRemoveCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamRepoRemove(ctx context.Context, f *app.Factory, o confirmOptions, org, name, arg string) error {
+func runTeamRepoRemove(ctx context.Context, f *app.Factory, o confirmOptions, orgArg, name, arg string) error {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return err
+	}
 	repo, err := teamRepoName(org, arg)
 	if err != nil {
 		return err

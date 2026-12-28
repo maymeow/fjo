@@ -266,3 +266,26 @@ func TestTeamEditRefusesOwnerTeam(t *testing.T) {
 		}
 	}
 }
+
+func TestTeamCommandsRejectInvalidOrg(t *testing.T) {
+	h := newHarness(t, teamsServer(devTeamJSON))
+	for _, args := range [][]string{
+		{"list", "acme/bad"},
+		{"view", "acme/bad", "dev"},
+		{"create", "acme/bad", "newteam"},
+		{"edit", "acme/bad", "dev", "--description", "x"},
+		{"delete", "acme/bad", "dev", "--yes"},
+		{"members", "list", "acme/bad", "dev"},
+		{"members", "add", "acme/bad", "dev", "bob"},
+		{"members", "remove", "acme/bad", "dev", "alice", "--yes"},
+		{"repos", "list", "acme/bad", "dev"},
+		{"repos", "add", "acme/bad", "dev", "site"},
+		{"repos", "remove", "acme/bad", "dev", "site", "--yes"},
+	} {
+		before := len(h.reqs)
+		res := h.run(nil, false, "", append([]string{"org", "teams"}, args...)...)
+		if res.code != fjoerr.ExitUsage || len(h.reqs) != before {
+			t.Errorf("%v: exit %d, %d new requests, stderr %q (invalid org should fail before any API call)", args, res.code, len(h.reqs)-before, res.stderr)
+		}
+	}
+}

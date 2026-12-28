@@ -101,9 +101,9 @@ func resolveTeam(ctx context.Context, client *api.Client, org, name string) (*ap
 }
 
 // teamSession resolves the API client and the team named by the <org> <team>
-// arguments.
+// arguments. org must already be validated with parseOrgName.
 func teamSession(ctx context.Context, f *app.Factory, hostname, org, name string) (*api.Client, *api.Team, error) {
-	if err := cmdutil.RequireNames("organization", org, "team", name); err != nil {
+	if err := cmdutil.RequireNames("team", name); err != nil {
 		return nil, nil, err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, hostname)
@@ -134,11 +134,12 @@ func newTeamListCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, org string) error {
+func runTeamList(ctx context.Context, f *app.Factory, o membersOptions, orgArg string) error {
 	if err := cmdutil.CheckLimit(o.limit); err != nil {
 		return err
 	}
-	if err := cmdutil.RequireNames("organization", org); err != nil {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	client, _, err := cmdutil.ResolveHostClient(f, o.hostname)
@@ -205,7 +206,11 @@ func newTeamViewCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamView(ctx context.Context, f *app.Factory, o teamViewOptions, org, name string) error {
+func runTeamView(ctx context.Context, f *app.Factory, o teamViewOptions, orgArg, name string) error {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return err
+	}
 	_, team, err := teamSession(ctx, f, o.hostname, org, name)
 	if err != nil {
 		return err
@@ -278,8 +283,12 @@ requests, releases, wiki, projects, packages and actions).`,
 	return cmd
 }
 
-func runTeamCreate(ctx context.Context, f *app.Factory, o teamFlags, org, name string) error {
-	if err := cmdutil.RequireNames("organization", org, "team", name); err != nil {
+func runTeamCreate(ctx context.Context, f *app.Factory, o teamFlags, orgArg, name string) error {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return err
+	}
+	if err := cmdutil.RequireNames("team", name); err != nil {
 		return err
 	}
 	if err := cmdutil.CheckPermission(o.permission); err != nil {
@@ -386,8 +395,12 @@ func checkOwnerTeam(team *api.Team, changed teamChanges) error {
 	return nil
 }
 
-func runTeamEdit(ctx context.Context, f *app.Factory, o teamFlags, changed teamChanges, org, name string) error {
+func runTeamEdit(ctx context.Context, f *app.Factory, o teamFlags, changed teamChanges, orgArg, name string) error {
 	if err := checkTeamChanges(o, changed); err != nil {
+		return err
+	}
+	org, err := parseOrgName(orgArg)
+	if err != nil {
 		return err
 	}
 	client, team, err := teamSession(ctx, f, o.hostname, org, name)
@@ -433,7 +446,11 @@ func newTeamDeleteCmd(f *app.Factory) *cobra.Command {
 	return cmd
 }
 
-func runTeamDelete(ctx context.Context, f *app.Factory, o confirmOptions, org, name string) error {
+func runTeamDelete(ctx context.Context, f *app.Factory, o confirmOptions, orgArg, name string) error {
+	org, err := parseOrgName(orgArg)
+	if err != nil {
+		return err
+	}
 	if err := cmdutil.ConfirmAction(f, o.yes, "Delete team", org+"/"+name); err != nil {
 		return err
 	}
