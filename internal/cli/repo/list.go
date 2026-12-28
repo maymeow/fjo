@@ -50,7 +50,7 @@ first. Without an owner, the repositories of the authenticated user are listed.`
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&o.hostname, "hostname", "", "Forgejo host (default: FJO_HOST, defaults.host)")
+	cmdutil.AddHostnameFlag(cmd, &o.hostname, false)
 	fl.IntVarP(&o.limit, "limit", "L", 30, "Maximum number of repositories to list")
 	fl.StringVar(&o.visibility, "visibility", "", `Filter by visibility: "public" or "private"`)
 	fl.BoolVar(&o.archived, "archived", false, "Show only archived repositories")
