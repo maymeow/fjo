@@ -118,6 +118,7 @@ var (
 
 var (
 	epListRepoSecrets  = endpoint(http.MethodGet, actionsRepoPath+"/secrets")
+	epSetRepoSecret    = endpoint(http.MethodPut, actionsRepoPath+"/secrets/{secretname}")
 	epDeleteRepoSecret = endpoint(http.MethodDelete, actionsRepoPath+"/secrets/{secretname}")
 )
 

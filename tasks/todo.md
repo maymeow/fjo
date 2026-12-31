@@ -2,21 +2,21 @@
 
 Source spec: `spec/SPEC-actions-api.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 1 in progress
+Status: approved — Task 3 in progress
 
 ## Task 1: Secret metadata, list, and delete
 
 **Description:** Establish the new API file and test fixture, register the secret collection/item endpoints, and deliver the read/delete portion of the secret contract without exposing a value field.
 
 **Acceptance criteria:**
-- [ ] `Secret`, `ListRepoSecrets`, and `DeleteRepoSecret` match the approved signatures; GET and DELETE endpoints are registered with stdlib methods.
-- [ ] Tests prove pagination/limits, metadata decoding, escaped item paths, HTTP 204 deletion, and classified error responses using `URL.EscapedPath()` where relevant.
-- [ ] The model and requests contain no secret value outside the later set operation’s private body, and existing registry/endpoint tests remain green.
+- [x] `Secret`, `ListRepoSecrets`, and `DeleteRepoSecret` match the approved signatures; GET and DELETE endpoints are registered with stdlib methods.
+- [x] Tests prove pagination/limits, metadata decoding, escaped item paths, HTTP 204 deletion, and classified error responses using `URL.EscapedPath()` where relevant.
+- [x] The model and requests contain no secret value outside the later set operation’s private body, and existing registry/endpoint tests remain green.
 
 **Verification:**
-- [ ] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [ ] Tests pass after implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [ ] Regression checks pass: `make fmt`, `make test`, and `make build`.
+- [x] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Secret'`.
+- [x] Tests pass after implementation: `go test ./internal/api -run 'Test.*Secret'`.
+- [x] Regression checks pass: `make fmt`, `make test`, and `make build`.
 
 **Dependencies:** None.
 
@@ -32,14 +32,14 @@ Status: approved — Task 1 in progress
 **Description:** Deliver the secret write slice, including the exact private `data` payload and the distinction between HTTP 201 creation and HTTP 204 update.
 
 **Acceptance criteria:**
-- [ ] `SetRepoSecret` sends PUT to the escaped secret item path with only the private `{"data": value}` payload.
-- [ ] HTTP 201 returns `created=true`, HTTP 204 returns `created=false`, and an unexpected success status returns an error without misreporting an update.
-- [ ] Tests cover exact payloads, 400/403/404 responses, response-body cleanup, and absence of the value from URLs and locally constructed errors.
+- [x] `SetRepoSecret` sends PUT to the escaped secret item path with only the private `{"data": value}` payload.
+- [x] HTTP 201 returns `created=true`, HTTP 204 returns `created=false`, and an unexpected success status returns an error without misreporting an update.
+- [x] Tests cover exact payloads, 400/403/404 responses, response-body cleanup, and absence of the value from URLs and locally constructed errors.
 
 **Verification:**
-- [ ] Write the status/payload tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [ ] Tests pass after implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [ ] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [x] Write the status/payload tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Secret'`.
+- [x] Tests pass after implementation: `go test ./internal/api -run 'Test.*Secret'`.
+- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
 
 **Dependencies:** Task 1.
 
@@ -52,9 +52,9 @@ Status: approved — Task 1 in progress
 
 ## Checkpoint: Secret contract
 
-- [ ] Both secret slices meet their acceptance criteria and the standing Definition of Done.
-- [ ] Focused secret tests, `make test`, `make lint`, and `make build` pass.
-- [ ] Review the recorded requests and status handling; stop on any failure before starting variable work.
+- [x] Both secret slices meet their acceptance criteria and the standing Definition of Done.
+- [x] Focused secret tests, `make test`, `make lint`, and `make build` pass.
+- [x] Review the recorded requests and status handling; stop on any failure before starting variable work.
 
 ## Task 3: Variable model, list, and get
 

@@ -1,8 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
 	"time"
+
+	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
 // Secret is the metadata Forgejo returns for a repository Actions secret.
@@ -12,10 +18,47 @@ type Secret struct {
 	CreatedAt *time.Time `json:"created_at"`
 }
 
+type setRepoSecretBody struct {
+	Data string `json:"data"`
+}
+
 // ListRepoSecrets returns the metadata of a repository's Actions secrets, up
 // to limit (0 means all).
 func (c *Client) ListRepoSecrets(ctx context.Context, owner, repo string, limit int) ([]Secret, error) {
 	return List[Secret](ctx, c, epListRepoSecrets.Expand(owner, repo), nil, limit)
+}
+
+// SetRepoSecret creates or updates a repository Actions secret. Created
+// reports whether Forgejo answered 201 (created) rather than 204 (updated).
+func (c *Client) SetRepoSecret(ctx context.Context, owner, repo, name, value string) (created bool, err error) {
+	payload, err := json.Marshal(setRepoSecretBody{Data: value})
+	if err != nil {
+		return false, fjoerr.Wrap(fjoerr.KindGeneral, err, "encode secret request")
+	}
+	req, err := c.NewRequest(ctx, epSetRepoSecret.Method, epSetRepoSecret.Expand(owner, repo, name), bytes.NewReader(payload))
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.Do(req)
+	if err != nil {
+		return false, err
+	}
+	if err := CheckResponse(resp); err != nil {
+		return false, err
+	}
+	defer func() { err = fjoerr.JoinCleanup(err, resp.Body.Close()) }()
+	if _, copyErr := io.Copy(io.Discard, resp.Body); copyErr != nil {
+		return false, fjoerr.Wrap(fjoerr.KindUnavailable, copyErr, "reading response from %s %s", req.Method, SanitizeURL(req.URL))
+	}
+	switch resp.StatusCode {
+	case http.StatusCreated:
+		return true, nil
+	case http.StatusNoContent:
+		return false, nil
+	default:
+		return false, fjoerr.New(fjoerr.KindGeneral, "unexpected response from %s %s: HTTP %d", req.Method, SanitizeURL(req.URL), resp.StatusCode)
+	}
 }
 
 // DeleteRepoSecret removes the named Actions secret from a repository.

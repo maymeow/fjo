@@ -33,13 +33,13 @@ The order is sequential because every slice shares `actions_vars.go`, `endpoints
 
 ### Secret slices
 
-- [ ] Task 1: Add secret metadata, list, and delete support.
-- [ ] Task 2: Add secret set with created/updated status handling.
+- [x] Task 1: Add secret metadata, list, and delete support.
+- [x] Task 2: Add secret set with created/updated status handling.
 
 ### Checkpoint: Secret contract
 
-- [ ] Focused secret tests and the full unit suite pass.
-- [ ] Build and lint pass; secret payloads and status handling are reviewed before variable work.
+- [x] Focused secret tests and the full unit suite pass.
+- [x] Build and lint pass; secret payloads and status handling are reviewed before variable work.
 
 ### Variable slices
 

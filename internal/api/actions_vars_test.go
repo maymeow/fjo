@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -80,6 +81,18 @@ func TestDeleteRepoSecretEscapesName(t *testing.T) {
 }
 
 func TestRepoSecretErrorClassification(t *testing.T) {
+	operations := []struct {
+		name string
+		call func(*Client) error
+	}{
+		{"delete", func(c *Client) error {
+			return c.DeleteRepoSecret(context.Background(), "alice", "repo", "BAD")
+		}},
+		{"set", func(c *Client) error {
+			_, err := c.SetRepoSecret(context.Background(), "alice", "repo", "BAD", "test-value")
+			return err
+		}},
+	}
 	cases := []struct {
 		name   string
 		status int
@@ -90,27 +103,131 @@ func TestRepoSecretErrorClassification(t *testing.T) {
 		{"forbidden", http.StatusForbidden, fjoerr.KindForbidden, fjoerr.ExitForbidden},
 		{"missing", http.StatusNotFound, fjoerr.KindNotFound, fjoerr.ExitNotFound},
 	}
+	for _, operation := range operations {
+		for _, tc := range cases {
+			t.Run(operation.name+"/"+tc.name, func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(tc.status)
+					fmt.Fprint(w, `{"message":"server text"}`)
+				}))
+				defer srv.Close()
+
+				err := operation.call(newTestClient(t, srv, "/api/v1"))
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				if fjoerr.KindOf(err) != tc.kind || fjoerr.ExitCodeOf(err) != tc.exit {
+					t.Errorf("error = %v, kind %q exit %d", err, fjoerr.KindOf(err), fjoerr.ExitCodeOf(err))
+				}
+				if !strings.Contains(err.Error(), "server text") {
+					t.Errorf("error %q does not preserve the server text", err)
+				}
+				var apiErr *APIError
+				if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.status {
+					t.Errorf("APIError = %+v, want status %d", apiErr, tc.status)
+				}
+			})
+		}
+	}
+}
+
+func TestSetRepoSecretStatusAndPayload(t *testing.T) {
+	cases := []struct {
+		status  int
+		created bool
+		wantErr bool
+	}{
+		{http.StatusCreated, true, false},
+		{http.StatusNoContent, false, false},
+		{http.StatusOK, false, true},
+	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			const value = "test-value"
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				wantPath := "/api/v1/repos/alice/repo/actions/secrets/space%20slash%2Fname"
+				if r.Method != http.MethodPut || r.URL.EscapedPath() != wantPath {
+					t.Errorf("request = %s %s, want PUT %s", r.Method, r.URL.EscapedPath(), wantPath)
+				}
+				if r.URL.RequestURI() == "" || strings.Contains(r.URL.RequestURI(), value) {
+					t.Errorf("request URI contains the value: %q", r.URL.RequestURI())
+				}
+				if got := r.Header.Get("Content-Type"); got != "application/json" {
+					t.Errorf("Content-Type = %q", got)
+				}
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Error(err)
+				}
+				if string(body) != `{"data":"test-value"}` {
+					t.Errorf("body = %s", body)
+				}
 				w.WriteHeader(tc.status)
-				fmt.Fprint(w, `{"message":"server text"}`)
 			}))
 			defer srv.Close()
 
-			err := newTestClient(t, srv, "/api/v1").DeleteRepoSecret(context.Background(), "alice", "repo", "BAD")
-			if err == nil {
-				t.Fatal("expected an error")
+			created, err := newTestClient(t, srv, "/api/v1").SetRepoSecret(context.Background(), "alice", "repo", "space slash/name", value)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, wantErr %v", err, tc.wantErr)
 			}
-			if fjoerr.KindOf(err) != tc.kind || fjoerr.ExitCodeOf(err) != tc.exit {
-				t.Errorf("error = %v, kind %q exit %d", err, fjoerr.KindOf(err), fjoerr.ExitCodeOf(err))
+			if created != tc.created {
+				t.Errorf("created = %v, want %v", created, tc.created)
 			}
-			if !strings.Contains(err.Error(), "server text") {
-				t.Errorf("error %q does not preserve the server text", err)
+			if err != nil && strings.Contains(err.Error(), value) {
+				t.Errorf("error contains the value: %v", err)
 			}
-			var apiErr *APIError
-			if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.status {
-				t.Errorf("APIError = %+v, want status %d", apiErr, tc.status)
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type trackedResponseBody struct {
+	io.Reader
+	closed   bool
+	closeErr error
+}
+
+func (b *trackedResponseBody) Close() error {
+	b.closed = true
+	return b.closeErr
+}
+
+func TestSetRepoSecretClosesResponseBody(t *testing.T) {
+	cases := []struct {
+		name     string
+		status   int
+		closeErr error
+		wantErr  bool
+	}{
+		{"created", http.StatusCreated, nil, false},
+		{"updated", http.StatusNoContent, nil, false},
+		{"unexpected", http.StatusOK, nil, true},
+		{"api error", http.StatusBadRequest, nil, true},
+		{"close error", http.StatusNoContent, errors.New("close failed"), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			body := &trackedResponseBody{Reader: strings.NewReader(""), closeErr: tc.closeErr}
+			transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: tc.status, Header: make(http.Header), Body: body, Request: r}, nil
+			})
+			c, err := New(Options{BaseURL: "http://forgejo.test/api/v1", Transport: transport, MaxRetries: -1})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = c.SetRepoSecret(context.Background(), "alice", "repo", "NAME", "test-value")
+			if (err != nil) != tc.wantErr {
+				t.Errorf("error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if tc.closeErr != nil && (err == nil || !strings.Contains(err.Error(), "close failed")) {
+				t.Errorf("close error = %v", err)
+			}
+			if !body.closed {
+				t.Error("response body was not closed")
 			}
 		})
 	}
