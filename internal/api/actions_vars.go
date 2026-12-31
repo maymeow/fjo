@@ -30,6 +30,10 @@ type setRepoSecretBody struct {
 	Data string `json:"data"`
 }
 
+type repoVariableBody struct {
+	Value string `json:"value"`
+}
+
 // ListRepoSecrets returns the metadata of a repository's Actions secrets, up
 // to limit (0 means all).
 func (c *Client) ListRepoSecrets(ctx context.Context, owner, repo string, limit int) ([]Secret, error) {
@@ -85,4 +89,19 @@ func (c *Client) GetRepoVariable(ctx context.Context, owner, repo, name string) 
 	var v ActionVariable
 	err := c.JSON(ctx, epGetRepoVariable.Method, epGetRepoVariable.Expand(owner, repo, name), nil, &v)
 	return &v, err
+}
+
+// CreateRepoVariable creates the named repository Actions variable.
+func (c *Client) CreateRepoVariable(ctx context.Context, owner, repo, name, value string) error {
+	return c.JSON(ctx, epCreateRepoVariable.Method, epCreateRepoVariable.Expand(owner, repo, name), repoVariableBody{Value: value}, nil)
+}
+
+// UpdateRepoVariable updates the value of the named repository Actions variable.
+func (c *Client) UpdateRepoVariable(ctx context.Context, owner, repo, name, value string) error {
+	return c.JSON(ctx, epUpdateRepoVariable.Method, epUpdateRepoVariable.Expand(owner, repo, name), repoVariableBody{Value: value}, nil)
+}
+
+// DeleteRepoVariable removes the named Actions variable from a repository.
+func (c *Client) DeleteRepoVariable(ctx context.Context, owner, repo, name string) error {
+	return c.JSON(ctx, epDeleteRepoVariable.Method, epDeleteRepoVariable.Expand(owner, repo, name), nil, nil)
 }

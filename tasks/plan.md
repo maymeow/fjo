@@ -44,12 +44,12 @@ The order is sequential because every slice shares `actions_vars.go`, `endpoints
 ### Variable slices
 
 - [x] Task 3: Add variable model, list, and get support.
-- [ ] Task 4: Add variable create, update, and delete support.
+- [x] Task 4: Add variable create, update, and delete support.
 
 ### Checkpoint: Module complete
 
-- [ ] Focused variable tests and all spec success criteria pass.
-- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
+- [x] Focused variable tests and all spec success criteria pass.
+- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
 - [ ] Human reviews the completed module before it is considered ready for the next module.
 
 Full task acceptance criteria and verification commands are in `tasks/todo.md`.

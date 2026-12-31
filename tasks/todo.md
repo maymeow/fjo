@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-actions-api.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 4 in progress
+Status: approved — Module review pending
 
 ## Task 1: Secret metadata, list, and delete
 
@@ -84,14 +84,14 @@ Status: approved — Task 4 in progress
 **Description:** Complete the API module with separate variable create/update methods and deletion, leaving the automatic 409 fallback to the later CLI module.
 
 **Acceptance criteria:**
-- [ ] POST, PUT, and DELETE endpoints and methods match the approved contract; create/update send only private `{"value": value}` bodies and never the optional rename field.
-- [ ] Tests prove exact methods/escaped paths/payloads, empty-success handling, deletion, and 400/403/404/409 errors; the 409 retains its `APIError.StatusCode` for the future fallback.
-- [ ] No automatic retry, CLI behavior, new dependency, exported options field, or shared error-mapping change is introduced.
+- [x] POST, PUT, and DELETE endpoints and methods match the approved contract; create/update send only private `{"value": value}` bodies and never the optional rename field.
+- [x] Tests prove exact methods/escaped paths/payloads, empty-success handling, deletion, and 400/403/404/409 errors; the 409 retains its `APIError.StatusCode` for the future fallback.
+- [x] No automatic retry, CLI behavior, new dependency, exported options field, or shared error-mapping change is introduced.
 
 **Verification:**
-- [ ] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*(Secret|Variable)'`.
-- [ ] Final checks pass: `make fmt`, `make test`, `make lint`, `make race`, and `make build`.
-- [ ] Inspect the final diff against every success criterion in `spec/SPEC-actions-api.md`; record any unrun check rather than claiming it passed.
+- [x] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*(Secret|Variable)'`.
+- [x] Final checks pass: `make fmt`, `make test`, `make lint`, `make race`, and `make build`.
+- [x] Inspect the final diff against every success criterion in `spec/SPEC-actions-api.md`; record any unrun check rather than claiming it passed.
 
 **Dependencies:** Task 3.
 
@@ -104,7 +104,7 @@ Status: approved — Task 4 in progress
 
 ## Checkpoint: Module complete
 
-- [ ] All four tasks and every spec success criterion are met with command evidence.
-- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [ ] `make check` and live Forgejo 15/17 integration remain explicitly assigned to `phase-close`, not claimed here.
+- [x] All four tasks and every spec success criterion are met with command evidence.
+- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [x] `make check` and live Forgejo 15/17 integration remain explicitly assigned to `phase-close`, not claimed here.
 - [ ] Human reviews the completed module before the next dependent module is implemented.

@@ -123,8 +123,11 @@ var (
 )
 
 var (
-	epListRepoVariables = endpoint(http.MethodGet, actionsRepoPath+"/variables")
-	epGetRepoVariable   = endpoint(http.MethodGet, actionsRepoPath+"/variables/{variablename}")
+	epListRepoVariables  = endpoint(http.MethodGet, actionsRepoPath+"/variables")
+	epGetRepoVariable    = endpoint(http.MethodGet, actionsRepoPath+"/variables/{variablename}")
+	epCreateRepoVariable = endpoint(http.MethodPost, actionsRepoPath+"/variables/{variablename}")
+	epUpdateRepoVariable = endpoint(http.MethodPut, actionsRepoPath+"/variables/{variablename}")
+	epDeleteRepoVariable = endpoint(http.MethodDelete, actionsRepoPath+"/variables/{variablename}")
 )
 
 var (

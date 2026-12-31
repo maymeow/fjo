@@ -293,7 +293,7 @@ func TestGetRepoVariableEscapesNameAndDecodes(t *testing.T) {
 	}
 }
 
-func TestRepoVariableReadErrorClassification(t *testing.T) {
+func TestRepoVariableErrorClassification(t *testing.T) {
 	operations := []struct {
 		name string
 		call func(*Client) error
@@ -306,6 +306,15 @@ func TestRepoVariableReadErrorClassification(t *testing.T) {
 			_, err := c.GetRepoVariable(context.Background(), "alice", "repo", "BAD")
 			return err
 		}},
+		{"create", func(c *Client) error {
+			return c.CreateRepoVariable(context.Background(), "alice", "repo", "BAD", "test-value")
+		}},
+		{"update", func(c *Client) error {
+			return c.UpdateRepoVariable(context.Background(), "alice", "repo", "BAD", "test-value")
+		}},
+		{"delete", func(c *Client) error {
+			return c.DeleteRepoVariable(context.Background(), "alice", "repo", "BAD")
+		}},
 	}
 	cases := []struct {
 		status int
@@ -315,16 +324,23 @@ func TestRepoVariableReadErrorClassification(t *testing.T) {
 		{http.StatusBadRequest, fjoerr.KindGeneral, fjoerr.ExitError},
 		{http.StatusForbidden, fjoerr.KindForbidden, fjoerr.ExitForbidden},
 		{http.StatusNotFound, fjoerr.KindNotFound, fjoerr.ExitNotFound},
+		{http.StatusConflict, fjoerr.KindConflict, fjoerr.ExitConflict},
 	}
 	for _, operation := range operations {
 		for _, tc := range cases {
 			t.Run(fmt.Sprintf("%s/%d", operation.name, tc.status), func(t *testing.T) {
+				requests := 0
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					requests++
 					w.WriteHeader(tc.status)
 					fmt.Fprint(w, `{"message":"server text"}`)
 				}))
 				defer srv.Close()
-				requireActionsVarsError(t, operation.call(newTestClient(t, srv, "/api/v1")), tc.status, tc.kind, tc.exit)
+				err := operation.call(newTestClient(t, srv, "/api/v1"))
+				requireActionsVarsError(t, err, tc.status, tc.kind, tc.exit)
+				if requests != 1 {
+					t.Errorf("requests = %d, want 1", requests)
+				}
 			})
 		}
 	}
@@ -344,5 +360,69 @@ func requireActionsVarsError(t *testing.T, err error, status int, kind fjoerr.Ki
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != status {
 		t.Errorf("APIError = %+v, want status %d", apiErr, status)
+	}
+}
+
+func TestRepoVariableWriteStatusAndPayload(t *testing.T) {
+	operations := []struct {
+		name   string
+		method string
+		call   func(*Client, string) error
+	}{
+		{"create", http.MethodPost, func(c *Client, name string) error {
+			return c.CreateRepoVariable(context.Background(), "alice", "repo", name, "test-value")
+		}},
+		{"update", http.MethodPut, func(c *Client, name string) error {
+			return c.UpdateRepoVariable(context.Background(), "alice", "repo", name, "test-value")
+		}},
+	}
+	for _, operation := range operations {
+		for _, status := range []int{http.StatusCreated, http.StatusNoContent} {
+			t.Run(fmt.Sprintf("%s/%d", operation.name, status), func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					wantPath := "/api/v1/repos/alice/repo/actions/variables/space%20slash%2Fname"
+					if r.Method != operation.method || r.URL.EscapedPath() != wantPath {
+						t.Errorf("request = %s %s, want %s %s", r.Method, r.URL.EscapedPath(), operation.method, wantPath)
+					}
+					if got := r.Header.Get("Content-Type"); got != "application/json" {
+						t.Errorf("Content-Type = %q", got)
+					}
+					body, err := io.ReadAll(r.Body)
+					if err != nil {
+						t.Error(err)
+					}
+					if string(body) != `{"value":"test-value"}` {
+						t.Errorf("body = %s", body)
+					}
+					w.WriteHeader(status)
+				}))
+				defer srv.Close()
+				if err := operation.call(newTestClient(t, srv, "/api/v1"), "space slash/name"); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}
+
+func TestDeleteRepoVariableEscapesName(t *testing.T) {
+	const wantPath = "/api/v1/repos/alice/repo/actions/variables/space%20slash%2Fname"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.EscapedPath() != wantPath {
+			t.Errorf("request = %s %s, want DELETE %s", r.Method, r.URL.EscapedPath(), wantPath)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		if len(body) != 0 {
+			t.Errorf("delete body = %s", body)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	if err := newTestClient(t, srv, "/api/v1").DeleteRepoVariable(context.Background(), "alice", "repo", "space slash/name"); err != nil {
+		t.Fatal(err)
 	}
 }
