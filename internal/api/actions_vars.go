@@ -18,6 +18,14 @@ type Secret struct {
 	CreatedAt *time.Time `json:"created_at"`
 }
 
+// ActionVariable is a repository Actions variable as returned by Forgejo.
+type ActionVariable struct {
+	Name    string `json:"name"`
+	Data    string `json:"data"`
+	OwnerID int64  `json:"owner_id"`
+	RepoID  int64  `json:"repo_id"`
+}
+
 type setRepoSecretBody struct {
 	Data string `json:"data"`
 }
@@ -64,4 +72,17 @@ func (c *Client) SetRepoSecret(ctx context.Context, owner, repo, name, value str
 // DeleteRepoSecret removes the named Actions secret from a repository.
 func (c *Client) DeleteRepoSecret(ctx context.Context, owner, repo, name string) error {
 	return c.JSON(ctx, epDeleteRepoSecret.Method, epDeleteRepoSecret.Expand(owner, repo, name), nil, nil)
+}
+
+// ListRepoVariables returns a repository's Actions variables, up to limit
+// (0 means all).
+func (c *Client) ListRepoVariables(ctx context.Context, owner, repo string, limit int) ([]ActionVariable, error) {
+	return List[ActionVariable](ctx, c, epListRepoVariables.Expand(owner, repo), nil, limit)
+}
+
+// GetRepoVariable returns the named repository Actions variable.
+func (c *Client) GetRepoVariable(ctx context.Context, owner, repo, name string) (*ActionVariable, error) {
+	var v ActionVariable
+	err := c.JSON(ctx, epGetRepoVariable.Method, epGetRepoVariable.Expand(owner, repo, name), nil, &v)
+	return &v, err
 }

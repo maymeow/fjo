@@ -232,3 +232,117 @@ func TestSetRepoSecretClosesResponseBody(t *testing.T) {
 		})
 	}
 }
+
+func TestListRepoVariablesPaginatesAndDecodes(t *testing.T) {
+	var limits []string
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/api/v1/repos/alice/repo/actions/variables" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.EscapedPath())
+		}
+		limits = append(limits, r.URL.Query().Get("limit"))
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("limit") == "1" {
+			fmt.Fprint(w, `[{"name":"ONE","data":"first","owner_id":42,"repo_id":7}]`)
+			return
+		}
+		if r.URL.Query().Get("page") == "2" {
+			fmt.Fprint(w, `[{"name":"TWO","data":"second","owner_id":42,"repo_id":7}]`)
+			return
+		}
+		w.Header().Set("Link", fmt.Sprintf(`<%s/api/v1/repos/alice/repo/actions/variables?page=2&limit=50>; rel="next"`, srv.URL))
+		fmt.Fprint(w, `[{"name":"ONE","data":"first","owner_id":42,"repo_id":7}]`)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv, "/api/v1")
+
+	variables, err := c.ListRepoVariables(context.Background(), "alice", "repo", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(variables) != 2 || variables[0].Name != "ONE" || variables[0].Data != "first" || variables[0].OwnerID != 42 || variables[0].RepoID != 7 || variables[1].Name != "TWO" {
+		t.Fatalf("variables = %+v", variables)
+	}
+	limited, err := c.ListRepoVariables(context.Background(), "alice", "repo", 1)
+	if err != nil || len(limited) != 1 {
+		t.Fatalf("limited variables = %+v, %v", limited, err)
+	}
+	if strings.Join(limits, ",") != "50,50,1" {
+		t.Errorf("limits = %v, want [50 50 1]", limits)
+	}
+}
+
+func TestGetRepoVariableEscapesNameAndDecodes(t *testing.T) {
+	const wantPath = "/api/v1/repos/alice/repo/actions/variables/space%20slash%2Fname"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.EscapedPath() != wantPath {
+			t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.EscapedPath(), wantPath)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"name":"NAME","data":"value","owner_id":42,"repo_id":7}`)
+	}))
+	defer srv.Close()
+
+	got, err := newTestClient(t, srv, "/api/v1").GetRepoVariable(context.Background(), "alice", "repo", "space slash/name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ActionVariable{Name: "NAME", Data: "value", OwnerID: 42, RepoID: 7}
+	if got == nil || *got != want {
+		t.Errorf("variable = %+v, want %+v", got, want)
+	}
+}
+
+func TestRepoVariableReadErrorClassification(t *testing.T) {
+	operations := []struct {
+		name string
+		call func(*Client) error
+	}{
+		{"list", func(c *Client) error {
+			_, err := c.ListRepoVariables(context.Background(), "alice", "repo", 0)
+			return err
+		}},
+		{"get", func(c *Client) error {
+			_, err := c.GetRepoVariable(context.Background(), "alice", "repo", "BAD")
+			return err
+		}},
+	}
+	cases := []struct {
+		status int
+		kind   fjoerr.Kind
+		exit   fjoerr.ExitCode
+	}{
+		{http.StatusBadRequest, fjoerr.KindGeneral, fjoerr.ExitError},
+		{http.StatusForbidden, fjoerr.KindForbidden, fjoerr.ExitForbidden},
+		{http.StatusNotFound, fjoerr.KindNotFound, fjoerr.ExitNotFound},
+	}
+	for _, operation := range operations {
+		for _, tc := range cases {
+			t.Run(fmt.Sprintf("%s/%d", operation.name, tc.status), func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(tc.status)
+					fmt.Fprint(w, `{"message":"server text"}`)
+				}))
+				defer srv.Close()
+				requireActionsVarsError(t, operation.call(newTestClient(t, srv, "/api/v1")), tc.status, tc.kind, tc.exit)
+			})
+		}
+	}
+}
+
+func requireActionsVarsError(t *testing.T, err error, status int, kind fjoerr.Kind, exit fjoerr.ExitCode) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if fjoerr.KindOf(err) != kind || fjoerr.ExitCodeOf(err) != exit {
+		t.Errorf("error = %v, kind %q exit %d", err, fjoerr.KindOf(err), fjoerr.ExitCodeOf(err))
+	}
+	if !strings.Contains(err.Error(), "server text") {
+		t.Errorf("error %q does not preserve the server text", err)
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != status {
+		t.Errorf("APIError = %+v, want status %d", apiErr, status)
+	}
+}

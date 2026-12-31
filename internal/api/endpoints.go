@@ -123,6 +123,11 @@ var (
 )
 
 var (
+	epListRepoVariables = endpoint(http.MethodGet, actionsRepoPath+"/variables")
+	epGetRepoVariable   = endpoint(http.MethodGet, actionsRepoPath+"/variables/{variablename}")
+)
+
+var (
 	epListRunJobs     = endpointSince(17, http.MethodGet, actionsRepoPath+"/runs/{run_id}/jobs")
 	epGetJob          = endpointSince(17, http.MethodGet, actionsRepoPath+"/jobs/{job_id}")
 	epJobLogs         = endpointSince(17, http.MethodGet, actionsRepoPath+"/jobs/{job_id}/logs")

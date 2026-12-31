@@ -43,7 +43,7 @@ The order is sequential because every slice shares `actions_vars.go`, `endpoints
 
 ### Variable slices
 
-- [ ] Task 3: Add variable model, list, and get support.
+- [x] Task 3: Add variable model, list, and get support.
 - [ ] Task 4: Add variable create, update, and delete support.
 
 ### Checkpoint: Module complete

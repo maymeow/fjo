@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-actions-api.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 3 in progress
+Status: approved — Task 4 in progress
 
 ## Task 1: Secret metadata, list, and delete
 
@@ -61,14 +61,14 @@ Status: approved — Task 3 in progress
 **Description:** Add the variable read slice while retaining Forgejo’s `data` field at the API layer; the CLI’s normalized `value` projection remains outside this module.
 
 **Acceptance criteria:**
-- [ ] `ActionVariable`, `ListRepoVariables`, and `GetRepoVariable` match the approved signatures; list/get endpoints are registered.
-- [ ] Tests prove pagination/limits, `name`/`data`/`owner_id`/`repo_id` decoding, escaped detail paths, and classified errors.
-- [ ] List uses `List[ActionVariable]`, detail uses `ep.Method`, and no CLI output or rename behavior is added.
+- [x] `ActionVariable`, `ListRepoVariables`, and `GetRepoVariable` match the approved signatures; list/get endpoints are registered.
+- [x] Tests prove pagination/limits, `name`/`data`/`owner_id`/`repo_id` decoding, escaped detail paths, and classified errors.
+- [x] List uses `List[ActionVariable]`, detail uses `ep.Method`, and no CLI output or rename behavior is added.
 
 **Verification:**
-- [ ] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Variable'`.
-- [ ] Tests pass after implementation: `go test ./internal/api -run 'Test.*Variable'`.
-- [ ] Regression checks pass: `make fmt`, `make test`, and `make build`.
+- [x] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Variable'`.
+- [x] Tests pass after implementation: `go test ./internal/api -run 'Test.*Variable'`.
+- [x] Regression checks pass: `make fmt`, `make test`, and `make build`.
 
 **Dependencies:** Tasks 1–2 (sequential shared-file order).
 
