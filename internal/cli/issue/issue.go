@@ -9,6 +9,7 @@ import (
 
 	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/config"
 	"github.com/maymeow/fjo/internal/fjoerr"
 	"github.com/maymeow/fjo/internal/reporef"
 	"github.com/spf13/cobra"
@@ -45,8 +46,25 @@ func resolve(ctx context.Context, f *app.Factory, repo, arg string) (reporef.Ref
 		// Unlike a clone URL, an issue URL identifies owner/repo unambiguously
 		// by the two segments before /issues/N. The preceding path is the
 		// instance base path, including for a host not yet in config.yaml.
-		ref, err := f.ParseRepo(u.Host + u.Path)
-		return ref, number, err
+		host, err := config.NormalizeHost(u.Scheme + "://" + u.Host + u.Path)
+		if err != nil {
+			return reporef.Ref{}, 0, fjoerr.Usage("invalid issue URL %q: %v", arg, err)
+		}
+		ref, err := f.ParseRepo(host)
+		if err != nil {
+			return reporef.Ref{}, 0, err
+		}
+		if u.Scheme == "http" {
+			cfg, err := f.Config()
+			if err != nil {
+				return reporef.Ref{}, 0, err
+			}
+			if h := cfg.Host(ref.Host); h == nil || !h.InsecureHTTP {
+				return reporef.Ref{}, 0, fjoerr.Usage("refusing to use plain HTTP for %s", ref.Host).
+					WithHint("use https, or run 'fjo auth login --hostname " + ref.Host + " --insecure-http' for a trusted development host")
+			}
+		}
+		return ref, number, nil
 	}
 	number, err := parseNumber(arg)
 	if err != nil {

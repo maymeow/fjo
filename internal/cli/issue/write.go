@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"slices"
@@ -239,10 +240,6 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		text, err := cmdutil.ReadBody(ctx, f, &body)
-		if err != nil {
-			return err
-		}
 		addIDs, err := c.ResolveLabelIDs(ctx, ref.Owner, ref.Name, addLabels)
 		if err != nil {
 			return err
@@ -265,9 +262,23 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 			return err
 		}
 		for _, name := range add {
-			if slices.Contains(remove, name) {
+			if slices.ContainsFunc(remove, func(other string) bool { return strings.EqualFold(name, other) }) {
 				return fjoerr.Usage("cannot add and remove the same assignee")
 			}
+		}
+		if err := validateIssueAssignees(ctx, c, ref.Owner, ref.Name, current.Assignees, add, remove); err != nil {
+			return err
+		}
+		var milestoneID int64
+		if fl.Changed("milestone") {
+			milestoneID, err = cmdutil.ResolveMilestoneID(ctx, c, ref, milestone)
+			if err != nil {
+				return err
+			}
+		}
+		text, err := cmdutil.ReadBody(ctx, f, &body)
+		if err != nil {
+			return err
 		}
 		opt := api.EditIssueOptions{}
 		if fl.Changed("title") {
@@ -281,21 +292,17 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 			opt.Milestone = &zero
 		}
 		if fl.Changed("milestone") {
-			id, err := cmdutil.ResolveMilestoneID(ctx, c, ref, milestone)
-			if err != nil {
-				return err
-			}
-			opt.Milestone = &id
+			opt.Milestone = &milestoneID
 		}
 		if len(add)+len(remove) > 0 {
 			users := []string{}
 			for _, u := range current.Assignees {
-				if !slices.Contains(remove, u.Login) {
+				if !slices.ContainsFunc(remove, func(name string) bool { return strings.EqualFold(name, u.Login) }) {
 					users = append(users, u.Login)
 				}
 			}
 			for _, u := range add {
-				if !slices.Contains(users, u) {
+				if !slices.ContainsFunc(users, func(name string) bool { return strings.EqualFold(name, u) }) {
 					users = append(users, u)
 				}
 			}
@@ -330,4 +337,31 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 	fl.StringVarP(&milestone, "milestone", "m", "", "Set milestone by title or ID")
 	fl.BoolVar(&removeMilestone, "remove-milestone", false, "Clear the milestone")
 	return cmd
+}
+
+func validateIssueAssignees(ctx context.Context, c *api.Client, owner, repo string, current []api.User, groups ...[]string) error {
+	var candidates []string
+	for _, group := range groups {
+		for _, name := range group {
+			if !slices.ContainsFunc(current, func(u api.User) bool { return strings.EqualFold(u.Login, name) }) {
+				candidates = append(candidates, name)
+			}
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	assignable, err := c.ListRepoAssignees(ctx, owner, repo, 0)
+	if fjoerr.KindOf(err) == fjoerr.KindForbidden {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, name := range candidates {
+		if !slices.ContainsFunc(assignable, func(u api.User) bool { return strings.EqualFold(u.Login, name) }) {
+			return fjoerr.New(fjoerr.KindNotFound, "assignee %q cannot be assigned in %s/%s", name, owner, repo)
+		}
+	}
+	return nil
 }

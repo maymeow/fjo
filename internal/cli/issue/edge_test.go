@@ -1,6 +1,7 @@
 package issue_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/maymeow/fjo/internal/config"
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
@@ -197,5 +199,176 @@ func TestEditMissingIssueSkipsBodyRead(t *testing.T) {
 	}
 	if len(h.reqs) != 1 || h.methods[0] != "GET" {
 		t.Fatalf("want a single GET before failing, got %v %v", h.methods, h.reqs)
+	}
+}
+
+func TestHTTPIssueURLRequiresInsecureHost(t *testing.T) {
+	h := newHarness(t, issueHandler)
+	r := h.run(nil, false, "", "issue", "view", "http://"+h.host()+"/org/project/issues/42", "--json", "number")
+	if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, "--insecure-http") {
+		t.Fatalf("exit %d, want usage with insecure HTTP hint; stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+	if len(h.reqs) != 0 {
+		t.Fatalf("plain HTTP URL without opt-in caused requests: %v", h.reqs)
+	}
+}
+
+func TestHTTPIssueURLAllowsConfiguredInsecureHost(t *testing.T) {
+	h := newHarness(t, issueHandler)
+	cfg := config.New()
+	cfg.Hosts[h.host()] = &config.Host{APIURL: h.srv.URL + "/api/v1", InsecureHTTP: true}
+	dir := t.TempDir()
+	if err := config.Save(filepath.Join(dir, config.FileName), cfg); err != nil {
+		t.Fatal(err)
+	}
+	r := h.run(map[string]string{"FJO_CONFIG_DIR": dir}, false, "", "issue", "view", "http://"+h.host()+"/org/project/issues/42", "--json", "number")
+	if r.code != 0 || r.stdout != "{\"number\":42}\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestHTTPIssueURLDefaultPortUsesConfiguredHost(t *testing.T) {
+	h := newHarness(t, issueHandler)
+	cfg := config.New()
+	cfg.Hosts["127.0.0.1"] = &config.Host{APIURL: h.srv.URL + "/api/v1", InsecureHTTP: true}
+	dir := t.TempDir()
+	if err := config.Save(filepath.Join(dir, config.FileName), cfg); err != nil {
+		t.Fatal(err)
+	}
+	r := h.run(map[string]string{"FJO_CONFIG_DIR": dir}, false, "", "issue", "view", "http://127.0.0.1:80/org/project/issues/42", "--json", "number")
+	if r.code != 0 || r.stdout != "{\"number\":42}\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestEditAssigneeValidationUsesRepoAssignees(t *testing.T) {
+	h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/users/") {
+			w.WriteHeader(http.StatusForbidden)
+			io.WriteString(w, `{"message":"forbidden"}`)
+			return
+		}
+		issueHandler(w, r)
+	})
+	r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--add-assignee", "bob", "--remove-assignee", "alice")
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	for _, u := range h.reqs {
+		if strings.HasPrefix(u.Path, "/api/v1/users/") {
+			t.Fatalf("used global user lookup: %s", u.Path)
+		}
+	}
+}
+
+func TestEditAssigneeValidationPermissionFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		args           []string
+		wantRepoLookup bool
+	}{
+		{"new assignee", []string{"--add-assignee", "bob"}, true},
+		{"current assignee", []string{"--remove-assignee", "alice"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/v1/repos/org/project/assignees" || strings.HasPrefix(r.URL.Path, "/api/v1/users/") {
+					w.WriteHeader(http.StatusForbidden)
+					io.WriteString(w, `{"message":"forbidden"}`)
+					return
+				}
+				issueHandler(w, r)
+			})
+			args := []string{"issue", "edit", "42", "-R", "org/project", "--body", "Updated"}
+			args = append(args, tc.args...)
+			r := h.run(nil, false, "", args...)
+			if r.code != 0 {
+				t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+			}
+			repoLookup, patch := false, false
+			for i, u := range h.reqs {
+				repoLookup = repoLookup || u.Path == "/api/v1/repos/org/project/assignees"
+				patch = patch || h.methods[i] == http.MethodPatch
+			}
+			if repoLookup != tc.wantRepoLookup || !patch {
+				t.Fatalf("repo lookup %v, want %v; patch %v; requests %v", repoLookup, tc.wantRepoLookup, patch, h.reqs)
+			}
+		})
+	}
+}
+
+func TestEditAssigneeLoginCaseInsensitive(t *testing.T) {
+	patchAssignees := func(t *testing.T, h *harness) []string {
+		t.Helper()
+		for i, method := range h.methods {
+			if method != http.MethodPatch {
+				continue
+			}
+			var payload struct {
+				Assignees []string `json:"assignees"`
+			}
+			if err := json.Unmarshal([]byte(h.bodies[i]), &payload); err != nil {
+				t.Fatal(err)
+			}
+			return payload.Assignees
+		}
+		t.Fatal("missing issue PATCH")
+		return nil
+	}
+
+	t.Run("remove", func(t *testing.T) {
+		h := newHarness(t, issueHandler)
+		r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--remove-assignee", "Alice")
+		if r.code != 0 {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+		if assignees := patchAssignees(t, h); len(assignees) != 0 {
+			t.Fatalf("assignees after removing Alice: %v", assignees)
+		}
+	})
+
+	t.Run("add remove conflict", func(t *testing.T) {
+		h := newHarness(t, issueHandler)
+		r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--add-assignee", "Alice", "--remove-assignee", "alice")
+		if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, "cannot add and remove the same assignee") {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+	})
+
+	t.Run("duplicate add", func(t *testing.T) {
+		h := newHarness(t, issueHandler)
+		r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--add-assignee", "Bob", "--add-assignee", "bob")
+		if r.code != 0 {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+		assignees := patchAssignees(t, h)
+		if len(assignees) != 2 || !strings.EqualFold(assignees[1], "bob") {
+			t.Fatalf("assignees after duplicate add: %v", assignees)
+		}
+	})
+}
+
+func TestEditInvalidMetadataSkipsBodyRead(t *testing.T) {
+	for _, args := range [][]string{
+		{"--add-label", "missing"},
+		{"--remove-label", "missing"},
+		{"--milestone", "missing"},
+		{"--add-assignee", "missing"},
+		{"--remove-assignee", "missing"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			h := newHarness(t, issueHandler)
+			cmdArgs := []string{"issue", "edit", "42", "-R", "org/project", "--body-file", filepath.Join(t.TempDir(), "missing.txt")}
+			cmdArgs = append(cmdArgs, args...)
+			r := h.run(nil, false, "", cmdArgs...)
+			if r.code != fjoerr.ExitNotFound {
+				t.Fatalf("exit %d, want metadata not found; stderr %q", r.code, r.stderr)
+			}
+			for _, method := range h.methods {
+				if method != http.MethodGet {
+					t.Fatalf("mutated on invalid metadata: %v", h.methods)
+				}
+			}
+		})
 	}
 }
