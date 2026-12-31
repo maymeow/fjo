@@ -1,0 +1,2 @@
+- `fjo issue edit` validates labels, milestones and assignees before reading the body or opening an editor, so invalid metadata cannot discard entered text.
+- Plain HTTP issue URLs now require a host configured with `insecure_http: true`; otherwise fjo rejects the URL with a hint instead of silently using HTTPS.

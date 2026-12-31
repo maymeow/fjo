@@ -239,10 +239,6 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		text, err := cmdutil.ReadBody(ctx, f, &body)
-		if err != nil {
-			return err
-		}
 		addIDs, err := c.ResolveLabelIDs(ctx, ref.Owner, ref.Name, addLabels)
 		if err != nil {
 			return err
@@ -269,6 +265,24 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 				return fjoerr.Usage("cannot add and remove the same assignee")
 			}
 		}
+		for _, names := range [][]string{add, remove} {
+			for _, name := range names {
+				if _, err := c.GetUser(ctx, name); err != nil {
+					return err
+				}
+			}
+		}
+		var milestoneID int64
+		if fl.Changed("milestone") {
+			milestoneID, err = cmdutil.ResolveMilestoneID(ctx, c, ref, milestone)
+			if err != nil {
+				return err
+			}
+		}
+		text, err := cmdutil.ReadBody(ctx, f, &body)
+		if err != nil {
+			return err
+		}
 		opt := api.EditIssueOptions{}
 		if fl.Changed("title") {
 			opt.Title = &title
@@ -281,11 +295,7 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 			opt.Milestone = &zero
 		}
 		if fl.Changed("milestone") {
-			id, err := cmdutil.ResolveMilestoneID(ctx, c, ref, milestone)
-			if err != nil {
-				return err
-			}
-			opt.Milestone = &id
+			opt.Milestone = &milestoneID
 		}
 		if len(add)+len(remove) > 0 {
 			users := []string{}

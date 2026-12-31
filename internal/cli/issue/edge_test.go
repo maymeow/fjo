@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/maymeow/fjo/internal/config"
 	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
@@ -197,5 +198,69 @@ func TestEditMissingIssueSkipsBodyRead(t *testing.T) {
 	}
 	if len(h.reqs) != 1 || h.methods[0] != "GET" {
 		t.Fatalf("want a single GET before failing, got %v %v", h.methods, h.reqs)
+	}
+}
+
+func TestHTTPIssueURLRequiresInsecureHost(t *testing.T) {
+	h := newHarness(t, issueHandler)
+	r := h.run(nil, false, "", "issue", "view", "http://"+h.host()+"/org/project/issues/42", "--json", "number")
+	if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, "--insecure-http") {
+		t.Fatalf("exit %d, want usage with insecure HTTP hint; stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+	if len(h.reqs) != 0 {
+		t.Fatalf("plain HTTP URL without opt-in caused requests: %v", h.reqs)
+	}
+}
+
+func TestHTTPIssueURLAllowsConfiguredInsecureHost(t *testing.T) {
+	h := newHarness(t, issueHandler)
+	cfg := config.New()
+	cfg.Hosts[h.host()] = &config.Host{APIURL: h.srv.URL + "/api/v1", InsecureHTTP: true}
+	dir := t.TempDir()
+	if err := config.Save(filepath.Join(dir, config.FileName), cfg); err != nil {
+		t.Fatal(err)
+	}
+	r := h.run(map[string]string{"FJO_CONFIG_DIR": dir}, false, "", "issue", "view", "http://"+h.host()+"/org/project/issues/42", "--json", "number")
+	if r.code != 0 || r.stdout != "{\"number\":42}\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestHTTPIssueURLDefaultPortUsesConfiguredHost(t *testing.T) {
+	h := newHarness(t, issueHandler)
+	cfg := config.New()
+	cfg.Hosts["127.0.0.1"] = &config.Host{APIURL: h.srv.URL + "/api/v1", InsecureHTTP: true}
+	dir := t.TempDir()
+	if err := config.Save(filepath.Join(dir, config.FileName), cfg); err != nil {
+		t.Fatal(err)
+	}
+	r := h.run(map[string]string{"FJO_CONFIG_DIR": dir}, false, "", "issue", "view", "http://127.0.0.1:80/org/project/issues/42", "--json", "number")
+	if r.code != 0 || r.stdout != "{\"number\":42}\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+	}
+}
+
+func TestEditInvalidMetadataSkipsBodyRead(t *testing.T) {
+	for _, args := range [][]string{
+		{"--add-label", "missing"},
+		{"--remove-label", "missing"},
+		{"--milestone", "missing"},
+		{"--add-assignee", "missing"},
+		{"--remove-assignee", "missing"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			h := newHarness(t, issueHandler)
+			cmdArgs := []string{"issue", "edit", "42", "-R", "org/project", "--body-file", filepath.Join(t.TempDir(), "missing.txt")}
+			cmdArgs = append(cmdArgs, args...)
+			r := h.run(nil, false, "", cmdArgs...)
+			if r.code != fjoerr.ExitNotFound {
+				t.Fatalf("exit %d, want metadata not found; stderr %q", r.code, r.stderr)
+			}
+			for _, method := range h.methods {
+				if method != http.MethodGet {
+					t.Fatalf("mutated on invalid metadata: %v", h.methods)
+				}
+			}
+		})
 	}
 }

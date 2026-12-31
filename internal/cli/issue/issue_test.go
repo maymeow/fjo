@@ -56,6 +56,10 @@ func issueHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case "/api/v1/user":
 		io.WriteString(w, `{"login":"me","id":5}`)
+	case "/api/v1/users/alice":
+		io.WriteString(w, `{"login":"alice"}`)
+	case "/api/v1/users/bob":
+		io.WriteString(w, `{"login":"bob"}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 		io.WriteString(w, `{"message":"not found"}`)
