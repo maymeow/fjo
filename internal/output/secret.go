@@ -12,6 +12,9 @@ type Secret struct {
 	CreatedAt *time.Time `json:"createdAt"`
 }
 
+// SecretFields lists the selectable fields for `secret list --json`.
+var SecretFields = []string{"createdAt", "name"}
+
 // NewSecret converts Forgejo metadata into its stable JSON schema.
 func NewSecret(s api.Secret) Secret {
 	return Secret{Name: s.Name, CreatedAt: s.CreatedAt}

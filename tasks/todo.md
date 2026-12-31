@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 2 in progress
+Status: approved — Task 3 in progress
 
 ## Task 1: Metadata projection and command group
 
@@ -34,14 +34,14 @@ Status: approved — Task 2 in progress
 **Description:** Publish the two-field JSON contract and its catalog before list wiring so every intermediate state passes the catalog guards. Command usage documentation arrives with list in Task 3.
 
 **Acceptance criteria:**
-- [ ] `SecretFields` contains exactly `createdAt` and `name`, with tests rejecting any value-bearing field.
-- [ ] The field catalog is registered in `documentedJSONFieldCatalogs()` and `docs/commands.md` contains the matching `<!-- json-fields:SecretFields -->` entry.
-- [ ] `TestJSONFieldsDocumented` and `TestJSONFieldsCatalogTableComplete` pass without implementing list yet.
+- [x] `SecretFields` contains exactly `createdAt` and `name`, with tests rejecting any value-bearing field.
+- [x] The field catalog is registered in `documentedJSONFieldCatalogs()` and `docs/commands.md` contains the matching `<!-- json-fields:SecretFields -->` entry.
+- [x] `TestJSONFieldsDocumented` and `TestJSONFieldsCatalogTableComplete` pass without implementing list yet.
 
 **Verification:**
-- [ ] Add the field/catalog tests first and confirm they fail before implementation: `go test ./internal/output -run 'Test(SecretFields|JSONFields)'`.
-- [ ] Tests pass after implementation: `go test ./internal/output`.
-- [ ] Regression checks pass: `make fmt` and `make test`.
+- [x] Add the field/catalog tests first and confirm they fail before implementation: `go test ./internal/output -run 'Test(SecretFields|JSONFields)'`.
+- [x] Tests pass after implementation: `go test ./internal/output`.
+- [x] Regression checks pass: `make fmt` and `make test`.
 
 **Dependencies:** Task 1.
 

@@ -400,6 +400,11 @@ uses the fields of `org members`, `repos list` those of `repo list`.
 JSON fields for teams: `databaseId`, `name`, `description`, `permission`,
 `includesAllRepositories`, `canCreateOrgRepo`, `units`.
 
+## fjo secret
+
+<!-- json-fields:SecretFields -->
+JSON fields for repository Actions secrets: `createdAt`, `name`.
+
 ## fjo ssh-key
 
 Work with the SSH keys of the authenticated user. All commands target the host

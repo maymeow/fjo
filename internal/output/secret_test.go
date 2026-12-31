@@ -2,6 +2,7 @@ package output
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,5 +34,11 @@ func TestSecretProjection(t *testing.T) {
 		if _, ok := fields[forbidden]; ok {
 			t.Errorf("forbidden field %q in %s", forbidden, encoded)
 		}
+	}
+}
+
+func TestSecretFields(t *testing.T) {
+	if got := strings.Join(SecretFields, ","); got != "createdAt,name" {
+		t.Errorf("SecretFields = %q, want createdAt,name", got)
 	}
 }

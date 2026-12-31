@@ -37,7 +37,7 @@ The order is sequential because the command group, documentation, and test harne
 ### Foundation and list
 
 - [x] Task 1: Add the metadata projection and secret command group.
-- [ ] Task 2: Publish SecretFields and its documentation catalog.
+- [x] Task 2: Publish SecretFields and its documentation catalog.
 - [ ] Task 3: Implement `secret list` end to end.
 
 ### Checkpoint: List contract
