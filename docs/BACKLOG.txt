@@ -1578,3 +1578,28 @@ Proposal / options:
 - Or accept the gap and keep manual verification for CLI-package catalogues.
 Decision:
 -
+
+### B-76 — Cross-origin redirects can resend request bodies
+Type:     question
+Status:   open
+Added:    2026-12-31
+Phase:    Phase 6e / shared HTTP client
+
+Context:
+- `checkRedirect` refuses TLS downgrades and chains of 10 or more requests,
+  but permits cross-origin redirects. For 307/308 responses Go preserves the
+  method and can resend the request body; `authTransport` strips the
+  Authorization header but does not remove that body.
+- `SetRepoSecret` sends secret values in request bodies, so a cross-origin
+  307/308 redirect can disclose a value to the redirect target. This shared
+  client behavior predates Phase 6e; changing it is outside the approved
+  actions-api specification.
+Proposal / options:
+- Refuse cross-origin 307/308 redirects for requests with bodies (or all
+  cross-origin redirects) in a separately specified shared-client change,
+  with regression tests and security review.
+- Accept and document the risk for same-origin HTTPS Forgejo deployments;
+  this is not recommended where an open redirect is possible.
+Decision:
+- Open: human decision required before changing `internal/api` redirect
+  handling.

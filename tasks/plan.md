@@ -76,4 +76,5 @@ A task is checked only when its acceptance criteria are met, its new tests fail 
 
 ## Open Questions
 
-None. Implementation starts only after the human approves this plan and `tasks/todo.md`.
+- Human review of the completed module is pending.
+- B-76 in `docs/BACKLOG.txt` is open: cross-origin 307/308 redirects can resend request bodies. Shared redirect behavior was not changed under this spec and requires a separate human security decision.

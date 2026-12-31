@@ -85,6 +85,10 @@ func TestRepoSecretErrorClassification(t *testing.T) {
 		name string
 		call func(*Client) error
 	}{
+		{"list", func(c *Client) error {
+			_, err := c.ListRepoSecrets(context.Background(), "alice", "repo", 0)
+			return err
+		}},
 		{"delete", func(c *Client) error {
 			return c.DeleteRepoSecret(context.Background(), "alice", "repo", "BAD")
 		}},
@@ -102,6 +106,8 @@ func TestRepoSecretErrorClassification(t *testing.T) {
 		{"bad name", http.StatusBadRequest, fjoerr.KindGeneral, fjoerr.ExitError},
 		{"forbidden", http.StatusForbidden, fjoerr.KindForbidden, fjoerr.ExitForbidden},
 		{"missing", http.StatusNotFound, fjoerr.KindNotFound, fjoerr.ExitNotFound},
+		{"conflict", http.StatusConflict, fjoerr.KindConflict, fjoerr.ExitConflict},
+		{"invalid", http.StatusUnprocessableEntity, fjoerr.KindConflict, fjoerr.ExitConflict},
 	}
 	for _, operation := range operations {
 		for _, tc := range cases {
@@ -186,8 +192,19 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 type trackedResponseBody struct {
 	io.Reader
-	closed   bool
-	closeErr error
+	closed    bool
+	closeErr  error
+	readErr   error
+	bytesRead int
+}
+
+func (b *trackedResponseBody) Read(p []byte) (int, error) {
+	if b.readErr != nil {
+		return 0, b.readErr
+	}
+	n, err := b.Reader.Read(p)
+	b.bytesRead += n
+	return n, err
 }
 
 func (b *trackedResponseBody) Close() error {
@@ -199,18 +216,20 @@ func TestSetRepoSecretClosesResponseBody(t *testing.T) {
 	cases := []struct {
 		name     string
 		status   int
+		readErr  error
 		closeErr error
 		wantErr  bool
 	}{
-		{"created", http.StatusCreated, nil, false},
-		{"updated", http.StatusNoContent, nil, false},
-		{"unexpected", http.StatusOK, nil, true},
-		{"api error", http.StatusBadRequest, nil, true},
-		{"close error", http.StatusNoContent, errors.New("close failed"), true},
+		{"created", http.StatusCreated, nil, nil, false},
+		{"updated", http.StatusNoContent, nil, nil, false},
+		{"unexpected", http.StatusOK, nil, nil, true},
+		{"api error", http.StatusBadRequest, nil, nil, true},
+		{"read error", http.StatusNoContent, errors.New("read failed"), nil, true},
+		{"close error", http.StatusNoContent, nil, errors.New("close failed"), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			body := &trackedResponseBody{Reader: strings.NewReader(""), closeErr: tc.closeErr}
+			body := &trackedResponseBody{Reader: strings.NewReader(""), readErr: tc.readErr, closeErr: tc.closeErr}
 			transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: tc.status, Header: make(http.Header), Body: body, Request: r}, nil
 			})
@@ -223,6 +242,9 @@ func TestSetRepoSecretClosesResponseBody(t *testing.T) {
 			if (err != nil) != tc.wantErr {
 				t.Errorf("error = %v, wantErr %v", err, tc.wantErr)
 			}
+			if tc.readErr != nil && (err == nil || fjoerr.KindOf(err) != fjoerr.KindUnavailable || !strings.Contains(err.Error(), "read failed")) {
+				t.Errorf("read error = %v", err)
+			}
 			if tc.closeErr != nil && (err == nil || !strings.Contains(err.Error(), "close failed")) {
 				t.Errorf("close error = %v", err)
 			}
@@ -230,6 +252,28 @@ func TestSetRepoSecretClosesResponseBody(t *testing.T) {
 				t.Error("response body was not closed")
 			}
 		})
+	}
+}
+
+func TestSetRepoSecretBoundsResponseDrain(t *testing.T) {
+	body := &trackedResponseBody{Reader: strings.NewReader(strings.Repeat("x", maxErrorBody+1))}
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusCreated, Header: make(http.Header), Body: body, Request: r}, nil
+	})
+	c, err := New(Options{BaseURL: "http://forgejo.test/api/v1", Transport: transport, MaxRetries: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := c.SetRepoSecret(context.Background(), "alice", "repo", "NAME", "test-value")
+	if err != nil || !created {
+		t.Fatalf("created = %v, error = %v", created, err)
+	}
+	if body.bytesRead != maxErrorBody {
+		t.Errorf("read %d bytes, want %d", body.bytesRead, maxErrorBody)
+	}
+	if !body.closed {
+		t.Error("response body was not closed")
 	}
 }
 
@@ -325,6 +369,7 @@ func TestRepoVariableErrorClassification(t *testing.T) {
 		{http.StatusForbidden, fjoerr.KindForbidden, fjoerr.ExitForbidden},
 		{http.StatusNotFound, fjoerr.KindNotFound, fjoerr.ExitNotFound},
 		{http.StatusConflict, fjoerr.KindConflict, fjoerr.ExitConflict},
+		{http.StatusUnprocessableEntity, fjoerr.KindConflict, fjoerr.ExitConflict},
 	}
 	for _, operation := range operations {
 		for _, tc := range cases {

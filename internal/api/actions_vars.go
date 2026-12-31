@@ -42,6 +42,7 @@ func (c *Client) ListRepoSecrets(ctx context.Context, owner, repo string, limit 
 
 // SetRepoSecret creates or updates a repository Actions secret. Created
 // reports whether Forgejo answered 201 (created) rather than 204 (updated).
+// The created result is valid only when err is nil.
 func (c *Client) SetRepoSecret(ctx context.Context, owner, repo, name, value string) (created bool, err error) {
 	payload, err := json.Marshal(setRepoSecretBody{Data: value})
 	if err != nil {
@@ -60,7 +61,7 @@ func (c *Client) SetRepoSecret(ctx context.Context, owner, repo, name, value str
 		return false, err
 	}
 	defer func() { err = fjoerr.JoinCleanup(err, resp.Body.Close()) }()
-	if _, copyErr := io.Copy(io.Discard, resp.Body); copyErr != nil {
+	if _, copyErr := io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBody)); copyErr != nil {
 		return false, fjoerr.Wrap(fjoerr.KindUnavailable, copyErr, "reading response from %s %s", req.Method, SanitizeURL(req.URL))
 	}
 	switch resp.StatusCode {
