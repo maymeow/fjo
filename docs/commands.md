@@ -411,6 +411,7 @@ visible answers exit 12.
 |---|---|
 | `secret list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
 | `secret set <name>` | `--body-file <path>` (`-` reads stdin; omitted reads non-TTY stdin or opens a hidden TTY prompt); no value-carrying or JSON flags |
+| `secret delete <name>` | `-y/--yes` skips confirmation; otherwise prompts on a TTY and refuses without a terminal (exit 10); no JSON flags |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show only the
 secret name and creation time, never a value. Empty lists print a diagnostic to
@@ -424,8 +425,11 @@ usage exit 10. The value is sent only in the request body and is registered
 with the redactor before the request; it never appears in argv, the
 environment, URLs, action output, errors, or `--debug`. HTTP 201 reports
 `Created secret <name>` and HTTP 204 reports `Updated secret <name>` on a
-terminal. Server-side name errors preserve the server text: HTTP 400 exits 1,
-403 exits 11, 404 exits 12, and 409/422 exit 13.
+terminal. `delete` confirms the name and repository before sending one DELETE;
+declining or a non-TTY refusal sends no request, and `Deleted secret <name>` is
+reported only after success. For both mutation commands, server-side name
+errors preserve the server text: HTTP 400 exits 1, 403 exits 11, 404 exits 12,
+and 409/422 exit 13.
 
 ## fjo ssh-key
 

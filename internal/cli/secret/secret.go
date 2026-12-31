@@ -29,5 +29,6 @@ changing secrets requires admin permission on the repository.`,
 	}
 	cmd.AddCommand(newListCmd(f))
 	cmd.AddCommand(newSetCmd(f))
+	cmd.AddCommand(newDeleteCmd(f))
 	return cmd
 }

@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 4 complete; Task 5 in progress
+Status: approved — Tasks 1–5 complete; Task 6 in progress
 
 ## Task 1: Metadata projection and command group
 
@@ -112,14 +112,14 @@ Status: approved — Task 4 complete; Task 5 in progress
 **Description:** Deliver confirmed deletion with no request on refusal and no success report before the server succeeds.
 
 **Acceptance criteria:**
-- [ ] `secret delete <name>` implements `-R` and `-y/--yes`, validates the name, and calls `ConfirmAction` before `DeleteRepoSecret`.
-- [ ] Declining and non-TTY refusal send zero requests; success uses the escaped path and reports only after HTTP 204, with API errors preserving text and exit codes.
-- [ ] `docs/commands.md` documents confirmation and errors, and output remains sanitized.
+- [x] `secret delete <name>` implements `-R` and `-y/--yes`, validates the name, and calls `ConfirmAction` before `DeleteRepoSecret`.
+- [x] Declining and non-TTY refusal send zero requests; success uses the escaped path and reports only after HTTP 204, with API errors preserving text and exit codes.
+- [x] `docs/commands.md` documents confirmation and errors, and output remains sanitized.
 
 **Verification:**
-- [ ] Write delete tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretDelete'`.
-- [ ] Tests pass after implementation: `go test ./internal/cli/secret`.
-- [ ] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [x] Write delete tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretDelete'` failed with the unregistered command.
+- [x] Tests pass after implementation: `go test ./internal/cli/secret -run 'TestSecretDelete'` and `go test ./internal/cli/secret ./internal/output`.
+- [x] Regression checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; `./bin/fjo secret delete --help` shows `-R` and `-y/--yes` only.
 
 **Dependencies:** Task 4 (shared mutation test scenarios).
 
