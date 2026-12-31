@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Module id: `secrets`
-Status: approved
+Status: approved — short-value delta spec and plan approved; Delta 1 in progress
 Task list: `tasks/todo.md`
 
 The completed `actions-api` plan remains in Git history; it has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -84,3 +84,33 @@ A task is checked only when its acceptance criteria are met, new behavior tests 
 ## Open Questions
 
 None. Implementation starts only after the human approves this plan and `tasks/todo.md`.
+
+## Approved Delta: Short-value redaction
+
+Source spec: `spec/SPEC-secrets-short-values.md` (approved in `eab97f7`)
+Status: spec and plan approved — Delta 1 in progress
+
+The confirmed three-byte server-echo leak is closed by rejecting values shorter than four bytes in `secret set`, immediately after the existing single `ReadSecret` call and before repository resolution. Shared `internal/logging` and `internal/cli/cmdutil` code remains unchanged. This delta must finish before the original Task 6 final verification and module approval; it does not start `variables`, B-76, or `phase-close` work.
+
+### Delta task list
+
+- [ ] Delta 1: Add short-value and byte-boundary tests first, then confirm the short-value cases fail on the current implementation.
+- [ ] Delta 2: Add the four-byte minimum guard in `secret set` and update the parent spec, command docs, and both changelog fragments.
+- [ ] Delta 3: Run the new guard mutation plus the original Task 6 mutation probes, restore every mutation, run all final checks, close the delta records, and obtain human module review.
+
+### Delta dependency and verification
+
+```text
+Delta 1: boundary tests (RED)
+  → Delta 2: minimal guard + contract documentation (GREEN)
+  → Delta 3: mutation restoration + final checks + human review
+  → original Task 6/module checkpoint
+```
+
+Delta 1 touches only `internal/cli/secret/set_test.go`. Delta 2 touches `internal/cli/secret/set.go`, `spec/SPEC-secrets.md`, `docs/commands.md`, `changelog/6e-secrets.added.md`, and `changelog/dev/6e-secrets.md`. Delta 3 touches only the delta/parent task records and the delta status line after evidence is complete.
+
+Required evidence includes one-, two-, and three-byte rejection through file/stdin/prompt with exact exit 10 message, zero requests, and no echo; four-byte and multibyte byte-length boundaries; all pre-existing secret tests; the new guard mutation; the original created/updated and deliberate projection-leak mutations; `scripts/changelog-assemble.sh --check`; focused tests; and `make fmt`, `make test`, `make lint`, `make race`, and `make build`. `make check` and live Forgejo integration remain deferred.
+
+### Delta open questions
+
+None after spec approval. Implementation starts only after the human approves this delta plan and its task list; approval of the original secrets plan is not being requested again.

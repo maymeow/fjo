@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Tasks 1–5 complete; Task 6 in progress
+Status: approved — Tasks 1–5 complete; Task 6 paused; short-value delta plan approved, Delta 1 in progress
 
 ## Task 1: Metadata projection and command group
 
@@ -163,3 +163,63 @@ Status: approved — Tasks 1–5 complete; Task 6 in progress
 - [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
 - [ ] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
 - [ ] Human reviews the completed module before the next dependent module is implemented.
+
+## Delta Task 1: Short-value boundary tests
+
+Source spec: `spec/SPEC-secrets-short-values.md` (approved in `eab97f7`)
+Status: approved — in progress
+
+**Description:** Add test-first coverage for the confirmed short-value leak and the exact byte boundary before changing `secret set`.
+
+**Acceptance criteria:**
+- [ ] One-, two-, and three-byte values are asserted to fail with exit 10, exactly `repository secret must be at least 4 bytes`, zero HTTP requests, and no value echo.
+- [ ] File, stdin, and hidden-prompt input paths are covered; the prompt path still calls `Password` exactly once and never calls the visible input prompt.
+- [ ] A four-byte value is accepted with one exact private-body request; multibyte cases prove that length is measured in bytes rather than runes.
+
+**Verification:**
+- [ ] Run `go test ./internal/cli/secret -run 'TestSecretSetShortValues'` before implementation and record the expected short-value failures caused by the current missing guard.
+- [ ] After Delta 2, rerun the same focused test and `go test ./internal/cli/secret ./internal/output` green.
+
+**Dependencies:** Approved short-value delta spec; original Tasks 1–5 remain unchanged.
+
+**Files likely touched:** `internal/cli/secret/set_test.go` only.
+
+## Delta Task 2: Minimum guard and contract documentation
+
+Status: approved — pending Delta 1
+
+**Description:** Implement the approved module-local guard without changing shared helpers, and make every module-local contract document state the new minimum.
+
+**Acceptance criteria:**
+- [ ] Immediately after the existing single `ReadSecret` call and before `ResolveClient`, `runSet` rejects `len(value) < 4` using `fjoerr.Usage("repository secret must be at least 4 bytes")`.
+- [ ] Accepted values retain the existing redactor registration, one `SetRepoSecret` call, request body, action reports, and error mappings; no shared file changes are made.
+- [ ] `spec/SPEC-secrets.md`, `docs/commands.md`, `changelog/6e-secrets.added.md`, and `changelog/dev/6e-secrets.md` explicitly document the four-byte minimum and reference the approved delta where appropriate.
+
+**Verification:**
+- [ ] Delta 1 tests pass, followed by `go test ./internal/cli/secret ./internal/output` and `scripts/changelog-assemble.sh --check`.
+- [ ] Run `make fmt`, `make test`, `make lint`, and `make build` before final delta verification.
+
+**Dependencies:** Delta Task 1.
+
+**Files likely touched:** `internal/cli/secret/set.go`, `spec/SPEC-secrets.md`, `docs/commands.md`, `changelog/6e-secrets.added.md`, `changelog/dev/6e-secrets.md`.
+
+## Delta Task 3: Mutation evidence and delta close
+
+Status: approved — pending Delta 2
+
+**Description:** Prove the new guard and the original module’s critical branches are test-covered, restore all mutations, and complete the paused Task 6 verification without expanding scope.
+
+**Acceptance criteria:**
+- [ ] Removing or inverting the new length guard makes Delta 1 tests fail for the expected reason; restoring it makes them pass.
+- [ ] The original created/updated branch inversion and deliberate value-projection leak each fail for the expected reason, are restored, and have affected tests rerun green.
+- [ ] The delta status is marked `implemented` only after its behavior ships, and the parent spec/task records reflect the approved minimum and actual evidence.
+- [ ] Human reviews the completed secrets module before any `variables` implementation.
+
+**Verification:**
+- [ ] `scripts/changelog-assemble.sh --check` passes.
+- [ ] After the last edit and restoration: `go test ./internal/cli/secret ./internal/output`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
+- [ ] Record that `make check` and live Forgejo 15/17 integration were not run and remain assigned to `phase-close`.
+
+**Dependencies:** Delta Task 2 and original Tasks 1–5; original Task 6 closes only with this delta.
+
+**Files likely touched:** `spec/SPEC-secrets-short-values.md`, `tasks/plan.md`, `tasks/todo.md`; no application code beyond Delta Task 2.
