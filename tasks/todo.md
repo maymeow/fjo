@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 3 in progress
+Status: approved — Task 4 in progress
 
 ## Task 1: Metadata projection and command group
 
@@ -58,14 +58,14 @@ Status: approved — Task 3 in progress
 **Description:** Deliver repository-scoped metadata listing with table, pager, limit, JSON, jq, template, documentation, and list no-leak coverage.
 
 **Acceptance criteria:**
-- [ ] `secret list`/`ls` implements `-R`, default limit 30 and validation, `--no-pager`, `NAME`/`CREATED` table output, and the empty state.
-- [ ] JSON, jq, and template use the sanitized metadata projection and only `SecretFields`; unexpected server `data`/`value` markers never appear in any output or debug stream.
-- [ ] List error mappings and `docs/commands.md` usage are covered, including control-character sanitization and missing timestamps.
+- [x] `secret list`/`ls` implements `-R`, default limit 30 and validation, `--no-pager`, `NAME`/`CREATED` table output, and the empty state.
+- [x] JSON, jq, and template use the sanitized metadata projection and only `SecretFields`; unexpected server `data`/`value` markers never appear in any output or debug stream.
+- [x] List error mappings and `docs/commands.md` usage are covered, including control-character sanitization and missing timestamps.
 
 **Verification:**
-- [ ] Write list tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretList'`.
-- [ ] Tests pass after implementation: `go test ./internal/cli/secret ./internal/output`.
-- [ ] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [x] Write list tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretList'`.
+- [x] Tests pass after implementation: `go test ./internal/cli/secret ./internal/output`.
+- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
 
 **Dependencies:** Tasks 1–2.
 
@@ -79,9 +79,9 @@ Status: approved — Task 3 in progress
 
 ## Checkpoint: List contract
 
-- [ ] Tasks 1–3 meet their acceptance criteria and the standing Definition of Done.
-- [ ] Projection, catalog, list, sanitization, and list no-leak tests pass.
-- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass; stop on any failure before mutation commands.
+- [x] Tasks 1–3 meet their acceptance criteria and the standing Definition of Done.
+- [x] Projection, catalog, list, sanitization, and list no-leak tests pass.
+- [x] `make fmt`, `make test`, `make lint`, and `make build` pass; stop on any failure before mutation commands.
 
 ## Task 4: Secret set end to end
 

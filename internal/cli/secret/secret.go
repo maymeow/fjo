@@ -18,7 +18,7 @@ func NewView(s api.Secret) output.Secret {
 }
 
 // NewCmd returns the `secret` command group.
-func NewCmd(_ *app.Factory) *cobra.Command {
+func NewCmd(f *app.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "secret <command>",
 		Short: "Work with repository Actions secrets",
@@ -27,5 +27,6 @@ func NewCmd(_ *app.Factory) *cobra.Command {
 The repository is taken from -R/--repo or the current directory. Listing and
 changing secrets requires admin permission on the repository.`,
 	}
+	cmd.AddCommand(newListCmd(f))
 	return cmd
 }

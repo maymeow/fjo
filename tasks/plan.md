@@ -38,12 +38,12 @@ The order is sequential because the command group, documentation, and test harne
 
 - [x] Task 1: Add the metadata projection and secret command group.
 - [x] Task 2: Publish SecretFields and its documentation catalog.
-- [ ] Task 3: Implement `secret list` end to end.
+- [x] Task 3: Implement `secret list` end to end.
 
 ### Checkpoint: List contract
 
-- [ ] Projection, catalog, list, sanitization, and list no-leak tests pass.
-- [ ] Format, full unit tests, lint, and build pass before mutation commands begin.
+- [x] Projection, catalog, list, sanitization, and list no-leak tests pass.
+- [x] Format, full unit tests, lint, and build pass before mutation commands begin.
 
 ### Mutation commands and close
 

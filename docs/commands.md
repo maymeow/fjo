@@ -402,6 +402,18 @@ JSON fields for teams: `databaseId`, `name`, `description`, `permission`,
 
 ## fjo secret
 
+Work with the Actions secrets of a repository. The repository is selected with
+`-R/--repo [HOST/]OWNER/REPO`. Listing and changing secrets requires admin
+permission on the repository (exit 11 otherwise); a repository that is not
+visible answers exit 12.
+
+| Command | Flags and behavior |
+|---|---|
+| `secret list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+
+`list` supports `--json FIELDS`, `--jq` and `--template`. Tables show only the
+secret name and creation time, never a value. Empty lists print a diagnostic to
+stderr; JSON is `[]`.
 <!-- json-fields:SecretFields -->
 JSON fields for repository Actions secrets: `createdAt`, `name`.
 
