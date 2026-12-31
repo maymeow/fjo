@@ -2,21 +2,21 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 1 in progress
+Status: approved — Task 2 in progress
 
 ## Task 1: Metadata projection and command group
 
 **Description:** Establish the metadata-only output model, sanitized CLI view helper, and top-level command group without adding mutation commands or the JSON field catalog yet.
 
 **Acceptance criteria:**
-- [ ] `output.Secret` and `NewSecret` expose only `name` and `createdAt`; projection tests prove that no value field exists.
-- [ ] The CLI view helper applies `cmdutil.OneLine` to names, and `secret.NewCmd` is registered in the root command with help coverage.
-- [ ] No `SecretFields` variable, subcommand implementation, dependency, or shared-helper change is introduced in this slice.
+- [x] `output.Secret` and `NewSecret` expose only `name` and `createdAt`; projection tests prove that no value field exists.
+- [x] The CLI view helper applies `cmdutil.OneLine` to names, and `secret.NewCmd` is registered in the root command with help coverage.
+- [x] No `SecretFields` variable, subcommand implementation, dependency, or shared-helper change is introduced in this slice.
 
 **Verification:**
-- [ ] Write projection/root tests first and confirm they fail before implementation: `go test ./internal/output ./internal/cli/secret -run 'Test(SecretProjection|RootIncludesSecret)'`.
-- [ ] Tests pass after implementation: `go test ./internal/output ./internal/cli/secret`.
-- [ ] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [x] Write projection/root tests first and confirm they fail before implementation: `go test ./internal/output ./internal/cli/secret -run 'Test(SecretProjection|RootIncludesSecret)'`.
+- [x] Tests pass after implementation: `go test ./internal/output ./internal/cli/secret`.
+- [x] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
 
 **Dependencies:** None.
 
