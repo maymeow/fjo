@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-actions-api.md`
 Plan: `tasks/plan.md`
-Status: approved — Module review pending
+Status: approved — Module approved
 
 ## Task 1: Secret metadata, list, and delete
 
@@ -107,4 +107,4 @@ Status: approved — Module review pending
 - [x] All four tasks and every spec success criterion are met with command evidence.
 - [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
 - [x] `make check` and live Forgejo 15/17 integration remain explicitly assigned to `phase-close`, not claimed here.
-- [ ] Human reviews the completed module before the next dependent module is implemented.
+- [x] Human reviews the completed module before the next dependent module is implemented.

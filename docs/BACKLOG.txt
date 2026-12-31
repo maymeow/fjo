@@ -1601,5 +1601,6 @@ Proposal / options:
 - Accept and document the risk for same-origin HTTPS Forgejo deployments;
   this is not recommended where an open redirect is possible.
 Decision:
-- Open: human decision required before changing `internal/api` redirect
-  handling.
+- 2026-12-31: handle in a separate delta spec with regression tests and
+  security review before phase-close; shared redirect code remains unchanged
+  in actions-api.

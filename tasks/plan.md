@@ -50,7 +50,7 @@ The order is sequential because every slice shares `actions_vars.go`, `endpoints
 
 - [x] Focused variable tests and all spec success criteria pass.
 - [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
-- [ ] Human reviews the completed module before it is considered ready for the next module.
+- [x] Human reviews the completed module before it is considered ready for the next module.
 
 Full task acceptance criteria and verification commands are in `tasks/todo.md`.
 
@@ -76,5 +76,8 @@ A task is checked only when its acceptance criteria are met, its new tests fail 
 
 ## Open Questions
 
-- Human review of the completed module is pending.
-- B-76 in `docs/BACKLOG.txt` is open: cross-origin 307/308 redirects can resend request bodies. Shared redirect behavior was not changed under this spec and requires a separate human security decision.
+None for this module.
+
+## Follow-ups
+
+- B-76 in `docs/BACKLOG.txt` will be handled in a separate delta spec with regression tests and security review before phase-close. Shared redirect behavior is unchanged in this module.
