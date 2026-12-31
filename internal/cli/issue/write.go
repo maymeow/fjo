@@ -262,7 +262,7 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 			return err
 		}
 		for _, name := range add {
-			if slices.Contains(remove, name) {
+			if slices.ContainsFunc(remove, func(other string) bool { return strings.EqualFold(name, other) }) {
 				return fjoerr.Usage("cannot add and remove the same assignee")
 			}
 		}
@@ -297,12 +297,12 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 		if len(add)+len(remove) > 0 {
 			users := []string{}
 			for _, u := range current.Assignees {
-				if !slices.Contains(remove, u.Login) {
+				if !slices.ContainsFunc(remove, func(name string) bool { return strings.EqualFold(name, u.Login) }) {
 					users = append(users, u.Login)
 				}
 			}
 			for _, u := range add {
-				if !slices.Contains(users, u) {
+				if !slices.ContainsFunc(users, func(name string) bool { return strings.EqualFold(name, u) }) {
 					users = append(users, u)
 				}
 			}

@@ -10,6 +10,8 @@ Fixed:
   prevalidation skips current assignees, checks other logins through the
   repository-scoped assignees endpoint, and falls back to the previous
   server-side validation on 403 so restricted tokens gain no new scope requirement.
+- Assignee conflict detection, removal and deduplication use case-insensitive
+  login comparisons, matching validation and Forgejo semantics.
 - Regression tests reproduce both reported bugs and cover configured HTTP
   hosts, default port 80, subpath URLs, every edited metadata type, repository
   assignee validation, current-assignee lookup elimination and 403 fallback.

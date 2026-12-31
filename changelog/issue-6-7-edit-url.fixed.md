@@ -1,2 +1,3 @@
 - `fjo issue edit` validates labels and milestones before reading the body or opening an editor. Assignee prevalidation uses repository-scoped permissions and falls back to Forgejo's own validation for restricted tokens, so invalid metadata cannot unnecessarily discard entered text or require global user-read access.
+- Assignee edits compare logins case-insensitively during validation, conflict detection, removal and deduplication.
 - Plain HTTP issue URLs now require a host configured with `insecure_http: true`; otherwise fjo rejects the URL with a hint instead of silently using HTTPS.

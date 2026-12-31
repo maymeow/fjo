@@ -1,6 +1,7 @@
 package issue_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -294,6 +295,57 @@ func TestEditAssigneeValidationPermissionFallback(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEditAssigneeLoginCaseInsensitive(t *testing.T) {
+	patchAssignees := func(t *testing.T, h *harness) []string {
+		t.Helper()
+		for i, method := range h.methods {
+			if method != http.MethodPatch {
+				continue
+			}
+			var payload struct {
+				Assignees []string `json:"assignees"`
+			}
+			if err := json.Unmarshal([]byte(h.bodies[i]), &payload); err != nil {
+				t.Fatal(err)
+			}
+			return payload.Assignees
+		}
+		t.Fatal("missing issue PATCH")
+		return nil
+	}
+
+	t.Run("remove", func(t *testing.T) {
+		h := newHarness(t, issueHandler)
+		r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--remove-assignee", "Alice")
+		if r.code != 0 {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+		if assignees := patchAssignees(t, h); len(assignees) != 0 {
+			t.Fatalf("assignees after removing Alice: %v", assignees)
+		}
+	})
+
+	t.Run("add remove conflict", func(t *testing.T) {
+		h := newHarness(t, issueHandler)
+		r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--add-assignee", "Alice", "--remove-assignee", "alice")
+		if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, "cannot add and remove the same assignee") {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+	})
+
+	t.Run("duplicate add", func(t *testing.T) {
+		h := newHarness(t, issueHandler)
+		r := h.run(nil, false, "", "issue", "edit", "42", "-R", "org/project", "--body", "Updated", "--add-assignee", "Bob", "--add-assignee", "bob")
+		if r.code != 0 {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+		assignees := patchAssignees(t, h)
+		if len(assignees) != 2 || !strings.EqualFold(assignees[1], "bob") {
+			t.Fatalf("assignees after duplicate add: %v", assignees)
+		}
+	})
 }
 
 func TestEditInvalidMetadataSkipsBodyRead(t *testing.T) {
