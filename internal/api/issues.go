@@ -87,6 +87,11 @@ func (c *Client) ListIssues(ctx context.Context, owner, repo string, s IssueSear
 	return List[Issue](ctx, c, epListIssues.Expand(owner, repo), q, limit)
 }
 
+// ListRepoAssignees returns users with write access who can be assigned to issues in owner/repo.
+func (c *Client) ListRepoAssignees(ctx context.Context, owner, repo string, limit int) ([]User, error) {
+	return List[User](ctx, c, epListRepoAssignees.Expand(owner, repo), nil, limit)
+}
+
 // GetIssue fetches a single issue by number.
 func (c *Client) GetIssue(ctx context.Context, owner, repo string, number int) (*Issue, error) {
 	var v Issue

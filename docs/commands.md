@@ -507,10 +507,12 @@ created issues may take a moment to appear.
 Author/assignee filters and assignee mutations accept `@me`. Labels use
 names; milestones accept titles or IDs, with an exact title preferred.
 Editing retains fields that were not supplied; `--body ""` clears the body,
-and `--remove-milestone` clears the milestone. Labels, milestones and
-assignees are validated before the body is read or an editor opens. Assignee
-edits preserve other assignees. Label changes use separate API requests: if
-one fails, the error reports that the issue may be partially updated.
+and `--remove-milestone` clears the milestone. Labels and milestones are
+validated before the body is read or an editor opens. Assignees are checked
+against the repository's assignable users when the token permits it; otherwise
+Forgejo validates them during the update. Assignee edits preserve other
+assignees. Label changes use separate API requests: if one fails, the error
+reports that the issue may be partially updated.
 
 On a terminal, missing creation title/body and comment body are prompted.
 Without a terminal, creation requires `--title` and comments require a body

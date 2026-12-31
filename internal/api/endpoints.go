@@ -65,6 +65,7 @@ var (
 
 var (
 	epListIssues         = endpoint(http.MethodGet, "/repos/{owner}/{repo}/issues")
+	epListRepoAssignees  = endpoint(http.MethodGet, "/repos/{owner}/{repo}/assignees")
 	epCreateIssue        = endpoint(http.MethodPost, "/repos/{owner}/{repo}/issues")
 	epGetIssue           = endpoint(http.MethodGet, "/repos/{owner}/{repo}/issues/{index}")
 	epEditIssue          = endpoint(http.MethodPatch, "/repos/{owner}/{repo}/issues/{index}")

@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"slices"
@@ -265,12 +266,8 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 				return fjoerr.Usage("cannot add and remove the same assignee")
 			}
 		}
-		for _, names := range [][]string{add, remove} {
-			for _, name := range names {
-				if _, err := c.GetUser(ctx, name); err != nil {
-					return err
-				}
-			}
+		if err := validateIssueAssignees(ctx, c, ref.Owner, ref.Name, current.Assignees, add, remove); err != nil {
+			return err
 		}
 		var milestoneID int64
 		if fl.Changed("milestone") {
@@ -340,4 +337,31 @@ func newEditCmd(f *app.Factory) *cobra.Command {
 	fl.StringVarP(&milestone, "milestone", "m", "", "Set milestone by title or ID")
 	fl.BoolVar(&removeMilestone, "remove-milestone", false, "Clear the milestone")
 	return cmd
+}
+
+func validateIssueAssignees(ctx context.Context, c *api.Client, owner, repo string, current []api.User, groups ...[]string) error {
+	var candidates []string
+	for _, group := range groups {
+		for _, name := range group {
+			if !slices.ContainsFunc(current, func(u api.User) bool { return strings.EqualFold(u.Login, name) }) {
+				candidates = append(candidates, name)
+			}
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	assignable, err := c.ListRepoAssignees(ctx, owner, repo, 0)
+	if fjoerr.KindOf(err) == fjoerr.KindForbidden {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, name := range candidates {
+		if !slices.ContainsFunc(assignable, func(u api.User) bool { return strings.EqualFold(u.Login, name) }) {
+			return fjoerr.New(fjoerr.KindNotFound, "assignee %q cannot be assigned in %s/%s", name, owner, repo)
+		}
+	}
+	return nil
 }
