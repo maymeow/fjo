@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 4 in progress
+Status: approved — Task 4 complete; Task 5 in progress
 
 ## Task 1: Metadata projection and command group
 
@@ -88,14 +88,14 @@ Status: approved — Task 4 in progress
 **Description:** Deliver secure secret creation/update through the existing `ReadSecret` and approved API, with created/updated reports and proof that values cannot leak.
 
 **Acceptance criteria:**
-- [ ] `secret set <name>` implements `-R` and `--body-file`, including omitted-file stdin/TTY behavior, explicit-empty rejection, empty-name validation, and unknown value flags with zero requests.
-- [ ] The command calls `ReadSecret` and `SetRepoSecret` once on the mutation path, sends the exact escaped path/private body, reports created versus updated only when err is nil, and preserves API error text and exit codes.
-- [ ] Success, server-echoed error, action output, and `--debug` no-leak tests pass; `docs/commands.md` documents the input contract.
+- [x] `secret set <name>` implements `-R` and `--body-file`, including omitted-file stdin/TTY behavior, explicit-empty rejection, empty-name validation, and unknown value flags with zero requests.
+- [x] The command calls `ReadSecret` and `SetRepoSecret` once on the mutation path, sends the exact escaped path/private body, reports created versus updated only when err is nil, and preserves API error text and exit codes.
+- [x] Success, server-echoed error, action output, and `--debug` no-leak tests pass; `docs/commands.md` documents the input contract.
 
 **Verification:**
-- [ ] Write set tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretSet'`.
-- [ ] Tests pass after implementation: `go test ./internal/cli/secret`.
-- [ ] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [x] Write set tests first and confirm behavioral RED before implementation: `go test ./internal/cli/secret -run 'TestSecretSet(CreatedAndUpdated|Stdin)'` failed with the unregistered command and zero requests.
+- [x] Tests pass after implementation: `go test ./internal/cli/secret -run 'TestSecretSet'` and `go test ./internal/cli/secret ./internal/output`.
+- [x] Regression checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; `./bin/fjo secret set --help` shows only the approved flags.
 
 **Dependencies:** Task 3 (shared command group and CLI harness).
 

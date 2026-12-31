@@ -410,12 +410,22 @@ visible answers exit 12.
 | Command | Flags and behavior |
 |---|---|
 | `secret list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `secret set <name>` | `--body-file <path>` (`-` reads stdin; omitted reads non-TTY stdin or opens a hidden TTY prompt); no value-carrying or JSON flags |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show only the
 secret name and creation time, never a value. Empty lists print a diagnostic to
 stderr; JSON is `[]`.
 <!-- json-fields:SecretFields -->
 JSON fields for repository Actions secrets: `createdAt`, `name`.
+
+`set` accepts at most 64 KiB, trims trailing CR/LF, and rejects empty values,
+an explicitly empty `--body-file ""`, and `--body-file -` on a terminal with
+usage exit 10. The value is sent only in the request body and is registered
+with the redactor before the request; it never appears in argv, the
+environment, URLs, action output, errors, or `--debug`. HTTP 201 reports
+`Created secret <name>` and HTTP 204 reports `Updated secret <name>` on a
+terminal. Server-side name errors preserve the server text: HTTP 400 exits 1,
+403 exits 11, 404 exits 12, and 409/422 exit 13.
 
 ## fjo ssh-key
 

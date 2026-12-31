@@ -47,7 +47,7 @@ The order is sequential because the command group, documentation, and test harne
 
 ### Mutation commands and close
 
-- [ ] Task 4: Implement `secret set` end to end.
+- [x] Task 4: Implement `secret set` end to end.
 - [ ] Task 5: Implement `secret delete` end to end.
 - [ ] Task 6: Complete changelog fragments and final verification.
 

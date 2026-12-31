@@ -28,9 +28,10 @@ type recordedRequest struct {
 }
 
 type harness struct {
-	t    *testing.T
-	srv  *httptest.Server
-	reqs []recordedRequest
+	t         *testing.T
+	srv       *httptest.Server
+	reqs      []recordedRequest
+	configure func(*app.Factory)
 }
 
 func newHarness(t *testing.T, handler http.HandlerFunc) *harness {
@@ -75,6 +76,9 @@ func (h *harness) run(tty bool, stdin string, args ...string) runResult {
 	f := app.New(ios, getenv, build.Info{Version: "1.0.0", Platform: "test/test"})
 	f.HTTPTransport = h.srv.Client().Transport
 	f.GitDir = h.t.TempDir()
+	if h.configure != nil {
+		h.configure(f)
+	}
 	code := cli.Run(context.Background(), f, args)
 	return runResult{code, out.String(), errOut.String()}
 }
