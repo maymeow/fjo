@@ -1,110 +1,165 @@
-# Task List: Actions API
+# Task List: Secrets CLI
 
-Source spec: `spec/SPEC-actions-api.md`
+Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Module approved
+Status: approved — Task 1 in progress
 
-## Task 1: Secret metadata, list, and delete
+## Task 1: Metadata projection and command group
 
-**Description:** Establish the new API file and test fixture, register the secret collection/item endpoints, and deliver the read/delete portion of the secret contract without exposing a value field.
+**Description:** Establish the metadata-only output model, sanitized CLI view helper, and top-level command group without adding mutation commands or the JSON field catalog yet.
 
 **Acceptance criteria:**
-- [x] `Secret`, `ListRepoSecrets`, and `DeleteRepoSecret` match the approved signatures; GET and DELETE endpoints are registered with stdlib methods.
-- [x] Tests prove pagination/limits, metadata decoding, escaped item paths, HTTP 204 deletion, and classified error responses using `URL.EscapedPath()` where relevant.
-- [x] The model and requests contain no secret value outside the later set operation’s private body, and existing registry/endpoint tests remain green.
+- [ ] `output.Secret` and `NewSecret` expose only `name` and `createdAt`; projection tests prove that no value field exists.
+- [ ] The CLI view helper applies `cmdutil.OneLine` to names, and `secret.NewCmd` is registered in the root command with help coverage.
+- [ ] No `SecretFields` variable, subcommand implementation, dependency, or shared-helper change is introduced in this slice.
 
 **Verification:**
-- [x] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [x] Tests pass after implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [x] Regression checks pass: `make fmt`, `make test`, and `make build`.
+- [ ] Write projection/root tests first and confirm they fail before implementation: `go test ./internal/output ./internal/cli/secret -run 'Test(SecretProjection|RootIncludesSecret)'`.
+- [ ] Tests pass after implementation: `go test ./internal/output ./internal/cli/secret`.
+- [ ] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
 
 **Dependencies:** None.
 
 **Files likely touched:**
-- `internal/api/actions_vars.go`
-- `internal/api/endpoints.go`
-- `internal/api/actions_vars_test.go`
+- `internal/output/secret.go`
+- `internal/output/secret_test.go`
+- `internal/cli/secret/secret.go`
+- `internal/cli/secret/secret_test.go`
+- `internal/cli/root.go`
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — 5 files; root registration is tested from the external `secret_test` package, as in the webhook harness.
 
-## Task 2: Secret set and mutation status
+## Task 2: SecretFields schema and documentation catalog
 
-**Description:** Deliver the secret write slice, including the exact private `data` payload and the distinction between HTTP 201 creation and HTTP 204 update.
+**Description:** Publish the two-field JSON contract and its catalog before list wiring so every intermediate state passes the catalog guards. Command usage documentation arrives with list in Task 3.
 
 **Acceptance criteria:**
-- [x] `SetRepoSecret` sends PUT to the escaped secret item path with only the private `{"data": value}` payload.
-- [x] HTTP 201 returns `created=true`, HTTP 204 returns `created=false`, and an unexpected success status returns an error without misreporting an update.
-- [x] Tests cover exact payloads, 400/403/404 responses, response-body cleanup, and absence of the value from URLs and locally constructed errors.
+- [ ] `SecretFields` contains exactly `createdAt` and `name`, with tests rejecting any value-bearing field.
+- [ ] The field catalog is registered in `documentedJSONFieldCatalogs()` and `docs/commands.md` contains the matching `<!-- json-fields:SecretFields -->` entry.
+- [ ] `TestJSONFieldsDocumented` and `TestJSONFieldsCatalogTableComplete` pass without implementing list yet.
 
 **Verification:**
-- [x] Write the status/payload tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [x] Tests pass after implementation: `go test ./internal/api -run 'Test.*Secret'`.
-- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [ ] Add the field/catalog tests first and confirm they fail before implementation: `go test ./internal/output -run 'Test(SecretFields|JSONFields)'`.
+- [ ] Tests pass after implementation: `go test ./internal/output`.
+- [ ] Regression checks pass: `make fmt` and `make test`.
 
 **Dependencies:** Task 1.
 
 **Files likely touched:**
-- `internal/api/actions_vars.go`
-- `internal/api/endpoints.go`
-- `internal/api/actions_vars_test.go`
+- `internal/output/secret.go`
+- `internal/output/secret_test.go`
+- `internal/output/fields_docs_test.go`
+- `docs/commands.md`
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — 4 files.
 
-## Checkpoint: Secret contract
+## Task 3: Secret list end to end
 
-- [x] Both secret slices meet their acceptance criteria and the standing Definition of Done.
-- [x] Focused secret tests, `make test`, `make lint`, and `make build` pass.
-- [x] Review the recorded requests and status handling; stop on any failure before starting variable work.
-
-## Task 3: Variable model, list, and get
-
-**Description:** Add the variable read slice while retaining Forgejo’s `data` field at the API layer; the CLI’s normalized `value` projection remains outside this module.
+**Description:** Deliver repository-scoped metadata listing with table, pager, limit, JSON, jq, template, documentation, and list no-leak coverage.
 
 **Acceptance criteria:**
-- [x] `ActionVariable`, `ListRepoVariables`, and `GetRepoVariable` match the approved signatures; list/get endpoints are registered.
-- [x] Tests prove pagination/limits, `name`/`data`/`owner_id`/`repo_id` decoding, escaped detail paths, and classified errors.
-- [x] List uses `List[ActionVariable]`, detail uses `ep.Method`, and no CLI output or rename behavior is added.
+- [ ] `secret list`/`ls` implements `-R`, default limit 30 and validation, `--no-pager`, `NAME`/`CREATED` table output, and the empty state.
+- [ ] JSON, jq, and template use the sanitized metadata projection and only `SecretFields`; unexpected server `data`/`value` markers never appear in any output or debug stream.
+- [ ] List error mappings and `docs/commands.md` usage are covered, including control-character sanitization and missing timestamps.
 
 **Verification:**
-- [x] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*Variable'`.
-- [x] Tests pass after implementation: `go test ./internal/api -run 'Test.*Variable'`.
-- [x] Regression checks pass: `make fmt`, `make test`, and `make build`.
+- [ ] Write list tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretList'`.
+- [ ] Tests pass after implementation: `go test ./internal/cli/secret ./internal/output`.
+- [ ] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
 
-**Dependencies:** Tasks 1–2 (sequential shared-file order).
+**Dependencies:** Tasks 1–2.
 
 **Files likely touched:**
-- `internal/api/actions_vars.go`
-- `internal/api/endpoints.go`
-- `internal/api/actions_vars_test.go`
+- `internal/cli/secret/secret.go`
+- `internal/cli/secret/list.go`
+- `internal/cli/secret/list_test.go`
+- `docs/commands.md`
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — 4 files.
 
-## Task 4: Variable create, update, and delete
+## Checkpoint: List contract
 
-**Description:** Complete the API module with separate variable create/update methods and deletion, leaving the automatic 409 fallback to the later CLI module.
+- [ ] Tasks 1–3 meet their acceptance criteria and the standing Definition of Done.
+- [ ] Projection, catalog, list, sanitization, and list no-leak tests pass.
+- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass; stop on any failure before mutation commands.
+
+## Task 4: Secret set end to end
+
+**Description:** Deliver secure secret creation/update through the existing `ReadSecret` and approved API, with created/updated reports and proof that values cannot leak.
 
 **Acceptance criteria:**
-- [x] POST, PUT, and DELETE endpoints and methods match the approved contract; create/update send only private `{"value": value}` bodies and never the optional rename field.
-- [x] Tests prove exact methods/escaped paths/payloads, empty-success handling, deletion, and 400/403/404/409 errors; the 409 retains its `APIError.StatusCode` for the future fallback.
-- [x] No automatic retry, CLI behavior, new dependency, exported options field, or shared error-mapping change is introduced.
+- [ ] `secret set <name>` implements `-R` and `--body-file`, including omitted-file stdin/TTY behavior, explicit-empty rejection, empty-name validation, and unknown value flags with zero requests.
+- [ ] The command calls `ReadSecret` and `SetRepoSecret` once on the mutation path, sends the exact escaped path/private body, reports created versus updated only when err is nil, and preserves API error text and exit codes.
+- [ ] Success, server-echoed error, action output, and `--debug` no-leak tests pass; `docs/commands.md` documents the input contract.
 
 **Verification:**
-- [x] Write the focused tests first and confirm they fail before the implementation: `go test ./internal/api -run 'Test.*(Secret|Variable)'`.
-- [x] Final checks pass: `make fmt`, `make test`, `make lint`, `make race`, and `make build`.
-- [x] Inspect the final diff against every success criterion in `spec/SPEC-actions-api.md`; record any unrun check rather than claiming it passed.
+- [ ] Write set tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretSet'`.
+- [ ] Tests pass after implementation: `go test ./internal/cli/secret`.
+- [ ] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
 
-**Dependencies:** Task 3.
+**Dependencies:** Task 3 (shared command group and CLI harness).
 
 **Files likely touched:**
-- `internal/api/actions_vars.go`
-- `internal/api/endpoints.go`
-- `internal/api/actions_vars_test.go`
+- `internal/cli/secret/secret.go`
+- `internal/cli/secret/set.go`
+- `internal/cli/secret/set_test.go`
+- `docs/commands.md`
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — 4 files.
+
+## Task 5: Secret delete end to end
+
+**Description:** Deliver confirmed deletion with no request on refusal and no success report before the server succeeds.
+
+**Acceptance criteria:**
+- [ ] `secret delete <name>` implements `-R` and `-y/--yes`, validates the name, and calls `ConfirmAction` before `DeleteRepoSecret`.
+- [ ] Declining and non-TTY refusal send zero requests; success uses the escaped path and reports only after HTTP 204, with API errors preserving text and exit codes.
+- [ ] `docs/commands.md` documents confirmation and errors, and output remains sanitized.
+
+**Verification:**
+- [ ] Write delete tests first and confirm they fail before implementation: `go test ./internal/cli/secret -run 'TestSecretDelete'`.
+- [ ] Tests pass after implementation: `go test ./internal/cli/secret`.
+- [ ] Regression checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+
+**Dependencies:** Task 4 (shared mutation test scenarios).
+
+**Files likely touched:**
+- `internal/cli/secret/secret.go`
+- `internal/cli/secret/delete.go`
+- `internal/cli/secret/delete_test.go`
+- `docs/commands.md`
+
+**Estimated scope:** Medium — 4 files.
+
+## Task 6: Changelog and final verification
+
+**Description:** Complete the module-local user/developer changelog, review the full diff against the spec, and run final no-leak, mutation, and project checks.
+
+**Acceptance criteria:**
+- [ ] `changelog/6e-secrets.added.md` and `changelog/dev/6e-secrets.md` follow `changelog/README.md`; command docs and the SecretFields catalog are accurate and complete.
+- [ ] Every spec success criterion has evidence, including all no-leak scenarios and mutation probes for the created/updated branch and a deliberate projection leak.
+- [ ] Final format, unit, lint, race, and build checks pass; `make check` and live integration remain explicitly deferred to `phase-close`.
+
+**Verification:**
+- [ ] Fragment validation passes: `scripts/changelog-assemble.sh --check`.
+- [ ] Focused and final checks pass after the last edit: `go test ./internal/cli/secret ./internal/output`, `make fmt`, `make test`, `make lint`, `make race`, and `make build`.
+- [ ] Both mutations fail for the expected reason, are restored, and the affected tests rerun green; inspect the final diff against every line of `spec/SPEC-secrets.md` and record any unrun check.
+
+**Dependencies:** Tasks 1–5.
+
+**Files likely touched:**
+- `changelog/6e-secrets.added.md`
+- `changelog/dev/6e-secrets.md`
+- `docs/commands.md`
+- `tasks/plan.md`
+- `tasks/todo.md`
+
+**Estimated scope:** Medium — 5 files.
 
 ## Checkpoint: Module complete
 
-- [x] All four tasks and every spec success criterion are met with command evidence.
-- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [x] `make check` and live Forgejo 15/17 integration remain explicitly assigned to `phase-close`, not claimed here.
-- [x] Human reviews the completed module before the next dependent module is implemented.
+- [ ] All six tasks and every spec success criterion are met with command evidence.
+- [ ] All no-leak scenarios and both mutation probes pass; restored code reruns green.
+- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [ ] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
+- [ ] Human reviews the completed module before the next dependent module is implemented.

@@ -1,83 +1,86 @@
-# Implementation Plan: Actions API
+# Implementation Plan: Secrets CLI
 
-Source spec: `spec/SPEC-actions-api.md`
-Module id: `actions-api`
+Source spec: `spec/SPEC-secrets.md`
+Module id: `secrets`
 Status: approved
 Task list: `tasks/todo.md`
 
+The completed `actions-api` plan remains in Git history; it has no unchecked items, so replacing the default task files does not overwrite incomplete work.
+
 ## Overview
 
-Add the approved repository Actions secret and variable client to `internal/api`, with registered Forgejo 15/17 endpoints, private request payloads, focused `httptest` coverage, and no CLI behavior yet. Four vertical slices deliver secret reads/deletes, secret writes, variable reads, and variable writes in that order.
+Deliver top-level `fjo secret list|set|delete` in six small slices: metadata projection and command group, JSON schema/catalog, list, set, delete, then changelog and final verification. Every slice keeps the branch buildable and tested. Intermediate commits remain on the feature branch; incomplete commands are not merged.
 
 ## Architecture Decisions
 
-- Register endpoints in `internal/api/endpoints.go` with `endpoint(http.Method...)`, reusing `actionsRepoPath`; every client call passes `ep.Method`.
-- Keep `Secret` metadata-only and retain `ActionVariable.Data` at the API layer. Use private request payload structs so no exported options fields are added before CLI consumers exist.
-- Implement `SetRepoSecret` with `NewRequest`, `Do`, and `CheckResponse` so HTTP 201 and 204 can be distinguished. Do not change the shared `Client.JSON` signature.
-- Keep variable creation and update as separate API methods. The approved automatic POST-to-PUT fallback on HTTP 409 belongs to the later `variables` module.
-- Preserve existing error classification and response-body cleanup. Names are escaped only through `Endpoint.Expand`; no new validation or capability registry is introduced.
+- Use `internal/output.Secret` as the metadata-only schema and one sanitized CLI view helper for table, JSON, jq, and template output. No value field is introduced.
+- Publish `SecretFields` and its documentation catalog before wiring list JSON so `TestJSONFieldsCatalogTableComplete` and `TestJSONFieldsDocumented` pass at every increment.
+- Reuse `cmdutil.ReadSecret`, `ResolveClient`, `RequireNames`, `ConfirmAction`, `ReportAction`, and the factory redactor. Do not add a parallel input, confirmation, or output framework.
+- Call the approved API once per mutation. Use the secret creation boolean only when its error is nil; do not add retry or fallback behavior.
+- Ship command docs, the JSON catalog, and changelog fragments in this module. Aggregate close-out docs and live integration remain in `phase-close`; shared redirect behavior remains untouched for the separate B-76 delta spec.
 
 ## Dependency Graph
 
 ```text
-Task 1: secret list/delete foundation
-  → Task 2: secret set/status handling
-  → Task 3: variable list/get
-  → Task 4: variable create/update/delete
-  → final verification checkpoint
+Task 1: metadata projection + command group
+  → Task 2: SecretFields schema + documentation catalog
+  → Task 3: secret list end to end
+  → Task 4: secret set end to end
+  → Task 5: secret delete end to end
+  → Task 6: changelog + final verification
 ```
 
-The order is sequential because every slice shares `actions_vars.go`, `endpoints.go`, and `actions_vars_test.go`. Later `secrets` and `variables` CLI modules may proceed in parallel only after this module is complete.
+The order is sequential because the command group, documentation, and test harness are shared. The separate `variables` module may proceed in parallel only after its own spec is approved and root/docs conflicts are coordinated.
 
 ## Task List
 
-### Secret slices
+### Foundation and list
 
-- [x] Task 1: Add secret metadata, list, and delete support.
-- [x] Task 2: Add secret set with created/updated status handling.
+- [ ] Task 1: Add the metadata projection and secret command group.
+- [ ] Task 2: Publish SecretFields and its documentation catalog.
+- [ ] Task 3: Implement `secret list` end to end.
 
-### Checkpoint: Secret contract
+### Checkpoint: List contract
 
-- [x] Focused secret tests and the full unit suite pass.
-- [x] Build and lint pass; secret payloads and status handling are reviewed before variable work.
+- [ ] Projection, catalog, list, sanitization, and list no-leak tests pass.
+- [ ] Format, full unit tests, lint, and build pass before mutation commands begin.
 
-### Variable slices
+### Mutation commands and close
 
-- [x] Task 3: Add variable model, list, and get support.
-- [x] Task 4: Add variable create, update, and delete support.
+- [ ] Task 4: Implement `secret set` end to end.
+- [ ] Task 5: Implement `secret delete` end to end.
+- [ ] Task 6: Complete changelog fragments and final verification.
 
 ### Checkpoint: Module complete
 
-- [x] Focused variable tests and all spec success criteria pass.
-- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
-- [x] Human reviews the completed module before it is considered ready for the next module.
+- [ ] All spec success criteria and no-leak scenarios pass, including mutation probes.
+- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [ ] Human reviews the module before the next dependent module is implemented.
 
-Full task acceptance criteria and verification commands are in `tasks/todo.md`.
+Full acceptance criteria and verification commands are in `tasks/todo.md`.
 
 ## Parallelization Opportunities
 
-- No tasks within this module are safe to parallelize: they edit the same files and build on earlier test fixtures.
-- After this module lands, the approved map permits `secrets` and `variables` specification and implementation to proceed in parallel.
-- Live Forgejo integration remains a `phase-close` activity, after both CLI consumers exist.
+- No tasks within this module are safe to parallelize: they share the command group, docs, and test harness.
+- `variables` can be specified in parallel after this plan is approved, but implementation must coordinate `internal/cli/root.go`, `docs/commands.md`, and changelog fragments.
+- B-76 and live Forgejo integration are separate gates, not parallel work hidden inside this module.
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| `Client.JSON` discards the status needed to distinguish secret creation from update | High | Use the approved raw-request path only for `SetRepoSecret`; test 201, 204, unexpected success, cleanup, and error paths. |
-| Secret or variable values leak through URLs, logs, or locally constructed errors | High | Send values only in private JSON bodies; assert escaped request paths and exact payloads; leave output/redaction golden tests to the CLI modules. |
-| Encoded names are tested incorrectly because `URL.Path` decodes them | Medium | Assert `URL.EscapedPath()` in `httptest` handlers and cover spaces and slashes. |
-| Registry, endpoint-method, duplicate-body, or unused-options tests reject the addition | Medium | Use registered endpoints and `ep.Method`, keep payloads private, share helpers where needed, and run the full suite after every slice. |
-| A later 409 fallback cannot distinguish conflict from other error kinds | High | Preserve the classified `*api.APIError` and pin its status code in Task 4; do not alter the global error mapping. |
+| Input values or server-echoed values leak through output, errors, or `--debug` | High | Register input with `ReadSecret` before API calls; use one metadata-only projection; run success, error, list, JSON, template, and debug no-leak goldens plus a deliberate leak mutation. |
+| Omitted and explicitly empty `--body-file` are confused, causing an unexpected prompt or stdin read | Medium | Check `Flags().Changed("body-file")` and reject an explicitly empty value before `ReadSecret`; test zero requests on validation failures. |
+| Created/updated is misreported, especially when an API error accompanies a result | High | Use the API boolean only when err is nil; pin 201/204 action reports and mutate the branch during final verification. |
+| Delete sends a request without confirmation | High | Call `ConfirmAction` before `DeleteRepoSecret`; assert zero requests on decline and non-TTY refusal. |
+| JSON catalog or command docs drift and break the full suite | Medium | Land schema/catalog before list wiring, update command docs in each feature slice, and run catalog tests plus `make test` after every slice. |
+| New helpers violate duplicate, import, formatting, or sanitization rules | Medium | Reuse `cmdutil`/`internal/output`, run focused tests and lint after every slice, and do not copy command packages. |
+| Shared redirect work expands this module beyond its approved boundary | High | Leave transport code unchanged; track B-76 only in its separate delta spec. |
 
 ## Definition of Done
 
-A task is checked only when its acceptance criteria are met, its new tests fail without the change and pass with it, existing tests remain green, formatting and lint pass, and the runtime behavior is exercised through `httptest`. The module is complete only after the final checkpoint and human review. Documentation of the exported contract already lives in the approved spec; user documentation remains deferred to `phase-close`.
+A task is checked only when its acceptance criteria are met, new behavior tests failed before implementation and pass afterward, existing tests remain green, formatting and lint pass, and runtime behavior is exercised through the CLI harness. The module is complete only when all spec criteria, documentation, no-leak scenarios, mutation probes, final checks, and human review are complete. `make check` and live Forgejo integration are not claimed here.
 
 ## Open Questions
 
-None for this module.
-
-## Follow-ups
-
-- B-76 in `docs/BACKLOG.txt` will be handled in a separate delta spec with regression tests and security review before phase-close. Shared redirect behavior is unchanged in this module.
+None. Implementation starts only after the human approves this plan and `tasks/todo.md`.
