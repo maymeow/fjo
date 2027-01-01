@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 3 complete, Task 4 in progress
+Status: approved — Task 4 complete, Task 5 in progress
 
 ## Task 1: Scope-aware body refusal
 
@@ -80,13 +80,18 @@ Status: approved — Task 3 complete, Task 4 in progress
 **Description:** Prove the new guard and controls catch regressions, restore every mutation, and run the complete required local verification before documentation close.
 
 **Acceptance criteria:**
-- [ ] Removing the out-of-scope body guard fails the leak tests; treating `http.NoBody` as protected fails download controls; removing permanent classification fails the replayable-GET retry test. An overbroad all-out-of-scope guard also fails preservation controls.
-- [ ] Every mutation is restored and affected tests rerun green with no production diff.
-- [ ] After the last restoration, `go test ./internal/api`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass; `make check` and live integration remain unclaimed.
+- [x] Removing the out-of-scope body guard fails the leak tests; treating `http.NoBody` as protected fails download controls; removing permanent classification fails the replayable-GET retry test. An overbroad all-out-of-scope guard also fails preservation controls.
+- [x] Every mutation is restored and affected tests rerun green with no production diff.
+- [x] After the last restoration, `go test ./internal/api`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass; `make check` and live integration remain unclaimed.
 
 **Verification:**
-- [ ] Record each mutation command, expected failure, restoration command, and green rerun in the task evidence.
-- [ ] `git diff --check` and tracked/cached diff inspections confirm no mutation remains.
+- [x] Guard-removal mutation: `go test ./internal/api -run 'TestRedirectBodyReplayRefusedCrossOrigin|TestRedirectBodyReplayRefusedOutsideBasePath|TestRedirectBodyReplayMultiHop' -v` failed as expected; every cross-origin/out-of-base-path 307/308 target and the multi-hop target received its marker with a nil error.
+- [x] `NoBody`-exemption-removal mutation: `go test ./internal/api -run 'TestRedirectBodylessAllowed|TestDownloadRedirectBodylessAllowed|TestArtifactRedirectBodylessAllowed' -v` failed in both empty-reader subtests because their upcoming replay body is `http.NoBody`. Initial nil/`NoBody` requests have no `GetBody`, so Go gives those upcoming requests a nil body; the real nil-body `Download`/`ArtifactZip` controls therefore stayed green under this mutation and were proven non-vacuous by the overbroad mutation below.
+- [x] Classification-removal mutation: `go test ./internal/api -run 'TestRedirectBodyErrorClassification|TestRedirectBodyPolicyErrorNotRetried' -v` failed with `unavailable`/transient errors and four origin calls instead of one.
+- [x] Overbroad mutation (`if !inScope(...) { return errRedirectBody }`): `go test ./internal/api -run 'TestRedirectBodyReplaySameScope|TestRedirectBodyDroppingAllowed|TestRedirectBodylessAllowed|TestDownloadRedirectBodylessAllowed|TestArtifactRedirectBodylessAllowed|TestRedirectBodyWithoutGetBodyNotFollowed' -v` failed all six body-dropping controls, all six body-less controls, and both real `Download` and `ArtifactZip` 307/308 controls; same-scope and no-`GetBody` controls passed as expected.
+- [x] Every mutation was restored by its exact inverse string edit. The same focused command without `-v` passed after each restoration, and `git diff --exit-code -- internal/api/transport.go internal/api/errors.go` returned 0 after every restoration.
+- [x] After the last restoration, `go test ./internal/api && make fmt && make test && make lint && make race && make build` passed; lint reported 0 issues.
+- [x] `git diff --check` and tracked/cached diff inspections confirm no mutation remains; status contains only the preserved unrelated untracked `PLAN.md` at clean ref `f2cab5f`.
 
 **Dependencies:** Tasks 1–3.
 
@@ -101,8 +106,8 @@ Status: approved — Task 3 complete, Task 4 in progress
 
 ## Checkpoint: Preservation contract
 
-- [ ] Every preservation control passes and all mutations are restored green with no diff.
-- [ ] Focused API tests, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass.
+- [x] Every preservation control passes and all mutations are restored green with no diff.
+- [x] Focused API tests, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass.
 
 ## Task 5: Changelog fragments
 
