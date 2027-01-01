@@ -1,8 +1,9 @@
 # Spec: Phase 6e close-out — V1
 
 Module id: `phase-close`
-Status: approved
+Status: implemented
 Parent map: `spec/capability-map.md`
+Implementation and verification evidence: `tasks/todo.md` Tasks 1–7 and PR #74. B-71 and the v0.4.0 release remain separate human-led work.
 Authoritative task specification: `docs/PHASE6-TASKS.md` section `6e — Secrets, variables, closing`
 Phase checklist: `docs/PHASE6.txt` section `6e` and `Acceptance criteria fázy 6`
 Existing PR: https://github.com/maymeow/fjo/pull/74

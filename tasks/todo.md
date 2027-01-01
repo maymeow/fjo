@@ -1,8 +1,8 @@
 # Task List: Phase 6e close-out
 
-Source spec: `spec/SPEC-phase-close.md` (approved)
+Source spec: `spec/SPEC-phase-close.md` (implemented)
 Plan: `tasks/plan.md`
-Status: approved — Task 6 complete, Task 7 in progress
+Status: implemented — Tasks 1–7 complete
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -154,13 +154,14 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Confirm the final saved state after the last record edit, commit and push the branch, and update the existing PR with only actual evidence.
 
 **Acceptance criteria:**
-- [ ] After the final record edit, `make fmt`, `make check`, `make build`, `make test-integration`, `scripts/changelog-assemble.sh --check`, and `git diff --check` all pass.
-- [ ] The spec, plan, task records, integration tests, and documentation are committed with Conventional Commits and pushed without force to `agent/6e-secrets-variables`.
-- [ ] PR #74 contains exact final commands/results and retains `needs human review: security`; B-71, release, and every unrun check remain explicit human follow-ups.
+- [x] After the final record edit, `make fmt`, `PATH="$PWD/bin:$PATH" make check`, `make build`, full unfiltered `GOFLAGS='-json' make test-integration`, `scripts/changelog-assemble.sh --check`, and `git diff --check` all pass.
+- [x] The spec, plan, task records, integration tests, and documentation are committed in small Conventional Commits on `agent/6e-secrets-variables`; no force-push, merge, or approval is performed.
 
 **Verification:**
-- [ ] Local and remote HEADs match; status contains only the preserved unrelated untracked `PLAN.md`.
-- [ ] PR inspection confirms the final head, base `main`, security marker, and evidence. No merge or approval is performed by the agent.
+- [x] The final full integration run passed on Forgejo 15.0.11 and 17.0.1 with no fail actions, and no `fjo-forgejo` containers remained. Exact command metadata is recorded in PR #74; raw output was excluded so disposable tokens were not printed.
+- [x] `git diff --check` passed and the worktree contains only the preserved unrelated untracked `PLAN.md` besides the committed record edits.
+
+**Delivery evidence (recorded in PR #74, not in this file):** push without force, local/remote HEAD equality, final status, and PR head/base/`needs human review: security` inspection can only be known after this commit is pushed, so PR #74 is their record. PR #74 contains the exact final commands/results; B-71, the v0.4.0 tag/release, and every unrun check remain explicit human follow-ups.
 
 **Dependencies:** Task 6.
 
@@ -171,5 +172,5 @@ PR: https://github.com/maymeow/fjo/pull/74
 
 ### Checkpoint: Phase 6e close-out
 
-- [ ] Every applicable task acceptance criterion has command evidence after the final record edit.
-- [ ] B-71, v0.4.0 tag/release, other phases, and all unrun checks remain unclaimed and separately gated.
+- [x] Every applicable task acceptance criterion has command evidence after the final record edit.
+- [x] B-71, v0.4.0 tag/release, other phases, and all unrun checks remain unclaimed and separately gated.

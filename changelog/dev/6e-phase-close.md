@@ -43,6 +43,13 @@ Verification:
   56 pass actions with no fail actions, and all three new Actions tests passing
   on both versions. Raw output was excluded from the transcript so disposable
   tokens were not printed.
+- Final verification after the last record edit: `make fmt`,
+  `PATH="$PWD/bin:$PATH" make check`, `make build`, full unfiltered
+  `GOFLAGS='-json' make test-integration`,
+  `scripts/changelog-assemble.sh --check`, and `git diff --check` all passed.
+  Task status is recorded in `tasks/todo.md` Task 7 and exact command metadata
+  in PR #74; raw integration output was again excluded so disposable tokens
+  were not printed.
 
 Notes / next steps:
 - B-71, the v0.4.0 tag/release, and post-merge release evidence remain

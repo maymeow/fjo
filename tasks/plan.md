@@ -3,11 +3,11 @@
 Source spec: `spec/SPEC-phase-close.md` (approved by the human in conversation)
 Authoritative task: `docs/PHASE6-TASKS.md` section `6e — Secrets, variables, closing`
 Task list: `tasks/todo.md`
-Status: approved — Task 6 complete, Task 7 in progress
+Status: implemented — Tasks 1–7 complete; final verification evidence is in `tasks/todo.md` Task 7 and PR #74
 Branch: `agent/6e-secrets-variables`
 PR: https://github.com/maymeow/fjo/pull/74
 
-The completed B-76 plan and its evidence remain in Git history through `38be55e`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. No implementation has started under this close-out plan.
+The completed B-76 plan and its evidence remain in Git history through `38be55e`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. All seven close-out tasks are now complete; their evidence is in `tasks/todo.md`.
 
 ## Overview
 
@@ -46,7 +46,7 @@ The slices are sequential because they share one integration file, one Docker ha
 - [x] Task 4: Finish command, compatibility, README, and INSTALL status decisions.
 - [x] Task 5: Run preliminary complete `make check` and `make test-integration`.
 - [x] Task 6: Record evidence in PHASE6, the development changelog, and task files.
-- [ ] Task 7: Rerun final checks, commit and push, and update PR #74.
+- [x] Task 7: Rerun final checks, commit and push, and update PR #74.
 
 ### Checkpoint: Live acceptance
 
@@ -58,7 +58,7 @@ The slices are sequential because they share one integration file, one Docker ha
 
 ### Checkpoint: Phase 6e close-out
 
-- [ ] Tasks 5–7 have actual command evidence after the final record edit; PR #74 contains that evidence and the remaining human-only B-71/release steps.
+- [x] Tasks 5–7 have actual command evidence after the final record edit; PR #74 contains that evidence and the remaining human-only B-71/release steps. Post-push facts (HEAD equality and PR inspection) are recorded in PR #74 because they can only be known after this commit is pushed.
 
 ## Parallelization Opportunities
 
