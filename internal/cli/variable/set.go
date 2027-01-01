@@ -2,10 +2,13 @@ package variable
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/maymeow/fjo/internal/api"
 	"github.com/maymeow/fjo/internal/app"
 	"github.com/maymeow/fjo/internal/cli/cmdutil"
 	"github.com/maymeow/fjo/internal/fjoerr"
@@ -57,10 +60,19 @@ func runSet(ctx context.Context, f *app.Factory, cmd *cobra.Command, o setOption
 	if err != nil {
 		return err
 	}
-	if err := client.CreateRepoVariable(ctx, ref.Owner, ref.Name, name, value); err != nil {
+	createErr := client.CreateRepoVariable(ctx, ref.Owner, ref.Name, name, value)
+	if createErr == nil {
+		cmdutil.ReportAction(f, "Created variable", name)
+		return nil
+	}
+	var apiErr *api.APIError
+	if !errors.As(createErr, &apiErr) || apiErr.StatusCode != http.StatusConflict {
+		return createErr
+	}
+	if err := client.UpdateRepoVariable(ctx, ref.Owner, ref.Name, name, value); err != nil {
 		return err
 	}
-	cmdutil.ReportAction(f, "Created variable", name)
+	cmdutil.ReportAction(f, "Updated variable", name)
 	return nil
 }
 

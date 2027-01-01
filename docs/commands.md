@@ -456,8 +456,10 @@ JSON fields for repository Actions variables: `name`, `value`.
 empty. File, stdin, and visible-prompt input trims trailing CR/LF and rejects
 empty results with usage exit 10; an explicitly empty `--body-file ""` and
 using both source flags are also usage errors. Explicit `-` reads stdin even on
-a TTY. A successful POST reports `Created variable <name>` on a terminal;
-non-TTY success is silent.
+a TTY. A successful POST reports `Created variable <name>` on a terminal. A
+concrete POST 409 response triggers exactly one PUT with the same `value`-only
+body and reports `Updated variable <name>` instead; other POST errors and every
+PUT error are returned without another request. Non-TTY success is silent.
 
 ## fjo ssh-key
 

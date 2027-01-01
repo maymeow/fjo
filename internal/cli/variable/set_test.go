@@ -1,6 +1,8 @@
 package variable_test
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -46,13 +48,20 @@ func writeVariableValueFile(t *testing.T, content string) string {
 
 func assertVariableSetRequest(t *testing.T, h *harness, method, path, value string) {
 	t.Helper()
-	if len(h.reqs) != 1 {
-		t.Fatalf("requests = %d, want 1", len(h.reqs))
+	assertVariableSetSequence(t, h, []string{method}, path, value)
+}
+
+func assertVariableSetSequence(t *testing.T, h *harness, methods []string, path, value string) {
+	t.Helper()
+	if len(h.reqs) != len(methods) {
+		t.Fatalf("requests = %d, want %d: %+v", len(h.reqs), len(methods), h.reqs)
 	}
-	r := h.reqs[0]
 	wantBody := `{"value":` + strconv.Quote(value) + `}`
-	if r.method != method || r.path != path || r.query != "" || r.body != wantBody {
-		t.Errorf("request = %s %s?%s body %s, want %s %s with empty query and body %s", r.method, r.path, r.query, r.body, method, path, wantBody)
+	for i, method := range methods {
+		r := h.reqs[i]
+		if r.method != method || r.path != path || r.query != "" || r.body != wantBody {
+			t.Errorf("request %d = %s %s?%s body %s, want %s %s with empty query and body %s", i, r.method, r.path, r.query, r.body, method, path, wantBody)
+		}
 	}
 }
 
@@ -271,3 +280,148 @@ func TestVariableSetInputValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestVariableSetFallback(t *testing.T) {
+	for _, status := range []int{http.StatusCreated, http.StatusNoContent} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method {
+				case http.MethodPost:
+					w.WriteHeader(http.StatusConflict)
+					fmt.Fprint(w, `{"message":"post conflict"}`)
+				case http.MethodPut:
+					w.WriteHeader(status)
+				default:
+					w.WriteHeader(http.StatusBadRequest)
+				}
+			})
+			r := h.run(true, "", "variable", "set", "space slash/name", "-R", "acme/site", "--body", "new-value")
+			if r.code != fjoerr.ExitOK || r.stdout != "" || !strings.Contains(r.stderr, "✓ Updated variable space slash/name") {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q", r.code, r.stdout, r.stderr)
+			}
+			if strings.Contains(r.stderr, "Created variable") || strings.Contains(r.stderr, "post conflict") {
+				t.Errorf("fallback reported the wrong action or initial error: %q", r.stderr)
+			}
+			assertVariableSetSequence(t, h, []string{http.MethodPost, http.MethodPut}, variablesPath+"/space%20slash%2Fname", "new-value")
+		})
+	}
+
+	t.Run("non-TTY silent", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+		if r.code != fjoerr.ExitOK || r.stdout != "" || r.stderr != "" {
+			t.Errorf("exit = %d, stdout = %q, stderr = %q", r.code, r.stdout, r.stderr)
+		}
+		assertVariableSetSequence(t, h, []string{http.MethodPost, http.MethodPut}, variablesPath+"/TOKEN", "abc")
+	})
+}
+
+func TestVariableSetErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		want   fjoerr.ExitCode
+	}{
+		{name: "bad request", status: http.StatusBadRequest, want: fjoerr.ExitError},
+		{name: "forbidden", status: http.StatusForbidden, want: fjoerr.ExitForbidden},
+		{name: "missing", status: http.StatusNotFound, want: fjoerr.ExitNotFound},
+		{name: "invalid", status: http.StatusUnprocessableEntity, want: fjoerr.ExitConflict},
+	}
+	for _, tc := range tests {
+		t.Run("POST "+tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, `{"message":"post server text"}`)
+			})
+			r := h.run(true, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+			if r.code != tc.want || !strings.Contains(r.stderr, "post server text") {
+				t.Errorf("exit = %d, want %d; stdout = %q, stderr = %q", r.code, tc.want, r.stdout, r.stderr)
+			}
+			if strings.Contains(r.stderr, "Created variable") || strings.Contains(r.stderr, "Updated variable") {
+				t.Errorf("error reported success: %q", r.stderr)
+			}
+			assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "abc")
+		})
+
+		t.Run("PUT "+tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					w.WriteHeader(http.StatusConflict)
+					fmt.Fprint(w, `{"message":"post conflict"}`)
+					return
+				}
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, `{"message":"put server text"}`)
+			})
+			r := h.run(true, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+			if r.code != tc.want || !strings.Contains(r.stderr, "put server text") {
+				t.Errorf("exit = %d, want %d; stdout = %q, stderr = %q", r.code, tc.want, r.stdout, r.stderr)
+			}
+			if strings.Contains(r.stderr, "post conflict") || strings.Contains(r.stderr, "Created variable") || strings.Contains(r.stderr, "Updated variable") {
+				t.Errorf("PUT error returned the wrong error or report: %q", r.stderr)
+			}
+			assertVariableSetSequence(t, h, []string{http.MethodPost, http.MethodPut}, variablesPath+"/TOKEN", "abc")
+		})
+	}
+
+	t.Run("PUT conflict", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusConflict)
+			if r.Method == http.MethodPost {
+				fmt.Fprint(w, `{"message":"post conflict"}`)
+				return
+			}
+			fmt.Fprint(w, `{"message":"put conflict"}`)
+		})
+		r := h.run(true, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+		if r.code != fjoerr.ExitConflict || !strings.Contains(r.stderr, "put conflict") {
+			t.Errorf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		if strings.Contains(r.stderr, "post conflict") || strings.Contains(r.stderr, "Updated variable") {
+			t.Errorf("PUT conflict returned the wrong error or report: %q", r.stderr)
+		}
+		assertVariableSetSequence(t, h, []string{http.MethodPost, http.MethodPut}, variablesPath+"/TOKEN", "abc")
+	})
+
+	t.Run("network failure does not fall back", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		requests := 0
+		h.configure = func(f *app.Factory) {
+			f.HTTPTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				requests++
+				return nil, errors.New("network boom")
+			})
+		}
+		r := h.run(true, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+		if r.code != fjoerr.ExitUnavailable || requests != 1 {
+			t.Errorf("exit = %d, requests = %d, stderr = %q; want one failed request", r.code, requests, r.stderr)
+		}
+		if strings.Contains(r.stderr, "Created variable") || strings.Contains(r.stderr, "Updated variable") {
+			t.Errorf("network error reported success: %q", r.stderr)
+		}
+	})
+
+	t.Run("sanitized server error", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"message":"bad\u001b[2J"}`)
+		})
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+		if r.code != fjoerr.ExitError || !strings.Contains(r.stderr, "bad^[[2J") {
+			t.Errorf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		if strings.Contains(r.stderr, "\x1b") {
+			t.Errorf("unsanitized server error in %q", r.stderr)
+		}
+	})
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

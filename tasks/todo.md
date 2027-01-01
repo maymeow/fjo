@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 4 complete, Task 5 in progress
+Status: approved — Task 5 complete, Task 6 in progress
 
 ## Task 1: Projection and command group
 
@@ -111,14 +111,14 @@ Status: approved — Task 4 complete, Task 5 in progress
 **Description:** Complete set with the approved single PUT fallback, path-based Updated reports, and full mutation error behavior.
 
 **Acceptance criteria:**
-- [ ] Only a concrete APIError with StatusCode 409 after POST triggers exactly one UpdateRepoVariable call; 400/403/404/422/network/other errors never fall back.
-- [ ] POST and PUT bodies contain only `value`, never rename `name` or owner/repository IDs; PUT failure returns its sanitized error with no further request.
-- [ ] Successful fallback reports `Updated variable <name>` only on a TTY; initial POST success keeps Created reports, and set API errors preserve approved exit codes/server text.
+- [x] Only a concrete APIError with StatusCode 409 after POST triggers exactly one UpdateRepoVariable call; 400/403/404/422/network/other errors never fall back.
+- [x] POST and PUT bodies contain only `value`, never rename `name` or owner/repository IDs; PUT failure returns its sanitized error with no further request.
+- [x] Successful fallback reports `Updated variable <name>` only on a TTY; initial POST success keeps Created reports, and set API errors preserve approved exit codes/server text.
 
 **Verification:**
-- [ ] Write request-sequence/fallback tests first and confirm RED with `go test ./internal/cli/variable -run 'TestVariableSet(Fallback|Errors)'`.
-- [ ] After implementation, all `TestVariableSet` tests and `go test ./internal/cli/variable ./internal/output` pass.
-- [ ] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`.
+- [x] `go test ./internal/cli/variable -run 'TestVariableSet(Fallback|Errors)'` failed before implementation: fallback cases stopped after POST and every PUT scenario was missing.
+- [x] After implementation, all `TestVariableSet` tests and `go test ./internal/cli/variable ./internal/output` pass.
+- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; built set help exposes only the approved flags.
 
 **Dependencies:** Task 4.
 
@@ -131,8 +131,8 @@ Status: approved — Task 4 complete, Task 5 in progress
 
 ## Checkpoint: Set contract
 
-- [ ] Every input/empty/newline case and POST/PUT request sequence passes, including zero-request validation failures.
-- [ ] Format, full unit tests, lint, and build pass before get/delete.
+- [x] Every input/empty/newline case and POST/PUT request sequence passes, including zero-request validation failures.
+- [x] Format, full unit tests, lint, and build pass before get/delete.
 
 ## Task 6: Variable get end to end
 
