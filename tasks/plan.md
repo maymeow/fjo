@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — Task 1 complete, Task 2 in progress
+Status: approved — Task 2 complete, Task 3 in progress
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -40,7 +40,7 @@ The order is sequential because root registration, `variable.go`, documentation,
 ### Foundation and list
 
 - [x] Task 1: Add the two-field projection, sanitized view, and command group without `VariableFields` or subcommands.
-- [ ] Task 2: Publish `VariableFields` and its documentation catalog before any list implementation.
+- [x] Task 2: Publish `VariableFields` and its documentation catalog before any list implementation.
 - [ ] Task 3: Implement `variable list`/`ls` end to end and establish the shared CLI harness.
 
 ### Checkpoint: Foundation and list

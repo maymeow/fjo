@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 1 complete, Task 2 in progress
+Status: approved — Task 2 complete, Task 3 in progress
 
 ## Task 1: Projection and command group
 
@@ -33,13 +33,13 @@ Status: approved — Task 1 complete, Task 2 in progress
 **Description:** Publish the exact two-field JSON contract and catalog before list wiring so every intermediate state passes the catalog guards.
 
 **Acceptance criteria:**
-- [ ] `VariableFields` contains exactly `name` and `value`, with tests rejecting `data`, owner/repository IDs, and other unapproved fields.
-- [ ] The catalog is registered in `documentedJSONFieldCatalogs()` and `docs/commands.md` contains the matching `<!-- json-fields:VariableFields -->` entry.
-- [ ] `TestJSONFieldsDocumented` and `TestJSONFieldsCatalogTableComplete` pass without implementing list yet.
+- [x] `VariableFields` contains exactly `name` and `value`, with tests rejecting `data`, owner/repository IDs, and other unapproved fields.
+- [x] The catalog is registered in `documentedJSONFieldCatalogs()` and `docs/commands.md` contains the matching `<!-- json-fields:VariableFields -->` entry.
+- [x] `TestJSONFieldsDocumented` and `TestJSONFieldsCatalogTableComplete` pass without implementing list yet.
 
 **Verification:**
-- [ ] Add field/catalog tests first and confirm the expected RED gates with `go test ./internal/output -run 'Test(VariableFields|JSONFields)'`.
-- [ ] After implementation and documentation, `go test ./internal/output`, `make fmt`, and `make test` pass.
+- [x] `go test ./internal/output -run 'Test(VariableFields|JSONFields)'` confirmed three RED gates: undefined `VariableFields`, missing catalog registration, then missing `<!-- json-fields:VariableFields -->` documentation.
+- [x] After implementation and documentation, the focused tests, `go test ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass.
 
 **Dependencies:** Task 1.
 

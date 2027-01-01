@@ -433,6 +433,13 @@ reported only after success. For both mutation commands, server-side name
 errors preserve the server text: HTTP 400 exits 1, 403 exits 11, 404 exits 12,
 and 409/422 exit 13.
 
+## fjo variable
+
+Work with the Actions variables of a repository. The repository is selected with
+`-R/--repo [HOST/]OWNER/REPO`.
+<!-- json-fields:VariableFields -->
+JSON fields for repository Actions variables: `name`, `value`.
+
 ## fjo ssh-key
 
 Work with the SSH keys of the authenticated user. All commands target the host

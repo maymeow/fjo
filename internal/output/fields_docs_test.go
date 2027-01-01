@@ -63,6 +63,7 @@ func documentedJSONFieldCatalogs() []struct {
 		{"SSHKeyFields", SSHKeyFields},
 		{"DeployKeyFields", DeployKeyFields},
 		{"SecretFields", SecretFields},
+		{"VariableFields", VariableFields},
 	}
 }
 

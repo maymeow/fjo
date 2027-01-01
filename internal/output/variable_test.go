@@ -2,10 +2,17 @@ package output
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/maymeow/fjo/internal/api"
 )
+
+func TestVariableFields(t *testing.T) {
+	if got := strings.Join(VariableFields, ","); got != "name,value" {
+		t.Errorf("VariableFields = %q, want exactly name,value", got)
+	}
+}
 
 func TestVariableProjection(t *testing.T) {
 	got := NewVariable(api.ActionVariable{Name: "TOKEN", Data: "first\nsecond", OwnerID: 42, RepoID: 7})
