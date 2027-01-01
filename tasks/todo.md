@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Tasks 1–5 complete; Task 6 paused; short-value Delta 1–2 complete, Delta 3 in progress
+Status: approved — Tasks 1–6 and short-value delta technically complete; human module review pending
 
 ## Task 1: Metadata projection and command group
 
@@ -136,14 +136,14 @@ Status: approved — Tasks 1–5 complete; Task 6 paused; short-value Delta 1–
 **Description:** Complete the module-local user/developer changelog, review the full diff against the spec, and run final no-leak, mutation, and project checks.
 
 **Acceptance criteria:**
-- [ ] `changelog/6e-secrets.added.md` and `changelog/dev/6e-secrets.md` follow `changelog/README.md`; command docs and the SecretFields catalog are accurate and complete.
-- [ ] Every spec success criterion has evidence, including all no-leak scenarios and mutation probes for the created/updated branch and a deliberate projection leak.
-- [ ] Final format, unit, lint, race, and build checks pass; `make check` and live integration remain explicitly deferred to `phase-close`.
+- [x] `changelog/6e-secrets.added.md` and `changelog/dev/6e-secrets.md` follow `changelog/README.md`; command docs and the SecretFields catalog are accurate and complete.
+- [x] Every spec success criterion has evidence, including all no-leak scenarios and mutation probes for the created/updated branch and a deliberate projection leak.
+- [x] Final format, unit, lint, race, and build checks pass; `make check` and live integration remain explicitly deferred to `phase-close`.
 
 **Verification:**
-- [ ] Fragment validation passes: `scripts/changelog-assemble.sh --check`.
-- [ ] Focused and final checks pass after the last edit: `go test ./internal/cli/secret ./internal/output`, `make fmt`, `make test`, `make lint`, `make race`, and `make build`.
-- [ ] Both mutations fail for the expected reason, are restored, and the affected tests rerun green; inspect the final diff against every line of `spec/SPEC-secrets.md` and record any unrun check.
+- [x] Fragment validation passes: `scripts/changelog-assemble.sh --check`.
+- [x] Focused and final checks pass on restored HEAD `5dc912a`: `go test ./internal/cli/secret ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build`.
+- [x] Both original mutations fail for the expected reason, are restored, and the affected tests rerun green; the final diff was inspected against `spec/SPEC-secrets.md` and unrun checks are recorded below and in the delta tasks.
 
 **Dependencies:** Tasks 1–5.
 
@@ -158,10 +158,10 @@ Status: approved — Tasks 1–5 complete; Task 6 paused; short-value Delta 1–
 
 ## Checkpoint: Module complete
 
-- [ ] All six tasks and every spec success criterion are met with command evidence.
-- [ ] All no-leak scenarios and both mutation probes pass; restored code reruns green.
-- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [ ] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
+- [x] All six tasks and every spec success criterion are met with command evidence.
+- [x] All no-leak scenarios and both original mutation probes pass; restored code reruns green.
+- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [x] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
 - [ ] Human reviews the completed module before the next dependent module is implemented.
 
 ## Delta Task 1: Short-value boundary tests
@@ -205,21 +205,30 @@ Status: approved — complete
 
 ## Delta Task 3: Mutation evidence and delta close
 
-Status: approved — in progress
+Status: implemented — technical verification complete; human module review pending
 
 **Description:** Prove the new guard and the original module’s critical branches are test-covered, restore all mutations, and complete the paused Task 6 verification without expanding scope.
 
 **Acceptance criteria:**
-- [ ] Removing or inverting the new length guard makes Delta 1 tests fail for the expected reason; restoring it makes them pass.
-- [ ] The original created/updated branch inversion and deliberate value-projection leak each fail for the expected reason, are restored, and have affected tests rerun green.
-- [ ] The delta status is marked `implemented` only after its behavior ships, and the parent spec/task records reflect the approved minimum and actual evidence.
+- [x] Inverting the length guard from `< 4` to `>= 4` made all 11 boundary cases fail for the expected reasons; restoring it made `TestSecretSetShortValues` pass with no diff.
+- [x] The original created/updated inversion swapped both action reports, and the deliberate projection leak exposed `list-data-LEAK-MARKER` in all six structured-output scenarios; both were restored and their affected tests rerun green with no diff.
+- [x] The delta status is marked `implemented`, and the parent spec/task records reflect the approved minimum and actual evidence.
 - [ ] Human reviews the completed secrets module before any `variables` implementation.
 
 **Verification:**
-- [ ] `scripts/changelog-assemble.sh --check` passes.
-- [ ] After the last edit and restoration: `go test ./internal/cli/secret ./internal/output`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
-- [ ] Record that `make check` and live Forgejo 15/17 integration were not run and remain assigned to `phase-close`.
+- [x] `scripts/changelog-assemble.sh --check` passes.
+- [x] After restoration: `go test ./internal/cli/secret ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass on HEAD `5dc912a`.
+- [x] `make check` and live Forgejo 15/17 integration were not run and remain assigned to `phase-close`.
 
 **Dependencies:** Delta Task 2 and original Tasks 1–5; original Task 6 closes only with this delta.
 
 **Files likely touched:** `spec/SPEC-secrets-short-values.md`, `tasks/plan.md`, `tasks/todo.md`; no application code beyond Delta Task 2.
+
+## Follow-ups
+
+Non-blocking review findings left unchanged because they are outside the approved module and delta boundaries:
+
+- The shared redactor still ignores values shorter than four bytes for other commands. Repository `secret set` now rejects those values locally; any shared redaction change needs its own spec and security review.
+- Shared `client.JSON` drains nil-output response bodies without a bound, which also affects `DeleteRepoSecret`. No shared HTTP-client change was made here.
+- Delete confirmation interpolates a raw user-supplied name (self-injection, consistent with existing commands), and `secret set` reads before repository resolution (UX only, matching the approved webhook pattern).
+- The general structured-output documentation could clarify that secret names are normalized in every output form. The secret-specific behavior and tests already follow the approved spec.

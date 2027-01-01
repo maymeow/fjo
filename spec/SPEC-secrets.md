@@ -3,7 +3,7 @@
 Module id: `secrets`
 Status: approved
 Parent map: `spec/capability-map.md`
-Approved delta: `spec/SPEC-secrets-short-values.md` (four-byte minimum)
+Implemented delta: `spec/SPEC-secrets-short-values.md` (four-byte minimum)
 Dependencies: approved `actions-api` module and merged 6d `cmdutil.ReadSecret`
 
 ## Objective
@@ -176,4 +176,4 @@ Use `httptest` servers and the `cli.Run`/`iostreams.Test` harness pattern from `
 
 ## Open Questions
 
-None. Empty-name behavior is resolved by `cmdutil.RequireNames`; server-side name errors remain HTTP 400 → exit 1. The documentation boundary was resolved by the approved map revision assigning module-local command docs, JSON catalogs, and changelog fragments to this module. The short-value redaction gap is resolved by the approved four-byte minimum delta referenced above.
+None. Empty-name behavior is resolved by `cmdutil.RequireNames`; server-side name errors remain HTTP 400 → exit 1. The documentation boundary was resolved by the approved map revision assigning module-local command docs, JSON catalogs, and changelog fragments to this module. The short-value redaction gap is resolved by the implemented four-byte minimum delta referenced above.

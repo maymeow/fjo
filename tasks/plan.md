@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Module id: `secrets`
-Status: approved — short-value delta spec and plan approved; Delta 1–2 complete, Delta 3 in progress
+Status: approved — secrets technical verification complete; human module review pending
 Task list: `tasks/todo.md`
 
 The completed `actions-api` plan remains in Git history; it has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -49,12 +49,12 @@ The order is sequential because the command group, documentation, and test harne
 
 - [x] Task 4: Implement `secret set` end to end.
 - [x] Task 5: Implement `secret delete` end to end.
-- [ ] Task 6: Complete changelog fragments and final verification.
+- [x] Task 6: Complete changelog fragments and final verification.
 
 ### Checkpoint: Module complete
 
-- [ ] All spec success criteria and no-leak scenarios pass, including mutation probes.
-- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [x] All spec success criteria and no-leak scenarios pass, including mutation probes.
+- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
 - [ ] Human reviews the module before the next dependent module is implemented.
 
 Full acceptance criteria and verification commands are in `tasks/todo.md`.
@@ -88,7 +88,7 @@ None. Implementation starts only after the human approves this plan and `tasks/t
 ## Approved Delta: Short-value redaction
 
 Source spec: `spec/SPEC-secrets-short-values.md` (approved in `eab97f7`)
-Status: spec and plan approved — Delta 1–2 complete, Delta 3 in progress
+Status: implemented — technical verification complete; human module review pending
 
 The confirmed three-byte server-echo leak is closed by rejecting values shorter than four bytes in `secret set`, immediately after the existing single `ReadSecret` call and before repository resolution. Shared `internal/logging` and `internal/cli/cmdutil` code remains unchanged. This delta must finish before the original Task 6 final verification and module approval; it does not start `variables`, B-76, or `phase-close` work.
 
@@ -96,7 +96,7 @@ The confirmed three-byte server-echo leak is closed by rejecting values shorter 
 
 - [x] Delta 1: Add short-value and byte-boundary tests first, then confirm the short-value cases fail on the current implementation.
 - [x] Delta 2: Add the four-byte minimum guard in `secret set` and update the parent spec, command docs, and both changelog fragments.
-- [ ] Delta 3: Run the new guard mutation plus the original Task 6 mutation probes, restore every mutation, run all final checks, close the delta records, and obtain human module review.
+- [ ] Delta 3: Run the new guard mutation plus the original Task 6 mutation probes, restore every mutation, run all final checks, close the delta records, and obtain human module review (technical evidence complete; human review pending).
 
 ### Delta dependency and verification
 
@@ -113,4 +113,4 @@ Required evidence includes one-, two-, and three-byte rejection through file/std
 
 ### Delta open questions
 
-None after spec approval. Implementation starts only after the human approves this delta plan and its task list; approval of the original secrets plan is not being requested again.
+None. Delta implementation and technical verification are complete; only human module review remains before `variables`.

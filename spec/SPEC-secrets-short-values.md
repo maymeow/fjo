@@ -1,6 +1,6 @@
 # Spec Delta: Secrets short-value redaction
 
-Status: approved
+Status: implemented
 Parent spec: `spec/SPEC-secrets.md`
 Module id: `secrets`
 
