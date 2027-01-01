@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: approved — Task 1 in progress
+Status: approved — Task 1 complete, Task 2 in progress
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -16,14 +16,15 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Add the integration build-tagged file and the first real-Forgejo acceptance slice for repository Actions secrets, reusing the existing runner and API helpers.
 
 **Acceptance criteria:**
-- [ ] On Forgejo 15.0.11 and 17.0.1, secret set/create, list, update, and delete work through the real CLI; list metadata is correct and no value is exposed.
-- [ ] Invalid-name server 400 behavior is exit 1 with server text; `secret set --body ...` is rejected at parse time without creating a secret.
-- [ ] Non-TTY delete without `--yes` exits 10 and deletes nothing; deleting a missing secret exits 12.
-- [ ] No tested stdout, stderr, or `--debug` line contains the disposable secret marker. Secret readback is verified as unsupported rather than adding a secret GET.
+- [x] On Forgejo 15.0.11 and 17.0.1, secret set/create, list, update, and delete work through the real CLI; list metadata is correct and no value is exposed.
+- [x] Invalid-name server 400 behavior is exit 1 with server text; `secret set --body ...` is rejected at parse time without creating a secret.
+- [x] Non-TTY delete without `--yes` exits 10 and deletes nothing; deleting a missing secret exits 12.
+- [x] No tested stdout, stderr, or `--debug` line contains the disposable secret marker. Raw secret readback returned HTTP 405; no secret GET was added.
 
 **Verification:**
-- [ ] Run `make test-integration` and record the actual result for both versions, including the new test name. Any contradiction is preserved for human review.
-- [ ] Run `gofmt` on the new file and `go test ./internal/api ./internal/cli/secret` for regression evidence.
+- [x] First live run passed on both versions: `GOFLAGS='-run=^TestSecretsAgainstForgejo$ -json' make test-integration` reported `TestSecretsAgainstForgejo` pass on 15.0.11 (0.83s) and 17.0.1 (0.66s). The jq filter emitted only test metadata and excluded raw output.
+- [x] `gofmt` completed; compile-only `go test -tags=integration ./test/integration -run '^TestSecretsAgainstForgejo$' -count=1 -v` skipped as expected without live env; `go test ./internal/api ./internal/cli/secret` passed.
+- [x] `go vet -tags=integration ./test/integration` and `./bin/golangci-lint-fjo run --build-tags integration ./test/integration` passed (0 issues). `git diff --check` passed and no `fjo-forgejo` containers remained.
 
 **Dependencies:** Approved spec, plan, and task list.
 
