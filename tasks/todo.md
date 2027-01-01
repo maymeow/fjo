@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Tasks 1–6 and short-value delta technically complete; human module review pending
+Status: complete — secrets module and short-value delta approved; variables specification next
 
 ## Task 1: Metadata projection and command group
 
@@ -162,7 +162,7 @@ Status: approved — Tasks 1–6 and short-value delta technically complete; hum
 - [x] All no-leak scenarios and both original mutation probes pass; restored code reruns green.
 - [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
 - [x] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
-- [ ] Human reviews the completed module before the next dependent module is implemented.
+- [x] Human reviews the completed module before the next dependent module is implemented (approved at final HEAD `2223c48`).
 
 ## Delta Task 1: Short-value boundary tests
 
@@ -205,7 +205,7 @@ Status: approved — complete
 
 ## Delta Task 3: Mutation evidence and delta close
 
-Status: implemented — technical verification complete; human module review pending
+Status: implemented — human module review complete
 
 **Description:** Prove the new guard and the original module’s critical branches are test-covered, restore all mutations, and complete the paused Task 6 verification without expanding scope.
 
@@ -213,7 +213,7 @@ Status: implemented — technical verification complete; human module review pen
 - [x] Inverting the length guard from `< 4` to `>= 4` made all 11 boundary cases fail for the expected reasons; restoring it made `TestSecretSetShortValues` pass with no diff.
 - [x] The original created/updated inversion swapped both action reports, and the deliberate projection leak exposed `list-data-LEAK-MARKER` in all six structured-output scenarios; both were restored and their affected tests rerun green with no diff.
 - [x] The delta status is marked `implemented`, and the parent spec/task records reflect the approved minimum and actual evidence.
-- [ ] Human reviews the completed secrets module before any `variables` implementation.
+- [x] Human reviews the completed secrets module before any `variables` implementation (approved at final HEAD `2223c48`).
 
 **Verification:**
 - [x] `scripts/changelog-assemble.sh --check` passes.
