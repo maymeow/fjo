@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 4 complete, Task 5 in progress
+Status: approved — Task 5 complete, Task 6 in progress
 
 ## Task 1: Scope-aware body refusal
 
@@ -114,13 +114,13 @@ Status: approved — Task 4 complete, Task 5 in progress
 **Description:** Record the user-visible security fix and the actual implementation/verification evidence without expanding into aggregate phase-close documentation.
 
 **Acceptance criteria:**
-- [ ] `changelog/6e-b76-redirect.fixed.md` explains refused out-of-scope body replay and preserved body-less downloads from the user's point of view.
-- [ ] `changelog/dev/6e-b76-redirect.md` follows `changelog/README.md`, uses the actual write date, and records only implemented behavior and evidence from Tasks 1–4.
-- [ ] No aggregate compatibility/README/INSTALL/PHASE6 edit or unrun live-integration claim is introduced.
+- [x] `changelog/6e-b76-redirect.fixed.md` explains refused out-of-scope body replay and preserved body-less downloads from the user's point of view.
+- [x] `changelog/dev/6e-b76-redirect.md` follows `changelog/README.md`, uses the actual write date `2027-01-01` from `2027-01-01T09:11:25.965Z`, and records only implemented behavior and evidence from Tasks 1–4.
+- [x] No aggregate compatibility/README/INSTALL/PHASE6 edit or unrun live-integration claim is introduced; the development log explicitly leaves independent review, human close, `make check`, and live integration gated.
 
 **Verification:**
-- [ ] `scripts/changelog-assemble.sh --check` passes.
-- [ ] `make test` passes with fragment validation included.
+- [x] `scripts/changelog-assemble.sh --check` passes after both fragments are written.
+- [x] `make test` passes after fragment validation, invoked as `scripts/changelog-assemble.sh --check && make test`.
 
 **Dependencies:** Tasks 1–4.
 
