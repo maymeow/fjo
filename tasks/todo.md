@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Tasks 1–6 complete; Task 7 awaiting human approval
+Status: complete — B-76 delta approved at a6eda915c5279d7deb06354bc1e69e5ae549914a; phase-close remains separately gated
 
 ## Task 1: Scope-aware body refusal
 
@@ -163,24 +163,26 @@ Status: approved — Tasks 1–6 complete; Task 7 awaiting human approval
 
 **Acceptance criteria:**
 - [x] `tasks/plan.md` and `tasks/todo.md` reflect Tasks 1–6 evidence, independent review, deferred checks, and every completed checkpoint.
-- [ ] The human approves the B-76 delta at an identified technical ref; approval is recorded without claiming `make check` or live integration.
+- [x] The human approved the B-76 delta at technical ref `a6eda915c5279d7deb06354bc1e69e5ae549914a` (`2027-01-01T09:54:43.454Z`); approval is recorded without claiming `make check` or live integration.
 - [x] `phase-close` has not started and remains separately gated.
 
 **Verification:**
-- [ ] After the final task-record edit and before the approval commit, rerun `go test ./internal/api`, `scripts/changelog-assemble.sh --check`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` on the identified clean ref.
-- [ ] `git diff --check` passes and status contains only the preserved unrelated untracked `PLAN.md` before the approval commit.
-- [ ] Human approval and its technical ref are recorded in the final task records and commit.
+- [x] On identified clean ref `a6eda915c5279d7deb06354bc1e69e5ae549914a`, `go test ./internal/api && scripts/changelog-assemble.sh --check && make fmt && make test && make lint && make race && make build` passed. After this final approval record edit, the same suite plus `git diff --check` is rerun before the approval commit.
+- [x] The candidate ref passed `git diff --check` and contained only the preserved unrelated untracked `PLAN.md` before approval recording; the approval diff is limited to `tasks/plan.md`, `tasks/todo.md`, `spec/capability-map.md`, and `docs/BACKLOG.txt`.
+- [x] Human approval and technical ref `a6eda915c5279d7deb06354bc1e69e5ae549914a` are recorded in the final task records and approval commit.
 
 **Dependencies:** Tasks 1–6.
 
 **Files likely touched:**
 - `tasks/plan.md`
 - `tasks/todo.md`
+- `spec/capability-map.md`
+- `docs/BACKLOG.txt`
 
-**Estimated scope:** Small — 2 files.
+**Estimated scope:** Small — 4 record files.
 
 ## Checkpoint: Module complete
 
-- [ ] Every spec success criterion has command evidence; changelog validation and the full required check suite pass after the final record edit.
-- [ ] Independent security review has no unresolved Critical/Required findings and human approval is recorded.
+- [x] Every spec success criterion has command evidence; changelog validation and the full required check suite pass after the final record edit.
+- [x] Independent security review has no unresolved Critical/Required findings and human approval is recorded at `a6eda915c5279d7deb06354bc1e69e5ae549914a`.
 - [x] `make check`, live Forgejo integration, aggregate phase-close docs, B-71, and release work remain unclaimed and separately gated.

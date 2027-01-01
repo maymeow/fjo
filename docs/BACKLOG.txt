@@ -1617,6 +1617,10 @@ Decision:
   findings. Evidence and required local checks are recorded in
   `tasks/todo.md`. Human B-76 close remains separate; `make check` and live
   Forgejo integration remain `phase-close` gates.
+- 2027-01-01: human approved B-76 at technical ref
+  `a6eda915c5279d7deb06354bc1e69e5ae549914a` (`2027-01-01T09:54:43.454Z`).
+  `phase-close`, `make check`, and live integration remain separately gated;
+  no PR or push has been opened.
 
 Follow-ups (separate human triage; not changed by B-76):
 - Review the pre-existing `inScope` escaped-path/dot-segment normalization

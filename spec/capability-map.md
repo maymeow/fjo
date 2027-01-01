@@ -1,7 +1,7 @@
 # Capability Map: Phase 6e — Secrets, Variables, Close-out
 
 Status: approved
-Revision: 2027-01-01 — B-76 implementation and independent security review complete; human close and phase-close remain separately gated
+Revision: 2027-01-01 — B-76 implementation, independent security review, and human close complete at a6eda91; phase-close remains separately gated
 
 | Module id | Responsibility | Depends on |
 |---|---|---|
@@ -12,6 +12,6 @@ Revision: 2027-01-01 — B-76 implementation and independent security review com
 
 Build order: `actions-api` → `secrets` and `variables` in parallel → B-76 redirect delta → `phase-close`.
 
-B-76 implementation is complete in `spec/SPEC-b76-redirect.md` at independently reviewed ref `c0ba056`, with real-client regression/preservation tests, restored mutation evidence, changelog fragments, and two APPROVE reviews with no unresolved Critical/Required findings. Human B-76 approval and `phase-close` remain separately gated.
+B-76 implementation is complete in `spec/SPEC-b76-redirect.md` at independently reviewed ref `c0ba056`, with real-client regression/preservation tests, restored mutation evidence, changelog fragments, and two APPROVE reviews with no unresolved Critical/Required findings. Human B-76 approval is recorded at technical ref `a6eda91`; `phase-close` remains separately gated.
 
 Repository scope only. Organization and user scopes, `/user/actions/secrets`, the B-71 workflow edit, and the v0.4.0 release are outside this initiative; B-71 and the release require separate human-led work.

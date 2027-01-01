@@ -1,7 +1,7 @@
 # Implementation Plan: B-76 Redirect Body Replay
 
 Source spec: `spec/SPEC-b76-redirect.md`
-Status: approved — Tasks 1–6 complete; Task 7 awaiting human approval
+Status: complete — B-76 delta approved at a6eda915c5279d7deb06354bc1e69e5ae549914a; phase-close remains separately gated
 Task list: `tasks/todo.md`
 
 The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.
@@ -58,12 +58,12 @@ The order is sequential because the policy, sentinel, classification, and real-c
 
 - [x] Task 5: Add the user-facing fixed fragment and internal development log.
 - [x] Task 6: Obtain independent security review, then mark the delta implemented and fold parent records.
-- [ ] Task 7: Record task evidence and obtain separate human approval before phase-close.
+- [x] Task 7: Record task evidence and obtain separate human approval before phase-close (approved at `a6eda915c5279d7deb06354bc1e69e5ae549914a`).
 
 ### Checkpoint: Module complete
 
-- [ ] Changelog validation and the full required check suite pass after the final record edit; independent review has no unresolved Critical/Required findings.
-- [ ] Human approves the identified technical ref; `make check`, live integration, and phase-close remain unclaimed.
+- [x] Changelog validation and the full required check suite pass after the final record edit; independent review has no unresolved Critical/Required findings.
+- [x] Human approved technical ref `a6eda915c5279d7deb06354bc1e69e5ae549914a` at `2027-01-01T09:54:43.454Z`; `make check`, live integration, and phase-close remain unclaimed.
 
 Full acceptance criteria and verification commands are in `tasks/todo.md`.
 
