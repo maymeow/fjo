@@ -1,93 +1,80 @@
-# Implementation Plan: B-76 Redirect Body Replay
+# Implementation Plan: Phase 6e close-out
 
-Source spec: `spec/SPEC-b76-redirect.md`
-Status: complete — B-76 delta approved at a6eda915c5279d7deb06354bc1e69e5ae549914a; phase-close remains separately gated
+Source spec: `spec/SPEC-phase-close.md` (approved by the human in conversation)
+Authoritative task: `docs/PHASE6-TASKS.md` section `6e — Secrets, variables, closing`
 Task list: `tasks/todo.md`
+Status: approved — Task 1 in progress
+Branch: `agent/6e-secrets-variables`
+PR: https://github.com/maymeow/fjo/pull/74
 
-The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.
+The completed B-76 plan and its evidence remain in Git history through `38be55e`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. No implementation has started under this close-out plan.
 
 ## Overview
 
-Prevent shared-client redirect hops from resending request bodies outside the existing instance scope. Prove the leak with real-client tests first, add the smallest scope-aware 307/308 guard and permanent error classification, then prove every required preservation case, mutation, changelog, and independent security review before human close. No transport code changes before this plan is approved.
+Complete only the existing `6e-secrets-variables` task. Add real Forgejo acceptance coverage for the already implemented secret and variable commands, finish aggregate documentation, record only evidence-backed phase completion, run the full checks, and update PR #74. Do not start another phase or reimplement completed commands.
 
 ## Architecture Decisions
 
-- Bind `checkRedirect` to the existing `scope` computed in `New`; use the upcoming request's status and structural body (`Body != nil && Body != http.NoBody`) with `inScope`. Do not read or buffer bodies and do not change exported contracts.
-- Refuse only 307/308 hops that would send a body outside scheme/host/base path. Return the static sentinel `refusing to resend a request body outside the instance scope` and classify it as general, non-transient, and non-retryable in `internal/api/errors.go`.
-- Preserve same-scope method/body/token behavior, body-dropping 301/302/303 hops, nil/`http.NoBody` cross-scope downloads, custom no-`GetBody` no-follow behavior, and existing TLS/proxy/chain/token rules.
-- Use real `http.Client`/`httptest` abuse and preservation tests, not only direct helper calls. Keep `authTransport` unchanged as defense in depth and add no dependency.
-- Land both changelog fragments and fold the implemented outcome into the delta spec, parent API spec, capability map, and backlog only after verification and independent security review. Aggregate phase-close docs and live integration remain separate.
+- Use `docs/PHASE6-TASKS.md` and the approved `spec/SPEC-phase-close.md` as the scope contract. The approved capability map already places `phase-close` after `secrets`, `variables`, and B-76; no new capability map or module is needed.
+- Add acceptance coverage in thin slices in `test/integration/actions_vars_test.go`: secret lifecycle, variable lifecycle, then permissions. Reuse `configured`, `envRunner`, `envRunnerToken`, `createAccount`, and the typed API client.
+- Secret coverage is set/list/update/delete; no secret GET will be invented. Variable coverage also includes get and the live POST 409 to PUT fallback.
+- Permission fixtures use a public user repository for 403/exit 11 and a private organization containing a private repository for hidden-org 404/exit 12. Verify that denied commands do not mutate server state.
+- Treat the new integration tests as acceptance characterization of existing behavior. Record first-run results honestly. A live contradiction stops for a human decision; it is not hidden or fixed by weakening a test.
+- Keep v0.3.0 as the latest released version in README/INSTALL. Describe Phase 6e as unreleased where needed; do not claim that v0.4.0 exists. INSTALL needs no feature-specific change, and that decision will be recorded in the development log.
+- Tick `docs/PHASE6.txt` boxes only with evidence. B-71, the v0.4.0 tag/release, and unmet acceptance criteria remain unchecked with an explicit reason.
+- The session is interactive (`AGENT_MODE` unset and `.agent/task.md` absent), so the unattended `.agent/status.md` workflow does not apply and the stale 6c file is not touched.
 
 ## Dependency Graph
 
 ```text
-Task 1: scope-aware body refusal
-  → Task 2: permanent classification/no retry
-  → Task 3: preservation matrix
-  → Task 4: mutations + full verification
-  → Task 5: changelog fragments
-  → Task 6: independent security review + parent record folding
-  → Task 7: human close
+Task 1: secret lifecycle integration
+  → Task 2: variable lifecycle integration
+  → Task 3: permission integration
+  → Task 4: aggregate documentation
+  → Task 5: preliminary full verification
+  → Task 6: PHASE6/changelog/task evidence
+  → Task 7: final verification, commit, push, and PR #74 update
 ```
 
-The order is sequential because the policy, sentinel, classification, and real-client test harness share the same files. High-risk refusal and retry behavior come before documentation and close-out.
+The slices are sequential because they share one integration file, one Docker harness, and one PR. Docker integration runs must never run in parallel.
 
 ## Task List
 
-### Refusal and classification
+- [ ] Task 1: Add real-Forgejo secret lifecycle and non-disclosure acceptance tests.
+- [ ] Task 2: Add real-Forgejo variable lifecycle and update-fallback acceptance tests.
+- [ ] Task 3: Add public 403 and hidden-org 404 permission acceptance tests.
+- [ ] Task 4: Finish command, compatibility, README, and INSTALL status decisions.
+- [ ] Task 5: Run preliminary complete `make check` and `make test-integration`.
+- [ ] Task 6: Record evidence in PHASE6, the development changelog, and task files.
+- [ ] Task 7: Rerun final checks, commit and push, and update PR #74.
 
-- [x] Task 1: Add real-client 307/308 body-leak tests and the minimal scope-aware refusal policy.
-- [x] Task 2: Classify the policy sentinel as general and prove replayable requests are not retried.
+### Checkpoint: Live acceptance
 
-### Checkpoint: Refusal contract
+- [ ] Tasks 1–3 pass on Forgejo 15.0.11 and 17.0.1, or every contradiction is preserved and presented for a human decision.
 
-- [x] Cross-origin and out-of-base-path targets receive no marker; errors are general and non-retryable.
-- [x] `make fmt`, `make test`, `make lint`, and `make build` pass.
+### Checkpoint: Documentation
 
-### Preservation and verification
+- [ ] Task 4 leaves no stale `planned` Phase 6e label and no claim that an uncreated release exists.
 
-- [x] Task 3: Pin same-scope, multi-hop, body-dropping, body-less download, and no-`GetBody` behavior.
-- [x] Task 4: Run guard/`NoBody`/classification mutations, restore them, and run all required checks.
+### Checkpoint: Phase 6e close-out
 
-### Checkpoint: Preservation contract
-
-- [x] Every preservation control passes and all mutations are restored green with no diff.
-- [x] Focused API tests, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
-
-### Documentation and review
-
-- [x] Task 5: Add the user-facing fixed fragment and internal development log.
-- [x] Task 6: Obtain independent security review, then mark the delta implemented and fold parent records.
-- [x] Task 7: Record task evidence and obtain separate human approval before phase-close (approved at `a6eda915c5279d7deb06354bc1e69e5ae549914a`).
-
-### Checkpoint: Module complete
-
-- [x] Changelog validation and the full required check suite pass after the final record edit; independent review has no unresolved Critical/Required findings.
-- [x] Human approved technical ref `a6eda915c5279d7deb06354bc1e69e5ae549914a` at `2027-01-01T09:54:43.454Z`; `make check`, live integration, and phase-close remain unclaimed.
-
-Full acceptance criteria and verification commands are in `tasks/todo.md`.
+- [ ] Tasks 5–7 have actual command evidence after the final record edit; PR #74 contains that evidence and the remaining human-only B-71/release steps.
 
 ## Parallelization Opportunities
 
-- No implementation slices are safe to parallelize: they share `client.go`, `transport.go`, `errors.go`, and the redirect test harness.
-- Changelog writing follows the verified behavior so it contains evidence rather than predictions. Independent review follows the complete code/test/changelog diff.
-- `phase-close` must not start in parallel; it depends on this delta's human approval.
+- Read-only documentation and integration audits already completed independently; their findings are incorporated above.
+- Implementation and Docker verification are sequential. No second Forgejo run may overlap the active one.
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Policy blocks only literal origin and misses same-origin/out-of-base-path leaks | High | Bind the existing `inScope` boundary and pin that exact case with a real-client test. |
-| Guard breaks artifact/release downloads or body-dropping redirects | High | Add nil/`NoBody`, 301/302/303, `Download`, and `ArtifactZip` controls; mutate an overbroad guard to prove they catch it. |
-| Policy error becomes unavailable and retries a replayable GET | High | Add the sentinel to permanent classification and count origin calls with `MaxRetries > 0`. |
-| Policy reads or logs sensitive bodies | High | Use structural body presence and a static sentinel; assert markers are absent from errors/debug output. |
-| Tests exercise only the helper and miss Go's actual redirect behavior | High | Require real `http.Client`/`httptest` leak and preservation tests, including multi-hop and no-`GetBody` cases. |
-| Scope expands into aggregate docs or live verification | Medium | Stop at delta records/changelog; leave `make check`, live integration, and phase-close explicitly unclaimed. |
-
-## Definition of Done
-
-A task is checked only when its acceptance criteria are met, new abuse tests failed before the fix and pass afterward, preservation controls remain green, formatting/lint pass, and real-client behavior is exercised. The delta is complete only when all spec criteria, changelog, mutation evidence, required checks, independent security review, parent record folding, and human approval are complete. `make check` and live Forgejo integration are not claimed here.
+| Real Forgejo behavior contradicts the task specification | High | Preserve the failing result, record it in BACKLOG/PHASE6, and stop for a human decision instead of weakening the test. |
+| Secret markers leak into output or debug logs | High | Assert marker absence on every applicable CLI result and avoid printing markers in failure messages. |
+| Containers or disposable accounts remain after a run | Medium | Use the project cleanup trap, inspect its output, and stop any process started for verification. |
+| Documentation claims an uncreated v0.4.0 release | Medium | Keep v0.3.0 as latest release and label Phase 6e unreleased; leave B-71/tag boxes unchecked. |
+| Scope expands beyond 6e | High | Touch only the files named in `tasks/todo.md`; record unrelated findings as follow-ups. |
 
 ## Open Questions
 
-None. The spec and instance-scope choice are approved. Implementation starts only after the human approves this plan and `tasks/todo.md`.
+None about scope or acceptance. The human approved this plan and task list in conversation; Task 1 may start.

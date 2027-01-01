@@ -1,188 +1,167 @@
-# Task List: B-76 Redirect Body Replay
+# Task List: Phase 6e close-out
 
-Source spec: `spec/SPEC-b76-redirect.md`
+Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: complete — B-76 delta approved at a6eda915c5279d7deb06354bc1e69e5ae549914a; phase-close remains separately gated
+Status: approved — Task 1 in progress
+PR: https://github.com/maymeow/fjo/pull/74
 
-## Task 1: Scope-aware body refusal
+## Checkpoint: Specification and plan
 
-**Description:** Prove the current 307/308 body leak with real-client tests, then bind redirect policy to the existing instance scope and add the minimal structural body guard and static sentinel.
+- [x] `spec/SPEC-phase-close.md` covers objective, commands, structure, style, testing, boundaries, success criteria, deferred work, and open questions.
+- [x] The human approved the spec in conversation.
+- [x] The human approved the plan and task list in conversation. Task 1 may start.
+
+## Task 1: Secret lifecycle integration
+
+**Description:** Add the integration build-tagged file and the first real-Forgejo acceptance slice for repository Actions secrets, reusing the existing runner and API helpers.
 
 **Acceptance criteria:**
-- [x] Cross-origin and same-origin/out-of-base-path 307/308 tests fail before the fix because the target receives a marker; after the fix the origin is called once, the target zero times, and the exact static refusal is returned without the marker in errors/debug output.
-- [x] The policy uses the upcoming 307/308 request, non-nil/non-`http.NoBody` body, and existing `inScope` target check; it does not read bodies, change exported contracts, or alter `authTransport`.
-- [x] Same-scope requests and existing downgrade behavior remain green; the chain-limit check remains unchanged and in the same precedence position.
+- [ ] On Forgejo 15.0.11 and 17.0.1, secret set/create, list, update, and delete work through the real CLI; list metadata is correct and no value is exposed.
+- [ ] Invalid-name server 400 behavior is exit 1 with server text; `secret set --body ...` is rejected at parse time without creating a secret.
+- [ ] Non-TTY delete without `--yes` exits 10 and deletes nothing; deleting a missing secret exits 12.
+- [ ] No tested stdout, stderr, or `--debug` line contains the disposable secret marker. Secret readback is verified as unsupported rather than adding a secret GET.
 
 **Verification:**
-- [x] `go test ./internal/api -run 'TestRedirectBodyReplayRefused'` failed before implementation in all four cases: each target received the marker with empty Authorization and a nil error; all four pass afterward.
-- [x] `go test ./internal/api`, `make fmt`, and `make lint` (0 issues) pass after the slice.
+- [ ] Run `make test-integration` and record the actual result for both versions, including the new test name. Any contradiction is preserved for human review.
+- [ ] Run `gofmt` on the new file and `go test ./internal/api ./internal/cli/secret` for regression evidence.
 
-**Dependencies:** None; approved spec `cc86b4f` and plan approval are required before starting.
+**Dependencies:** Approved spec, plan, and task list.
 
 **Files likely touched:**
-- `internal/api/client.go`
-- `internal/api/transport.go`
-- `internal/api/transport_test.go` (new)
+- `test/integration/actions_vars_test.go` (new)
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — one focused integration file.
 
-## Task 2: Permanent classification and no retry
+## Task 2: Variable lifecycle integration
 
-**Description:** Add classification and real-client retry tests for the new sentinel, then make the smallest `internal/api/errors.go` change needed to keep policy refusal general and permanent.
+**Description:** Extend the same integration file with real variable create/list/get/update/delete coverage and the live POST 409 to one PUT fallback.
 
 **Acceptance criteria:**
-- [x] `errors.Is` finds the sentinel through the client error chain; `fjoerr.KindOf` is general (exit 1), and `IsTransient` is false.
-- [x] A replayable GET with a body and `MaxRetries > 0` calls the origin exactly once and never calls the redirect target after refusal.
-- [x] Existing network, TLS, downgrade, and chain-limit classification remains unchanged.
+- [ ] On both Forgejo versions, variable set/create, list, get, update, and delete work through the real CLI.
+- [ ] Structured output maps server `data` to public `value`; get returns the updated value after the POST 409 fallback and list contains one logical variable.
+- [ ] Invalid-name behavior is exit 1 with server text; missing get/delete exits 12; non-TTY delete without `--yes` exits 10 and changes nothing.
 
 **Verification:**
-- [x] `go test ./internal/api -run 'TestRedirectBody(PolicyErrorNotRetried|ErrorClassification)'` failed after Task 1 with unavailable/transient errors and four origin calls; both tests pass after the classification fix, and the strengthened refusal tests also pass.
-- [x] `go test ./internal/api` passes.
+- [ ] Run `make test-integration` and record the actual result for both versions, including the new test name.
+- [ ] Run `go test ./internal/cli/variable` for regression evidence.
 
 **Dependencies:** Task 1.
 
 **Files likely touched:**
-- `internal/api/errors.go`
-- `internal/api/transient_test.go`
-- `internal/api/transport_test.go`
+- `test/integration/actions_vars_test.go`
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — one focused integration file.
 
-## Checkpoint: Refusal contract
+## Task 3: Permission integration
 
-- [x] Cross-origin and out-of-base-path targets receive no marker; policy errors are general and non-retryable.
-- [x] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before preservation work.
-
-## Task 3: Redirect preservation matrix
-
-**Description:** Add the required characterization and preservation controls around the new guard, making only minimal corrections if a control exposes an overbroad implementation.
+**Description:** Add real public-repository and hidden-organization permission fixtures for both new command groups.
 
 **Acceptance criteria:**
-- [x] Same-scope 307/308 preserves exact method/body/token handling; a multi-hop case allows an in-scope first hop and refuses the later out-of-scope hop before its target.
-- [x] Cross-scope 301/302/303 delivers Go's expected GET/HEAD with no body or Authorization; nil, `http.NoBody`, and empty-reader cross-scope 307/308 requests succeed without body/token, including real `Download` and `ArtifactZip` controls.
-- [x] A custom body without `GetBody` retains Go's original-response/no-follow behavior and sends nothing to the target.
+- [ ] A non-admin on a public repository receives exit 11 (403) for every applicable secret and variable list/read/write/delete operation.
+- [ ] An outsider receives exit 12 (404) for the same operations on a private repository inside a private organization.
+- [ ] Denied operations leave the seeded secret metadata and variable value unchanged, create no intruder values, and leak no secret marker.
 
 **Verification:**
-- [x] `go test ./internal/api -run 'TestRedirect|TestDownloadRedirect|TestArtifactRedirect' -v` passes all refusal, same-scope, multi-hop, body-dropping, body-less, download, artifact, and no-`GetBody` controls. The first run exposed a test mux path mismatch (404 before redirect); correcting only the registrations made the controls pass without production changes.
-- [x] `go test ./internal/api`, `make fmt`, `make lint` (0 issues), and `git diff --check` pass. Task 4's overbroad-guard mutation must still make these controls fail, proving they are not vacuous.
+- [ ] Run `make test-integration` and record the actual result for both versions, including the permission test name and admin-side state checks.
+- [ ] Confirm disposable repositories, organizations, accounts, and containers are cleaned up.
 
 **Dependencies:** Tasks 1–2.
 
 **Files likely touched:**
-- `internal/api/transport_test.go`
-- `internal/api/release_assets_test.go` (new if needed)
-- `internal/api/actions_artifacts_test.go` (new if needed)
+- `test/integration/actions_vars_test.go`
 
-**Estimated scope:** Medium — 3 files.
+**Estimated scope:** Medium — one focused integration file.
 
-## Task 4: Mutation and full verification
+### Checkpoint: Live acceptance
 
-**Description:** Prove the new guard and controls catch regressions, restore every mutation, and run the complete required local verification before documentation close.
+- [ ] Tasks 1–3 have actual passing evidence on Forgejo 15.0.11 and 17.0.1, or all contradictions are documented and presented for a human decision.
 
-**Acceptance criteria:**
-- [x] Removing the out-of-scope body guard fails the leak tests; treating `http.NoBody` as protected fails download controls; removing permanent classification fails the replayable-GET retry test. An overbroad all-out-of-scope guard also fails preservation controls.
-- [x] Every mutation is restored and affected tests rerun green with no production diff.
-- [x] After the last restoration, `go test ./internal/api`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass; `make check` and live integration remain unclaimed.
+## Task 4: Aggregate documentation
 
-**Verification:**
-- [x] Guard-removal mutation: `go test ./internal/api -run 'TestRedirectBodyReplayRefusedCrossOrigin|TestRedirectBodyReplayRefusedOutsideBasePath|TestRedirectBodyReplayMultiHop' -v` failed as expected; every cross-origin/out-of-base-path 307/308 target and the multi-hop target received its marker with a nil error.
-- [x] `NoBody`-exemption-removal mutation: `go test ./internal/api -run 'TestRedirectBodylessAllowed|TestDownloadRedirectBodylessAllowed|TestArtifactRedirectBodylessAllowed' -v` failed in both empty-reader subtests because their upcoming replay body is `http.NoBody`. Initial nil/`NoBody` requests have no `GetBody`, so Go gives those upcoming requests a nil body; the real nil-body `Download`/`ArtifactZip` controls therefore stayed green under this mutation and were proven non-vacuous by the overbroad mutation below.
-- [x] Classification-removal mutation: `go test ./internal/api -run 'TestRedirectBodyErrorClassification|TestRedirectBodyPolicyErrorNotRetried' -v` failed with `unavailable`/transient errors and four origin calls instead of one.
-- [x] Overbroad mutation (`if !inScope(...) { return errRedirectBody }`): `go test ./internal/api -run 'TestRedirectBodyReplaySameScope|TestRedirectBodyDroppingAllowed|TestRedirectBodylessAllowed|TestDownloadRedirectBodylessAllowed|TestArtifactRedirectBodylessAllowed|TestRedirectBodyWithoutGetBodyNotFollowed' -v` failed all six body-dropping controls, all six body-less controls, and both real `Download` and `ArtifactZip` 307/308 controls; same-scope and no-`GetBody` controls passed as expected.
-- [x] Every mutation was restored by its exact inverse string edit. The same focused command without `-v` passed after each restoration, and `git diff --exit-code -- internal/api/transport.go internal/api/errors.go` returned 0 after every restoration.
-- [x] After the last restoration, `go test ./internal/api && make fmt && make test && make lint && make race && make build` passed; lint reported 0 issues.
-- [x] `git diff --check` and tracked/cached diff inspections confirm no mutation remains; status contains only the preserved unrelated untracked `PLAN.md` at clean ref `f2cab5f`.
-
-**Dependencies:** Tasks 1–3.
-
-**Files likely touched temporarily:**
-- `internal/api/transport.go`
-- `internal/api/errors.go`
-- `internal/api/transport_test.go`
-- `tasks/plan.md`
-- `tasks/todo.md`
-
-**Estimated scope:** Medium — 5 files; all production mutations restored.
-
-## Checkpoint: Preservation contract
-
-- [x] Every preservation control passes and all mutations are restored green with no diff.
-- [x] Focused API tests, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass.
-
-## Task 5: Changelog fragments
-
-**Description:** Record the user-visible security fix and the actual implementation/verification evidence without expanding into aggregate phase-close documentation.
+**Description:** Remove stale Phase 6e planning labels and align command/error documentation without claiming an uncreated release.
 
 **Acceptance criteria:**
-- [x] `changelog/6e-b76-redirect.fixed.md` explains refused out-of-scope body replay and preserved body-less downloads from the user's point of view.
-- [x] `changelog/dev/6e-b76-redirect.md` follows `changelog/README.md`, uses the actual write date `2027-01-01` from `2027-01-01T09:11:25.965Z`, and records only implemented behavior and evidence from Tasks 1–4.
-- [x] No aggregate compatibility/README/INSTALL/PHASE6 edit or unrun live-integration claim is introduced; the development log explicitly leaves independent review, human close, `make check`, and live integration gated.
+- [ ] `docs/compatibility.md` marks repository secrets and variables supported on Forgejo 15 and 17, notes repo-only scope and no secret GET, and no longer says `planned` for Phase 6e.
+- [ ] `docs/commands.md` has consistent invalid-name/error-mapping documentation for both secrets and variables.
+- [ ] README describes Phase 6e accurately as unreleased while keeping v0.3.0 as latest release. INSTALL keeps its released-version examples unchanged; the no-change decision is recorded for Task 6.
 
 **Verification:**
-- [x] `scripts/changelog-assemble.sh --check` passes after both fragments are written.
-- [x] `make test` passes after fragment validation, invoked as `scripts/changelog-assemble.sh --check && make test`.
+- [ ] `scripts/changelog-assemble.sh --check`, `make test`, and `git diff --check` pass.
+- [ ] Manual diff inspection confirms no v0.4.0 release claim and no org/user-scope promise.
+
+**Dependencies:** Tasks 1–3 and their live evidence.
+
+**Files likely touched:**
+- `docs/commands.md`
+- `docs/compatibility.md`
+- `README.md`
+- `INSTALL.md` (read-only decision; edit only if the approved labeling decision requires it)
+
+**Estimated scope:** Medium — at most four documentation files.
+
+## Task 5: Preliminary full verification
+
+**Description:** Run the complete required checks on the implementation and documentation before writing final phase evidence.
+
+**Acceptance criteria:**
+- [ ] `make check` passes, including formatting, vet, project linters, unit tests, race tests, and `govulncheck`.
+- [ ] The complete `make test-integration` suite passes on Forgejo 15.0.11 and 17.0.1, including all pre-existing integration tests.
+- [ ] `make build` and `scripts/changelog-assemble.sh --check` pass.
+
+**Verification:**
+- [ ] Record the exact commands, results, and any failure output in the task evidence and scratchpad. Do not claim a check that did not run.
+- [ ] Any live contradiction or out-of-scope failure stops for a human decision rather than being hidden.
 
 **Dependencies:** Tasks 1–4.
 
-**Files likely touched:**
-- `changelog/6e-b76-redirect.fixed.md`
-- `changelog/dev/6e-b76-redirect.md`
+**Files likely touched:** none; this is a verification slice.
 
-**Estimated scope:** Small — 2 files.
+**Estimated scope:** Small — verification only.
 
-## Task 6: Independent security review and parent records
+## Task 6: Phase and changelog evidence
 
-**Description:** Review the complete code/test/changelog diff independently, resolve any Critical/Required findings, then mark the delta implemented and fold the outcome into parent records.
+**Description:** Record only the evidence established by Tasks 1–5 and leave human-only or unmet items explicitly open.
 
 **Acceptance criteria:**
-- [x] Independent security review at identified clean ref `c0ba0568ad0fc2e0719b0669bc1c281255767dd2` completes with no unresolved Critical/Required findings. No PR or push exists; any future PR must be marked `needs human review: security`.
-- [x] `spec/SPEC-b76-redirect.md` becomes `Status: implemented`; `spec/SPEC-actions-api.md` references the implemented delta; `spec/capability-map.md` records B-76 implementation complete.
-- [x] `docs/BACKLOG.txt` marks B-76 done and appends the actual decision/evidence without rewriting earlier entries; post-fold focused API tests, changelog validation, and all required project checks pass.
+- [ ] `docs/PHASE6.txt` ticks implemented 6e items and only those acceptance criteria with evidence. B-71, tag/release, and every unmet criterion remain unchecked with a reason.
+- [ ] `changelog/dev/6e-phase-close.md` uses the actual write date and records implemented close-out work and exact verification evidence without claiming B-71, release, or unrun checks.
+- [ ] `tasks/plan.md` and `tasks/todo.md` contain the same evidence and explicitly preserve the completed B-76 history in Git.
 
 **Verification:**
-- [x] `/root/b76-security-review` returned APPROVE at `5abb477` and refreshed APPROVE at `c0ba056`, with no unresolved Critical/Required findings. At `c0ba056` it ran focused refusal/multi-hop tests and `go test ./internal/api -count=1` (pass, 14.867s); at `5abb477` it also ran the full API package and focused redirect/download/artifact race tests successfully.
-- [x] `/root/b76-code-review` returned APPROVE at `5abb477` and refreshed APPROVE at `c0ba056`, with Critical none and Required none. At `c0ba056` it ran focused tests, `TestRedirectBody`, the full API package (pass, 14.9s), `gofmt -l`, and `go vet`; at `5abb477` it also ran focused race tests including token/retry controls, `internal/fjoerr` tests, and changelog validation. Neither reviewer ran the Makefile suite; the main-agent evidence is recorded separately.
-- [x] The direct returned-error marker-absence evidence gap was resolved by test-only commit `c0ba056`; both reviewers re-reviewed that exact three-line delta and confirmed it is nil-safe, non-vacuous, and regression-free. No production code changed after the initial APPROVE refs.
-- [x] Non-blocking follow-ups are recorded in `docs/BACKLOG.txt`: pre-existing escaped-path/dot-segment scope semantics shared with B-27, raw redirect `Location` debug logging, and missing direct chain-limit/proxy-focused evidence. Default-port handling fails closed; the `NoBody` mutation nuance is documented; the original RED run has no separate identifiable ref; optional retry-test error-marker consistency and other test nits remain unchanged. None is a Critical/Required finding or expanded into this delta. Task 1 wording no longer claims direct chain-limit test evidence.
-- [x] Review limitation: the code reviewer reported extra mutations in an isolated temporary copy despite the read-only brief. Those results are not gate evidence and were not repeated; acceptance relies on the main-agent in-worktree mutation record and the reviewers' read-only project tests and source analysis.
-- [x] Post-fold verification: `go test ./internal/api && scripts/changelog-assemble.sh --check && make fmt && make test && make lint && make race && make build && git diff --check` passed on the folded records (lint 0 issues; race API 37.871s). The same command is rerun after this final record edit and before the Task 6 commit.
+- [ ] `scripts/changelog-assemble.sh --check` and `git diff --check` pass.
+- [ ] Manual checkbox audit confirms no unsupported box was ticked.
 
-**Dependencies:** Tasks 1–5.
+**Dependencies:** Task 5.
 
 **Files likely touched:**
-- `spec/SPEC-b76-redirect.md`
-- `spec/SPEC-actions-api.md`
-- `spec/capability-map.md`
-- `docs/BACKLOG.txt`
-
-**Estimated scope:** Medium — 4 files.
-
-## Task 7: Human close
-
-**Description:** Record the complete task evidence and obtain separate human approval of the identified technical ref before any phase-close work.
-
-**Acceptance criteria:**
-- [x] `tasks/plan.md` and `tasks/todo.md` reflect Tasks 1–6 evidence, independent review, deferred checks, and every completed checkpoint.
-- [x] The human approved the B-76 delta at technical ref `a6eda915c5279d7deb06354bc1e69e5ae549914a` (`2027-01-01T09:54:43.454Z`); approval is recorded without claiming `make check` or live integration.
-- [x] `phase-close` has not started and remains separately gated.
-
-**Verification:**
-- [x] On identified clean ref `a6eda915c5279d7deb06354bc1e69e5ae549914a`, `go test ./internal/api && scripts/changelog-assemble.sh --check && make fmt && make test && make lint && make race && make build` passed. After this final approval record edit, the same suite plus `git diff --check` is rerun before the approval commit.
-- [x] The candidate ref passed `git diff --check` and contained only the preserved unrelated untracked `PLAN.md` before approval recording; the approval diff is limited to `tasks/plan.md`, `tasks/todo.md`, `spec/capability-map.md`, and `docs/BACKLOG.txt`.
-- [x] Human approval and technical ref `a6eda915c5279d7deb06354bc1e69e5ae549914a` are recorded in the final task records and approval commit.
-
-**Dependencies:** Tasks 1–6.
-
-**Files likely touched:**
+- `docs/PHASE6.txt`
+- `changelog/dev/6e-phase-close.md` (new)
 - `tasks/plan.md`
 - `tasks/todo.md`
-- `spec/capability-map.md`
-- `docs/BACKLOG.txt`
 
-**Estimated scope:** Small — 4 record files.
+**Estimated scope:** Medium — four record files.
 
-## Checkpoint: Module complete
+## Task 7: Final verification and PR update
 
-- [x] Every spec success criterion has command evidence; changelog validation and the full required check suite pass after the final record edit.
-- [x] Independent security review has no unresolved Critical/Required findings and human approval is recorded at `a6eda915c5279d7deb06354bc1e69e5ae549914a`.
-- [x] `make check`, live Forgejo integration, aggregate phase-close docs, B-71, and release work remain unclaimed and separately gated.
+**Description:** Confirm the final saved state after the last record edit, commit and push the branch, and update the existing PR with only actual evidence.
+
+**Acceptance criteria:**
+- [ ] After the final record edit, `make fmt`, `make check`, `make build`, `make test-integration`, `scripts/changelog-assemble.sh --check`, and `git diff --check` all pass.
+- [ ] The spec, plan, task records, integration tests, and documentation are committed with Conventional Commits and pushed without force to `agent/6e-secrets-variables`.
+- [ ] PR #74 contains exact final commands/results and retains `needs human review: security`; B-71, release, and every unrun check remain explicit human follow-ups.
+
+**Verification:**
+- [ ] Local and remote HEADs match; status contains only the preserved unrelated untracked `PLAN.md`.
+- [ ] PR inspection confirms the final head, base `main`, security marker, and evidence. No merge or approval is performed by the agent.
+
+**Dependencies:** Task 6.
+
+**Files likely touched:**
+- All files from Tasks 1–6, committed in small logical slices
+
+**Estimated scope:** Medium — final verification and delivery only.
+
+### Checkpoint: Phase 6e close-out
+
+- [ ] Every applicable task acceptance criterion has command evidence after the final record edit.
+- [ ] B-71, v0.4.0 tag/release, other phases, and all unrun checks remain unclaimed and separately gated.
