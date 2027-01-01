@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: approved — Task 4 complete, Task 5 in progress
+Status: approved — Task 5 complete, Task 6 in progress
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -111,13 +111,14 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Run the complete required checks on the implementation and documentation before writing final phase evidence.
 
 **Acceptance criteria:**
-- [ ] `make check` passes, including formatting, vet, project linters, unit tests, race tests, and `govulncheck`.
-- [ ] The complete `make test-integration` suite passes on Forgejo 15.0.11 and 17.0.1, including all pre-existing integration tests.
-- [ ] `make build` and `scripts/changelog-assemble.sh --check` pass.
+- [x] `make check` passes, including formatting, vet, project linters, unit tests, race tests, and `govulncheck`.
+- [x] The complete `make test-integration` suite passes on Forgejo 15.0.11 and 17.0.1, including all pre-existing integration tests.
+- [x] `make build` and `scripts/changelog-assemble.sh --check` pass.
 
 **Verification:**
-- [ ] Record the exact commands, results, and any failure output in the task evidence and scratchpad. Do not claim a check that did not run.
-- [ ] Any live contradiction or out-of-scope failure stops for a human decision rather than being hidden.
+- [x] The first `make check` attempt reached `govulncheck` and failed only because the binary was absent. After installing the project-declared `govulncheck v1.9.0` into ignored `bin/`, `PATH="$PWD/bin:$PATH" make check && make build && scripts/changelog-assemble.sh --check` passed completely, including `No vulnerabilities found`.
+- [x] Full unfiltered `GOFLAGS='-json' make test-integration` exited 0. Metadata reported package pass on 15.0.11 (50.855s) and 17.0.1 (70.093s), 53 run / 56 pass / 0 fail, and all three new Actions tests passing on both versions. Raw output was excluded from the transcript.
+- [x] No live contradiction or out-of-scope failure occurred. No `fjo-forgejo` containers remained, `git diff --check` passed, and the worktree contained only the preserved unrelated `PLAN.md`.
 
 **Dependencies:** Tasks 1–4.
 
