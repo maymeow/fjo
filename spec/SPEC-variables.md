@@ -1,7 +1,7 @@
 # Spec: Variables CLI — V1
 
 Module id: `variables`
-Status: approved
+Status: implemented
 Parent map: `spec/capability-map.md`
 Dependencies: approved `actions-api` module and completed `secrets` module conventions
 

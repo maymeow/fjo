@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — Task 7 complete, Task 8 in progress
+Status: approved — Task 8 technical verification complete; independent and human module review pending
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -75,8 +75,8 @@ The order is sequential because root registration, `variable.go`, documentation,
 
 ### Checkpoint: Module complete
 
-- [ ] Every spec success criterion has command evidence and all mutations are restored green.
-- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [x] Every spec success criterion has command evidence and all mutations are restored green.
+- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
 - [ ] Human reviews the module before `phase-close` depends on it.
 
 Full acceptance criteria and verification commands are in `tasks/todo.md`.

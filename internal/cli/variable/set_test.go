@@ -329,6 +329,7 @@ func TestVariableSetErrors(t *testing.T) {
 		want   fjoerr.ExitCode
 	}{
 		{name: "bad request", status: http.StatusBadRequest, want: fjoerr.ExitError},
+		{name: "unauthorized", status: http.StatusUnauthorized, want: fjoerr.ExitAuth},
 		{name: "forbidden", status: http.StatusForbidden, want: fjoerr.ExitForbidden},
 		{name: "missing", status: http.StatusNotFound, want: fjoerr.ExitNotFound},
 		{name: "invalid", status: http.StatusUnprocessableEntity, want: fjoerr.ExitConflict},

@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 7 complete, Task 8 in progress
+Status: approved — Task 8 technical verification complete; independent and human module review pending
 
 ## Task 1: Projection and command group
 
@@ -194,30 +194,36 @@ Status: approved — Task 7 complete, Task 8 in progress
 **Description:** Complete module-local user/developer changelog, review the full diff against the spec, and run final mutation and project checks before human review.
 
 **Acceptance criteria:**
-- [ ] `changelog/6e-variables.added.md` and `changelog/dev/6e-variables.md` follow `changelog/README.md`; command docs and the VariableFields catalog are accurate and complete.
-- [ ] Every spec success criterion has evidence, including mutation probes for the 409 fallback condition, `data`→`value` projection, and delete confirmation; all mutations are restored and affected tests rerun green.
-- [ ] Final format, unit, lint, race, and build checks pass; `make check` and live integration remain explicitly deferred to `phase-close` and B-76 remains separate.
+- [x] `changelog/6e-variables.added.md` and `changelog/dev/6e-variables.md` follow `changelog/README.md`; command docs and the VariableFields catalog are accurate and complete.
+- [x] Every spec success criterion has evidence, including mutation probes for the 409 fallback condition, `data`→`value` projection, and delete confirmation; all mutations are restored and affected tests rerun green.
+- [x] Final format, unit, lint, race, and build checks pass; `make check` and live integration remain explicitly deferred to `phase-close` and B-76 remains separate.
 
 **Verification:**
-- [ ] `scripts/changelog-assemble.sh --check` passes.
-- [ ] After the last edit and restoration: `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
-- [ ] Mark the spec `implemented` only after behavior ships, inspect the final diff against every spec line, record unrun checks, obtain independent review with no unresolved Critical/Required findings, and obtain human module review before `phase-close` depends on it.
+- [x] `scripts/changelog-assemble.sh --check` passes.
+- [x] The 409→422 status, `Data`→`Name` projection, and forced-confirmation mutations each failed for the expected reason; HEAD restoration and affected focused reruns passed with no production diff.
+- [x] POST/PUT 401 regression cases pass with exit 4 and exact request counts; approved API pagination tests and the CLI limit-stop test cover both pagination directions.
+- [x] After the last edit and restoration: `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass; built group help lists all four commands.
+- [x] The spec is marked `implemented` after behavior verification, every spec line is traced to evidence, and unrun checks are recorded.
+- [ ] Independent review completes with no unresolved Critical/Required findings.
+- [ ] Human module review completes before `phase-close` depends on it.
 
 **Dependencies:** Tasks 1–7.
 
 **Files likely touched:**
 - `changelog/6e-variables.added.md`
 - `changelog/dev/6e-variables.md`
+- `internal/cli/variable/set_test.go`
 - `spec/SPEC-variables.md`
 - `tasks/plan.md`
 - `tasks/todo.md`
 
-**Estimated scope:** Medium — 5 files.
+**Estimated scope:** Medium — 6 files.
 
 ## Checkpoint: Module complete
 
-- [ ] All eight tasks and every spec success criterion are met with command evidence.
-- [ ] All mutation probes fail for the expected reason, are restored, and affected tests rerun green.
-- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [ ] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
+- [x] Every spec success criterion is met with command evidence.
+- [ ] All eight tasks, including independent and human review, are complete.
+- [x] All mutation probes fail for the expected reason, are restored, and affected tests rerun green.
+- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [x] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
 - [ ] Human reviews the completed module before the next dependent module is implemented.
