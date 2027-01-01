@@ -99,8 +99,10 @@ func New(opts Options) (*Client, error) {
 		base:  base,
 		scope: &scope,
 		http: &http.Client{
-			Transport:     &authTransport{base: transport, token: opts.Token, scope: &scope},
-			CheckRedirect: checkRedirect,
+			Transport: &authTransport{base: transport, token: opts.Token, scope: &scope},
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return checkRedirect(req, via, &scope)
+			},
 		},
 		ua:      opts.UserAgent,
 		log:     log,

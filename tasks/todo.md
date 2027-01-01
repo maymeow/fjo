@@ -2,20 +2,20 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 1 in progress
+Status: approved — Task 1 complete, Task 2 in progress
 
 ## Task 1: Scope-aware body refusal
 
 **Description:** Prove the current 307/308 body leak with real-client tests, then bind redirect policy to the existing instance scope and add the minimal structural body guard and static sentinel.
 
 **Acceptance criteria:**
-- [ ] Cross-origin and same-origin/out-of-base-path 307/308 tests fail before the fix because the target receives a marker; after the fix the origin is called once, the target zero times, and the exact static refusal is returned without the marker in errors/debug output.
-- [ ] The policy uses the upcoming 307/308 request, non-nil/non-`http.NoBody` body, and existing `inScope` target check; it does not read bodies, change exported contracts, or alter `authTransport`.
-- [ ] Same-scope requests and existing downgrade/chain-limit behavior remain green.
+- [x] Cross-origin and same-origin/out-of-base-path 307/308 tests fail before the fix because the target receives a marker; after the fix the origin is called once, the target zero times, and the exact static refusal is returned without the marker in errors/debug output.
+- [x] The policy uses the upcoming 307/308 request, non-nil/non-`http.NoBody` body, and existing `inScope` target check; it does not read bodies, change exported contracts, or alter `authTransport`.
+- [x] Same-scope requests and existing downgrade/chain-limit behavior remain green.
 
 **Verification:**
-- [ ] `go test ./internal/api -run 'TestRedirectBodyReplayRefused'` confirms behavioral RED before implementation and passes afterward.
-- [ ] `go test ./internal/api`, `make fmt`, and `make lint` pass after the slice.
+- [x] `go test ./internal/api -run 'TestRedirectBodyReplayRefused'` failed before implementation in all four cases: each target received the marker with empty Authorization and a nil error; all four pass afterward.
+- [x] `go test ./internal/api`, `make fmt`, and `make lint` (0 issues) pass after the slice.
 
 **Dependencies:** None; approved spec `cc86b4f` and plan approval are required before starting.
 
