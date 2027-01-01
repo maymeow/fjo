@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 6 complete, Task 7 in progress
+Status: approved — Task 7 complete, Task 8 in progress
 
 ## Task 1: Projection and command group
 
@@ -165,14 +165,14 @@ Status: approved — Task 6 complete, Task 7 in progress
 **Description:** Deliver confirmed deletion with no request on refusal and no success report before the server succeeds.
 
 **Acceptance criteria:**
-- [ ] `variable delete <name>` implements `-R` and `-y/--yes`, validates the name, and calls `ConfirmAction` before `DeleteRepoVariable`.
-- [ ] Declining and non-TTY refusal send zero requests; success uses the escaped path and reports `Deleted variable <name>` only after success, with non-TTY silence.
-- [ ] API errors preserve sanitized text/exit codes, output remains sanitized, and `docs/commands.md` documents confirmation.
+- [x] `variable delete <name>` implements `-R` and `-y/--yes`, validates the name, and calls `ConfirmAction` before `DeleteRepoVariable`.
+- [x] Declining and non-TTY refusal send zero requests; success uses the escaped path and reports `Deleted variable <name>` only after success, with non-TTY silence.
+- [x] API errors preserve sanitized text/exit codes, output remains sanitized, and `docs/commands.md` documents confirmation.
 
 **Verification:**
-- [ ] Write delete tests first and confirm behavioral RED with `go test ./internal/cli/variable -run 'TestVariableDelete'`.
-- [ ] After implementation, `go test ./internal/cli/variable ./internal/output` passes.
-- [ ] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`; built delete help exposes `-R` and `-y/--yes` only.
+- [x] `go test ./internal/cli/variable -run 'TestVariableDelete'` failed before implementation with the missing subcommand, no prompts, and zero requests.
+- [x] After implementation, `go test ./internal/cli/variable ./internal/output` passes, including accepted/declined prompts, --yes prompt skipping, and zero-request refusals.
+- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; built delete help exposes `-R` and `-y/--yes` only, and group help lists all four commands.
 
 **Dependencies:** Task 3 shared harness and Task 5 mutation error scenarios.
 
@@ -186,8 +186,8 @@ Status: approved — Task 6 complete, Task 7 in progress
 
 ## Checkpoint: All commands
 
-- [ ] List/get/set/delete meet their command contracts and existing tests remain green.
-- [ ] Format, full unit tests, lint, and build pass before final close-out.
+- [x] List/get/set/delete meet their command contracts and existing tests remain green.
+- [x] Format, full unit tests, lint, and build pass before final close-out.
 
 ## Task 8: Changelog and final verification
 

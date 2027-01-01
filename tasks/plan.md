@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — Task 6 complete, Task 7 in progress
+Status: approved — Task 7 complete, Task 8 in progress
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -62,12 +62,12 @@ The order is sequential because root registration, `variable.go`, documentation,
 ### Read and delete commands
 
 - [x] Task 6: Implement `variable get` with raw-value default and structured output.
-- [ ] Task 7: Implement confirmed `variable delete` with zero requests on refusal.
+- [x] Task 7: Implement confirmed `variable delete` with zero requests on refusal.
 
 ### Checkpoint: All commands
 
-- [ ] List/get/set/delete meet their command contracts and existing tests remain green.
-- [ ] Format, full unit tests, lint, and build pass before final close-out.
+- [x] List/get/set/delete meet their command contracts and existing tests remain green.
+- [x] Format, full unit tests, lint, and build pass before final close-out.
 
 ### Module close
 

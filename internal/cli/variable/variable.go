@@ -48,5 +48,6 @@ changing variables requires admin permission on the repository.`,
 	cmd.AddCommand(newListCmd(f))
 	cmd.AddCommand(newGetCmd(f))
 	cmd.AddCommand(newSetCmd(f))
+	cmd.AddCommand(newDeleteCmd(f))
 	return cmd
 }

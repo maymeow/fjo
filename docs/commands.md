@@ -445,6 +445,7 @@ visible answers exit 12.
 | `variable list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
 | `variable get <name>` | `--json`, `--jq`, `--template`; no pager flag |
 | `variable set <name>` | `--body <value>` or `--body-file <path>` (`-` reads stdin); omitted reads non-TTY stdin or a visible TTY prompt; no JSON flags |
+| `variable delete <name>` | `-y/--yes` skips confirmation; no JSON flags |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show `NAME`
 and `VALUE`; shared table/TSV cells collapse whitespace, while structured
@@ -463,6 +464,11 @@ a TTY. A successful POST reports `Created variable <name>` on a terminal. A
 concrete POST 409 response triggers exactly one PUT with the same `value`-only
 body and reports `Updated variable <name>` instead; other POST errors and every
 PUT error are returned without another request. Non-TTY success is silent.
+
+`delete` confirms the variable name and repository before sending one DELETE.
+Declining exits 2 and non-TTY refusal without `--yes` exits 10; both send no
+request. Success reports `Deleted variable <name>` on a terminal only after the
+server succeeds; non-TTY success is silent.
 
 ## fjo ssh-key
 
