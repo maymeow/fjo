@@ -85,6 +85,10 @@ func (c *Client) DeleteRepoVariable(ctx context.Context, owner, repo, name strin
 
 All names pass through `Endpoint.Expand` for path escaping. Do not add a secret GET method: Forgejo does not expose secret values. Preserve the existing error mapping and server text: 400 → exit 1, 403 → exit 11, 404 → exit 12, and 409/422 → exit 13.
 
+## Implemented Delta: B-76 Redirect Body Replay
+
+`spec/SPEC-b76-redirect.md` is implemented at independently reviewed ref `c0ba056`. The shared client refuses an upcoming 307/308 hop that would resend a non-nil, non-`http.NoBody` body outside the existing instance scope (scheme, host, and base path). The static refusal is general, non-transient, and not retried. Same-scope replay, body-dropping 301/302/303, body-less cross-scope `Download`/`ArtifactZip`, custom no-`GetBody` behavior, and the existing `authTransport`, TLS, proxy, chain-limit, and token rules are unchanged. This delta does not change the provider endpoints or payloads above; real-client regression and restored-mutation evidence is recorded in `tasks/todo.md`.
+
 ## Code Style
 
 Follow the existing `internal/api/keys.go` and `hooks.go` style: exported identifiers have GoDoc comments, endpoint variables use `ep...`, HTTP constants come from `net/http`, callers pass `ep.Method`, and function bodies remain self-explanatory without “what” comments.

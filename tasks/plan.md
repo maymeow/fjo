@@ -1,7 +1,7 @@
 # Implementation Plan: B-76 Redirect Body Replay
 
 Source spec: `spec/SPEC-b76-redirect.md`
-Status: approved — Task 5 complete, Task 6 in progress
+Status: approved — Task 6 complete, Task 7 in progress
 Task list: `tasks/todo.md`
 
 The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.
@@ -57,7 +57,7 @@ The order is sequential because the policy, sentinel, classification, and real-c
 ### Documentation and review
 
 - [x] Task 5: Add the user-facing fixed fragment and internal development log.
-- [ ] Task 6: Obtain independent security review, then mark the delta implemented and fold parent records.
+- [x] Task 6: Obtain independent security review, then mark the delta implemented and fold parent records.
 - [ ] Task 7: Record task evidence and obtain separate human approval before phase-close.
 
 ### Checkpoint: Module complete

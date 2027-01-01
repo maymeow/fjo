@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 5 complete, Task 6 in progress
+Status: approved — Task 6 complete, Task 7 in progress
 
 ## Task 1: Scope-aware body refusal
 
@@ -11,7 +11,7 @@ Status: approved — Task 5 complete, Task 6 in progress
 **Acceptance criteria:**
 - [x] Cross-origin and same-origin/out-of-base-path 307/308 tests fail before the fix because the target receives a marker; after the fix the origin is called once, the target zero times, and the exact static refusal is returned without the marker in errors/debug output.
 - [x] The policy uses the upcoming 307/308 request, non-nil/non-`http.NoBody` body, and existing `inScope` target check; it does not read bodies, change exported contracts, or alter `authTransport`.
-- [x] Same-scope requests and existing downgrade/chain-limit behavior remain green.
+- [x] Same-scope requests and existing downgrade behavior remain green; the chain-limit check remains unchanged and in the same precedence position.
 
 **Verification:**
 - [x] `go test ./internal/api -run 'TestRedirectBodyReplayRefused'` failed before implementation in all four cases: each target received the marker with empty Authorization and a nil error; all four pass afterward.
@@ -135,13 +135,17 @@ Status: approved — Task 5 complete, Task 6 in progress
 **Description:** Review the complete code/test/changelog diff independently, resolve any Critical/Required findings, then mark the delta implemented and fold the outcome into parent records.
 
 **Acceptance criteria:**
-- [ ] Independent security review at an identified clean technical ref completes with no unresolved Critical/Required findings; any PR is marked `needs human review: security`.
-- [ ] `spec/SPEC-b76-redirect.md` becomes `Status: implemented`; `spec/SPEC-actions-api.md` references the implemented delta; `spec/capability-map.md` records B-76 complete.
-- [ ] `docs/BACKLOG.txt` marks B-76 done and appends the actual decision/evidence without rewriting earlier entries; post-fold focused API tests, changelog validation, and all required project checks pass.
+- [x] Independent security review at identified clean ref `c0ba0568ad0fc2e0719b0669bc1c281255767dd2` completes with no unresolved Critical/Required findings. No PR or push exists; any future PR must be marked `needs human review: security`.
+- [x] `spec/SPEC-b76-redirect.md` becomes `Status: implemented`; `spec/SPEC-actions-api.md` references the implemented delta; `spec/capability-map.md` records B-76 implementation complete.
+- [x] `docs/BACKLOG.txt` marks B-76 done and appends the actual decision/evidence without rewriting earlier entries; post-fold focused API tests, changelog validation, and all required project checks pass.
 
 **Verification:**
-- [ ] Record reviewer, ref, verdict, findings/resolution, and the fact that reviewers could or could not execute tests.
-- [ ] After the last record edit, run `go test ./internal/api`, `scripts/changelog-assemble.sh --check`, `make fmt`, `make test`, `make lint`, `make race`, `make build`, and `git diff --check`.
+- [x] `/root/b76-security-review` returned APPROVE at `5abb477` and refreshed APPROVE at `c0ba056`, with no unresolved Critical/Required findings. At `c0ba056` it ran focused refusal/multi-hop tests and `go test ./internal/api -count=1` (pass, 14.867s); at `5abb477` it also ran the full API package and focused redirect/download/artifact race tests successfully.
+- [x] `/root/b76-code-review` returned APPROVE at `5abb477` and refreshed APPROVE at `c0ba056`, with Critical none and Required none. At `c0ba056` it ran focused tests, `TestRedirectBody`, the full API package (pass, 14.9s), `gofmt -l`, and `go vet`; at `5abb477` it also ran focused race tests including token/retry controls, `internal/fjoerr` tests, and changelog validation. Neither reviewer ran the Makefile suite; the main-agent evidence is recorded separately.
+- [x] The direct returned-error marker-absence evidence gap was resolved by test-only commit `c0ba056`; both reviewers re-reviewed that exact three-line delta and confirmed it is nil-safe, non-vacuous, and regression-free. No production code changed after the initial APPROVE refs.
+- [x] Non-blocking follow-ups are recorded in `docs/BACKLOG.txt`: pre-existing escaped-path/dot-segment scope semantics shared with B-27, raw redirect `Location` debug logging, and missing direct chain-limit/proxy-focused evidence. Default-port handling fails closed; the `NoBody` mutation nuance is documented; the original RED run has no separate identifiable ref; optional retry-test error-marker consistency and other test nits remain unchanged. None is a Critical/Required finding or expanded into this delta. Task 1 wording no longer claims direct chain-limit test evidence.
+- [x] Review limitation: the code reviewer reported extra mutations in an isolated temporary copy despite the read-only brief. Those results are not gate evidence and were not repeated; acceptance relies on the main-agent in-worktree mutation record and the reviewers' read-only project tests and source analysis.
+- [x] Post-fold verification: `go test ./internal/api && scripts/changelog-assemble.sh --check && make fmt && make test && make lint && make race && make build && git diff --check` passed on the folded records (lint 0 issues; race API 37.871s). The same command is rerun after this final record edit and before the Task 6 commit.
 
 **Dependencies:** Tasks 1–5.
 

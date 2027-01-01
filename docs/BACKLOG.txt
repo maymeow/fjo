@@ -1581,7 +1581,7 @@ Decision:
 
 ### B-76 — Cross-origin redirects can resend request bodies
 Type:     question
-Status:   accepted -> spec/SPEC-b76-redirect.md
+Status:   done
 Added:    2026-12-31
 Phase:    Phase 6e / shared HTTP client
 
@@ -1608,3 +1608,21 @@ Decision:
   existing instance scope (scheme, host, and base path), while preserving
   body-less cross-origin downloads and body-dropping redirects. Implementation
   remains gated by the delta plan and independent security review.
+- 2027-01-01: implemented at independently reviewed ref `c0ba056`. The shared
+  client refuses upcoming 307/308 body replay outside the existing instance
+  scope with a static general, non-transient, no-retry error. Same-scope,
+  body-dropping, body-less `Download`/`ArtifactZip`, and no-`GetBody` behavior
+  are preserved. Real-client tests and four restored mutations passed; both
+  independent reviewers returned APPROVE with no unresolved Critical/Required
+  findings. Evidence and required local checks are recorded in
+  `tasks/todo.md`. Human B-76 close remains separate; `make check` and live
+  Forgejo integration remain `phase-close` gates.
+
+Follow-ups (separate human triage; not changed by B-76):
+- Review the pre-existing `inScope` escaped-path/dot-segment normalization
+  boundary, which is shared with B-27 token handling.
+- Review pre-existing debug logging of raw redirect `Location` values through
+  `url.Error`; B-76 keeps body markers out of errors/debug output but does not
+  change shared URL logging.
+- Add or identify direct chain-limit and proxy preservation evidence; no such
+  pre-existing focused tests were found during independent review.

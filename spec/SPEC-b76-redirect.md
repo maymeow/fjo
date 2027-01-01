@@ -1,6 +1,6 @@
 # Spec Delta: B-76 redirect body replay
 
-Status: approved
+Status: implemented
 Parent specs: `spec/SPEC-actions-api.md`, `spec/SPEC-secrets.md`, `spec/SPEC-variables.md`
 Parent map: `spec/capability-map.md`
 Backlog: `docs/BACKLOG.txt` B-76; instance-scope decision B-27
