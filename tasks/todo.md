@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: approved — Task 3 complete, Task 4 in progress
+Status: approved — Task 4 complete, Task 5 in progress
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -84,13 +84,13 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Remove stale Phase 6e planning labels and align command/error documentation without claiming an uncreated release.
 
 **Acceptance criteria:**
-- [ ] `docs/compatibility.md` marks repository secrets and variables supported on Forgejo 15 and 17, notes repo-only scope and no secret GET, and no longer says `planned` for Phase 6e.
-- [ ] `docs/commands.md` has consistent invalid-name/error-mapping documentation for both secrets and variables.
-- [ ] README describes Phase 6e accurately as unreleased while keeping v0.3.0 as latest release. INSTALL keeps its released-version examples unchanged; the no-change decision is recorded for Task 6.
+- [x] `docs/compatibility.md` marks repository secrets and variables supported on Forgejo 15 and 17, notes repo-only scope and no secret GET, and no longer says `planned` for Phase 6e.
+- [x] `docs/commands.md` has consistent invalid-name/error-mapping documentation for both secrets and variables.
+- [x] README describes Phase 6 as unreleased while keeping v0.3.0 as latest release. INSTALL kept its released-version examples unchanged; the no-change decision is recorded for Task 6.
 
 **Verification:**
-- [ ] `scripts/changelog-assemble.sh --check`, `make test`, and `git diff --check` pass.
-- [ ] Manual diff inspection confirms no v0.4.0 release claim and no org/user-scope promise.
+- [x] `scripts/changelog-assemble.sh --check`, `make test`, and `git diff --check` pass.
+- [x] Manual diff inspection confirmed no v0.4.0 release claim and no org/user-scope promise; the Phase 6e `planned` grep returned no matches in the four documentation files.
 
 **Dependencies:** Tasks 1–3 and their live evidence.
 
@@ -101,6 +101,10 @@ PR: https://github.com/maymeow/fjo/pull/74
 - `INSTALL.md` (read-only decision; edit only if the approved labeling decision requires it)
 
 **Estimated scope:** Medium — at most four documentation files.
+
+### Checkpoint: Documentation
+
+- [x] Task 4 leaves no stale `planned` Phase 6e label and no claim that an uncreated release exists.
 
 ## Task 5: Preliminary full verification
 

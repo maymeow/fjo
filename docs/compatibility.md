@@ -34,7 +34,13 @@ CREATED column empty and `createdAt` is `null` there.
 | Teams and collaborators (`fjo org teams`, `fjo repo collaborator`, Phase 6b) | yes | yes |
 | SSH and deploy keys (Phase 6c) | yes | yes |
 | Webhooks (Phase 6d) | yes | yes |
-| Secrets and variables (Phase 6e) | planned | planned |
+| Repository Actions secrets and variables (Phase 6e) | yes | yes |
+
+Repository Actions secrets and variables (Phase 6e) are at parity on the
+pinned versions and require repository admin permission. Secret values cannot
+be read back (`GET` one secret returns 405), so there is no `secret get`.
+Variables expose the server's `data` field as public `value`. Organization and
+user scopes remain deferred (B-70).
 
 Webhooks (Phase 6d) are at parity on the pinned 15.0.11 and 17.0.1: all six
 repository hook endpoints exist identically in both specs, so no capability
@@ -184,7 +190,7 @@ Status: **done**, **planned** (phase), **n/a** (no Forgejo equivalent), **differ
 | `gh org teams`, collaborators | `org teams`, `repo collaborator` (gh has no built-in equivalent) | done (Phase 6b) |
 | `gh ssh-key`, deploy keys | same | done (Phase 6c) |
 | `gh webhook` | `fjo webhook list\|view\|create\|edit\|delete\|test` (top-level, `-R`, B-69) | done (Phase 6d) |
-| `gh secret`, `gh variable` | same (top-level, B-69) | planned (Phase 6e) |
+| `gh secret`, `gh variable` | same (top-level, B-69) | done (Phase 6e, repository scope; org/user scopes deferred to B-70) |
 | `gh label` | same | idea (BACKLOG B-22) |
 | `gh search` | same | idea (BACKLOG B-25) |
 | `gh status` | same | idea (BACKLOG B-24) |

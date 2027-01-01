@@ -472,7 +472,10 @@ PUT error are returned without another request. Non-TTY success is silent.
 `delete` confirms the variable name and repository before sending one DELETE.
 Declining exits 2 and non-TTY refusal without `--yes` exits 10; both send no
 request. Success reports `Deleted variable <name>` on a terminal only after the
-server succeeds; non-TTY success is silent.
+server succeeds; non-TTY success is silent. Server-side name errors preserve
+the server text: HTTP 400 exits 1, 403 exits 11, 404 exits 12, and
+otherwise-unhandled 409/422 responses exit 13. A POST 409 alone triggers the
+single value-only PUT described above.
 
 ## fjo ssh-key
 
