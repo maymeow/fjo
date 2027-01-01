@@ -1578,3 +1578,55 @@ Proposal / options:
 - Or accept the gap and keep manual verification for CLI-package catalogues.
 Decision:
 -
+
+### B-76 — Cross-origin redirects can resend request bodies
+Type:     question
+Status:   done
+Added:    2026-12-31
+Phase:    Phase 6e / shared HTTP client
+
+Context:
+- `checkRedirect` refuses TLS downgrades and chains of 10 or more requests,
+  but permits cross-origin redirects. For 307/308 responses Go preserves the
+  method and can resend the request body; `authTransport` strips the
+  Authorization header but does not remove that body.
+- `SetRepoSecret` sends secret values in request bodies, so a cross-origin
+  307/308 redirect can disclose a value to the redirect target. This shared
+  client behavior predates Phase 6e; changing it is outside the approved
+  actions-api specification.
+Proposal / options:
+- Refuse cross-origin 307/308 redirects for requests with bodies (or all
+  cross-origin redirects) in a separately specified shared-client change,
+  with regression tests and security review.
+- Accept and document the risk for same-origin HTTPS Forgejo deployments;
+  this is not recommended where an open redirect is possible.
+Decision:
+- 2026-12-31: handle in a separate delta spec with regression tests and
+  security review before phase-close; shared redirect code remains unchanged
+  in actions-api.
+- 2027-01-01: approve `spec/SPEC-b76-redirect.md`; protect bodies leaving the
+  existing instance scope (scheme, host, and base path), while preserving
+  body-less cross-origin downloads and body-dropping redirects. Implementation
+  remains gated by the delta plan and independent security review.
+- 2027-01-01: implemented at independently reviewed ref `c0ba056`. The shared
+  client refuses upcoming 307/308 body replay outside the existing instance
+  scope with a static general, non-transient, no-retry error. Same-scope,
+  body-dropping, body-less `Download`/`ArtifactZip`, and no-`GetBody` behavior
+  are preserved. Real-client tests and four restored mutations passed; both
+  independent reviewers returned APPROVE with no unresolved Critical/Required
+  findings. Evidence and required local checks are recorded in
+  `tasks/todo.md`. Human B-76 close remains separate; `make check` and live
+  Forgejo integration remain `phase-close` gates.
+- 2027-01-01: human approved B-76 at technical ref
+  `a6eda915c5279d7deb06354bc1e69e5ae549914a` (`2027-01-01T09:54:43.454Z`).
+  `phase-close`, `make check`, and live integration remain separately gated;
+  no PR or push has been opened.
+
+Follow-ups (separate human triage; not changed by B-76):
+- Review the pre-existing `inScope` escaped-path/dot-segment normalization
+  boundary, which is shared with B-27 token handling.
+- Review pre-existing debug logging of raw redirect `Location` values through
+  `url.Error`; B-76 keeps body markers out of errors/debug output but does not
+  change shared URL logging.
+- Add or identify direct chain-limit and proxy preservation evidence; no such
+  pre-existing focused tests were found during independent review.

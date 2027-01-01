@@ -1,0 +1,2 @@
+- Fixed a redirect security issue where a Forgejo 307/308 response could resend secret or variable request bodies outside the configured instance scope (scheme, host, and base path). `fjo` now stops before that hop with `refusing to resend a request body outside the instance scope`; the refusal is not retried.
+- Redirects that drop bodies (301/302/303), same-scope 307/308 requests, and body-less cross-scope release and artifact downloads retain their existing behavior.

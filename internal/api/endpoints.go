@@ -117,6 +117,20 @@ var (
 )
 
 var (
+	epListRepoSecrets  = endpoint(http.MethodGet, actionsRepoPath+"/secrets")
+	epSetRepoSecret    = endpoint(http.MethodPut, actionsRepoPath+"/secrets/{secretname}")
+	epDeleteRepoSecret = endpoint(http.MethodDelete, actionsRepoPath+"/secrets/{secretname}")
+)
+
+var (
+	epListRepoVariables  = endpoint(http.MethodGet, actionsRepoPath+"/variables")
+	epGetRepoVariable    = endpoint(http.MethodGet, actionsRepoPath+"/variables/{variablename}")
+	epCreateRepoVariable = endpoint(http.MethodPost, actionsRepoPath+"/variables/{variablename}")
+	epUpdateRepoVariable = endpoint(http.MethodPut, actionsRepoPath+"/variables/{variablename}")
+	epDeleteRepoVariable = endpoint(http.MethodDelete, actionsRepoPath+"/variables/{variablename}")
+)
+
+var (
 	epListRunJobs     = endpointSince(17, http.MethodGet, actionsRepoPath+"/runs/{run_id}/jobs")
 	epGetJob          = endpointSince(17, http.MethodGet, actionsRepoPath+"/jobs/{job_id}")
 	epJobLogs         = endpointSince(17, http.MethodGet, actionsRepoPath+"/jobs/{job_id}/logs")

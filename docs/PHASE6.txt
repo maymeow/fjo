@@ -191,35 +191,41 @@ Overené správanie (sonda, rovnaké na 15.0.11 aj 17.0.1):
 
 ## 6e — Secrets, variables, uzavretie
 
-- [ ] `internal/api/actions_vars.go`.
-- [ ] `secret list|set|delete` (`-R`); hodnota podľa B-67; `list` ukazuje názov
+- [x] `internal/api/actions_vars.go`.
+- [x] `secret list|set|delete` (`-R`); hodnota podľa B-67; `list` ukazuje názov
       a čas, hodnotu nikdy. `set` rozlišuje 201 (vytvorené) a 204 (prepísané).
-- [ ] `variable list|get|set|delete` (`-R`); `set` robí `POST`, pri 409 `PUT`
-      (alebo `--update`); `--json` vracia pole `value` (nie `data`).
-- [ ] Neplatný názov (400) je chyba usage so servrovou správou.
-- [ ] docs/commands.md (všetky nové skupiny, JSON polia v katalógu),
-      docs/compatibility.md (matica 15/17), README, INSTALL; fragmenty do
-      `changelog/`.
-- [ ] Testy odmietnutia oprávnení (403, skrytá organizácia 404) pre každú
-      skupinu; `make check`; integrácia 15 a 17.
+- [x] `variable list|get|set|delete` (`-R`); `set` robí `POST` a pri 409 presne
+      jeden value-only `PUT` (bez `--update`); `--json` vracia pole `value` (nie `data`).
+- [x] Neplatný názov (400) vráti servrovu správu s exit 1 (nie usage exit 10).
+- [x] docs/commands.md (všetky nové skupiny, JSON polia v katalógu),
+      docs/compatibility.md (matica 15/17), README (latest v0.3.0 a unreleased
+      Phase 6), INSTALL (bez zmeny do release PR); fragmenty do `changelog/`.
+- [x] Testy odmietnutia oprávnení (403, skrytá organizácia 404) pre každú
+      skupinu; `make check`; integrácia 15 a 17 (`test/integration/actions_vars_test.go`).
 - [ ] B-71: pred tagom v0.4.0 odstrániť z `.github/workflows/release.yaml`
       krok "Set release notes" (`gh release edit`, pridaný v #57). Po oprave v
-      #56 je zbytočný. Push do workflows robí človek (aplikácia nemá právo).
+      #56 je zbytočný. Push do workflows robí človek (aplikácia nemá právo);
+      v tasku 6e zostáva nezaškrtnuté pre samostatný release PR.
 - [ ] Tag v0.4.0: po zlúčení release PR vytvorí GoReleaser release. Overiť
-      telo release (oprava z #56, pozri changelog/dev/release-notes-body.md).
+      telo release (oprava z #56, pozri changelog/dev/release-notes-body.md);
+      v tasku 6e zostáva nezaškrtnuté.
 
 ---
 
 ## Acceptance criteria fázy 6
 
-- [ ] Príkazy rešpektujú oprávnenia servera: 403 a 404 sa hlásia ako exit 11 a
+- [x] Príkazy rešpektujú oprávnenia servera: 403 a 404 sa hlásia ako exit 11 a
       12 s textom servera.
-- [ ] Hodnoty secretov, `secret` a `authorization_header` webhookov sa nikdy
+- [x] Hodnoty secretov, `secret` a `authorization_header` webhookov sa nikdy
       nevypíšu ani nelogujú (testy na výstup aj `--debug`).
-- [ ] Deštruktívne príkazy (`org delete`, odstránenie člena a tímu,
+- [x] Deštruktívne príkazy (`org delete`, odstránenie člena a tímu,
       `ssh-key delete`, `webhook delete`, `secret delete`, `variable delete`,
       `collaborator remove`) vyžadujú potvrdenie alebo `--yes`; bez TTY
       nič nečaká na vstup.
-- [ ] Všetko funguje na Forgejo 15.0.11 aj 17.0.1.
-- [ ] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
-- [ ] Tag v0.4.0 vytvorí release cez GoReleaser (po merge).
+- [x] Všetko funguje na Forgejo 15.0.11 aj 17.0.1.
+- [x] `make check`, lint (vrátane fmtwrite), race a integrácia prechádzajú.
+- [ ] Tag v0.4.0 vytvorí release cez GoReleaser (po merge); post-merge evidence
+      zostáva pre samostatný release PR po B-71.
+
+Evidence pre 6e je v PR #74 a `changelog/dev/6e-phase-close.md`. B-71 a release
+zostávajú otvorené pre samostatný ľudský release PR.

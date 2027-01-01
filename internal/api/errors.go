@@ -124,7 +124,9 @@ func classifyTransport(err error, host string) error {
 	if errors.As(err, &ne) && ne.Timeout() {
 		return fjoerr.Wrap(fjoerr.KindTimeout, err, "request to %s timed out", host)
 	}
-	if errors.Is(err, errRedirectDowngrade) || errors.Is(err, errTooManyRedirects) {
+	if errors.Is(err, errRedirectDowngrade) ||
+		errors.Is(err, errRedirectBody) ||
+		errors.Is(err, errTooManyRedirects) {
 		return fjoerr.Wrap(fjoerr.KindGeneral, err, "request to %s failed", host)
 	}
 	return fjoerr.Wrap(fjoerr.KindUnavailable, err, "cannot reach %s", host)

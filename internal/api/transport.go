@@ -15,6 +15,7 @@ import (
 
 var (
 	errRedirectDowngrade = errors.New("refusing redirect from https to http")
+	errRedirectBody      = errors.New("refusing to resend a request body outside the instance scope")
 	errTooManyRedirects  = errors.New("stopped after 10 redirects")
 )
 
@@ -70,14 +71,20 @@ func inScope(u, scope *url.URL) bool {
 	return strings.HasPrefix(p, scope.EscapedPath()) || p+"/" == scope.EscapedPath()
 }
 
-// checkRedirect limits redirect chains and refuses TLS downgrades. Header
-// stripping for other origins is done by authTransport.
-func checkRedirect(req *http.Request, via []*http.Request) error {
+// checkRedirect limits redirect chains, refuses TLS downgrades, and prevents
+// body replay outside the instance scope. req.Response is the response that
+// caused the upcoming request. Header stripping is done by authTransport.
+func checkRedirect(req *http.Request, via []*http.Request, scope *url.URL) error {
 	if len(via) >= 10 {
 		return errTooManyRedirects
 	}
 	if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
 		return errRedirectDowngrade
+	}
+	if req.Response != nil &&
+		(req.Response.StatusCode == http.StatusTemporaryRedirect || req.Response.StatusCode == http.StatusPermanentRedirect) &&
+		req.Body != nil && req.Body != http.NoBody && !inScope(req.URL, scope) {
+		return errRedirectBody
 	}
 	return nil
 }

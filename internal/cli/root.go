@@ -23,7 +23,9 @@ import (
 	"github.com/maymeow/fjo/internal/cli/release"
 	"github.com/maymeow/fjo/internal/cli/repo"
 	runcmd "github.com/maymeow/fjo/internal/cli/run"
+	"github.com/maymeow/fjo/internal/cli/secret"
 	"github.com/maymeow/fjo/internal/cli/sshkey"
+	"github.com/maymeow/fjo/internal/cli/variable"
 	"github.com/maymeow/fjo/internal/cli/version"
 	"github.com/maymeow/fjo/internal/cli/webhook"
 	"github.com/maymeow/fjo/internal/cli/workflow"
@@ -116,7 +118,7 @@ func NewRootCmd(f *app.Factory) *cobra.Command {
 	}
 	cmd.RunE = func(c *cobra.Command, _ []string) error { return c.Help() }
 
-	cmd.AddCommand(version.NewCmd(f), auth.NewCmd(f), repo.NewCmd(f), org.NewCmd(f), issue.NewCmd(f), pr.NewCmd(f), release.NewCmd(f), runcmd.NewCmd(f), workflow.NewCmd(f), apicmd.NewCmd(f), sshkey.NewCmd(f), webhook.NewCmd(f))
+	cmd.AddCommand(version.NewCmd(f), auth.NewCmd(f), repo.NewCmd(f), org.NewCmd(f), issue.NewCmd(f), pr.NewCmd(f), release.NewCmd(f), runcmd.NewCmd(f), workflow.NewCmd(f), apicmd.NewCmd(f), sshkey.NewCmd(f), secret.NewCmd(f), variable.NewCmd(f), webhook.NewCmd(f))
 
 	classifyArgErrors(cmd)
 	return cmd

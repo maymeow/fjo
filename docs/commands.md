@@ -400,6 +400,83 @@ uses the fields of `org members`, `repos list` those of `repo list`.
 JSON fields for teams: `databaseId`, `name`, `description`, `permission`,
 `includesAllRepositories`, `canCreateOrgRepo`, `units`.
 
+## fjo secret
+
+Work with the Actions secrets of a repository. The repository is selected with
+`-R/--repo [HOST/]OWNER/REPO`. Listing and changing secrets requires admin
+permission on the repository (exit 11 otherwise); a repository that is not
+visible answers exit 12.
+
+| Command | Flags and behavior |
+|---|---|
+| `secret list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `secret set <name>` | `--body-file <path>` (`-` reads stdin; omitted reads non-TTY stdin or opens a hidden TTY prompt); no value-carrying or JSON flags |
+| `secret delete <name>` | `-y/--yes` skips confirmation; otherwise prompts on a TTY and refuses without a terminal (exit 10); no JSON flags |
+
+`list` supports `--json FIELDS`, `--jq` and `--template`. Tables show only the
+secret name and creation time, never a value. Empty lists print a diagnostic to
+stderr; JSON is `[]`.
+<!-- json-fields:SecretFields -->
+JSON fields for repository Actions secrets: `createdAt`, `name`.
+
+`set` reads at most 64 KiB, trims trailing CR/LF, and rejects empty values and
+values shorter than 4 bytes after trimming, as well as an explicitly empty
+`--body-file ""` and `--body-file -` on a terminal, with usage exit 10. Short
+values fail before repository resolution or any request with
+`repository secret must be at least 4 bytes`. The value is sent only in the
+request body and is registered with the redactor before the request; it never
+appears in argv, the environment, URLs, action output, errors, or `--debug`.
+HTTP 201 reports `Created secret <name>` and HTTP 204 reports
+`Updated secret <name>` on a terminal. `delete` confirms the name and repository before sending one DELETE;
+declining or a non-TTY refusal sends no request, and `Deleted secret <name>` is
+reported only after success. For both mutation commands, server-side name
+errors preserve the server text: HTTP 400 exits 1, 403 exits 11, 404 exits 12,
+and 409/422 exit 13.
+
+## fjo variable
+
+Work with the Actions variables of a repository. The repository is selected with
+`-R/--repo [HOST/]OWNER/REPO`. Listing and changing variables requires admin
+permission on the repository (exit 11 otherwise); a repository that is not
+visible answers exit 12.
+
+| Command | Flags and behavior |
+|---|---|
+| `variable list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `variable get <name>` | `--json`, `--jq`, `--template`; no pager flag |
+| `variable set <name>` | `--body <value>` or `--body-file <path>` (`-` reads stdin); omitted reads non-TTY stdin or a visible TTY prompt; no JSON flags |
+| `variable delete <name>` | `-y/--yes` skips confirmation; no JSON flags |
+
+`list` supports `--json FIELDS`, `--jq` and `--template`. Tables show `NAME`
+and `VALUE`; shared table/TSV cells collapse whitespace, while structured
+output preserves line breaks subject to terminal sanitization. Empty lists
+print a diagnostic to stderr; JSON is `[]`. `get` prints the sanitized raw value
+plus one newline by default, preserving line breaks. Its JSON output is one
+object, not an array, and jq/template use the same two-field projection.
+<!-- json-fields:VariableFields -->
+JSON fields for repository Actions variables: `name`, `value`.
+
+`set` preserves `--body` exactly and allows only an explicit `--body ""` to be
+empty. File, stdin, and visible-prompt input trims trailing CR/LF and rejects
+empty results with usage exit 10; an explicitly empty `--body-file ""` and
+using both source flags are also usage errors. Explicit `-` reads stdin even on
+a TTY. If omitted input would require a prompt but prompting is disabled or
+standard output is redirected, `set` refuses before any request with usage exit
+10 and `cannot prompt for the variable value when not running interactively`;
+explicit `--body`, `--body-file`, and piped stdin still work. A successful POST
+reports `Created variable <name>` on a terminal. A concrete POST 409 response
+triggers exactly one PUT with the same `value`-only body and reports
+`Updated variable <name>` instead; other POST errors and every
+PUT error are returned without another request. Non-TTY success is silent.
+
+`delete` confirms the variable name and repository before sending one DELETE.
+Declining exits 2 and non-TTY refusal without `--yes` exits 10; both send no
+request. Success reports `Deleted variable <name>` on a terminal only after the
+server succeeds; non-TTY success is silent. Server-side name errors preserve
+the server text: HTTP 400 exits 1, 403 exits 11, 404 exits 12, and
+otherwise-unhandled 409/422 responses exit 13. A POST 409 alone triggers the
+single value-only PUT described above.
+
 ## fjo ssh-key
 
 Work with the SSH keys of the authenticated user. All commands target the host
