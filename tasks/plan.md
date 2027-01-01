@@ -1,116 +1,107 @@
-# Implementation Plan: Secrets CLI
+# Implementation Plan: Variables CLI
 
-Source spec: `spec/SPEC-secrets.md`
-Module id: `secrets`
-Status: complete — secrets module approved; variables specification next
+Source spec: `spec/SPEC-variables.md`
+Module id: `variables`
+Status: approved — Task 1 in progress
 Task list: `tasks/todo.md`
 
-The completed `actions-api` plan remains in Git history; it has no unchecked items, so replacing the default task files does not overwrite incomplete work.
+The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
 
 ## Overview
 
-Deliver top-level `fjo secret list|set|delete` in six small slices: metadata projection and command group, JSON schema/catalog, list, set, delete, then changelog and final verification. Every slice keeps the branch buildable and tested. Intermediate commits remain on the feature branch; incomplete commands are not merged.
+Deliver top-level `fjo variable list|get|set|delete` in small, test-first slices. Establish the two-field projection and catalog first, then list, the high-risk set input and POST/409-PUT behavior, get, delete, and finally module-local changelog, mutation evidence, full checks, and human review. Every slice keeps the branch buildable and tested; incomplete behavior is not merged.
 
 ## Architecture Decisions
 
-- Use `internal/output.Secret` as the metadata-only schema and one sanitized CLI view helper for table, JSON, jq, and template output. No value field is introduced.
-- Publish `SecretFields` and its documentation catalog before wiring list JSON so `TestJSONFieldsCatalogTableComplete` and `TestJSONFieldsDocumented` pass at every increment.
-- Reuse `cmdutil.ReadSecret`, `ResolveClient`, `RequireNames`, `ConfirmAction`, `ReportAction`, and the factory redactor. Do not add a parallel input, confirmation, or output framework.
-- Call the approved API once per mutation. Use the secret creation boolean only when its error is nil; do not add retry or fallback behavior.
-- Ship command docs, the JSON catalog, and changelog fragments in this module. Aggregate close-out docs and live integration remain in `phase-close`; shared redirect behavior remains untouched for the separate B-76 delta spec.
+- Use `internal/output.Variable` with exactly `name` and `value`; map API `ActionVariable.Data` to `Value` and leave owner/repository IDs API-only. Register `VariableFields` and its documentation catalog before list wiring.
+- Use one CLI `NewView` for every output form: `cmdutil.OneLine` for names and `output.Sanitize` for values. Do not collapse multiline values in the projection; shared table/TSV cells retain their existing one-line rendering convention.
+- Implement the approved input contract locally: exact `--body`, file/stdin/visible-prompt sources, trailing CR/LF trimming only outside `--body`, and empty values only through explicit `--body ""`. Reuse checked shared body-reading helpers where they fit without adding `--editor` or changing shared code.
+- Detect POST HTTP 409 with `errors.As` to `*api.APIError` and `StatusCode == http.StatusConflict`, not conflict kind alone. Call PUT once with a `value`-only body and never send the optional rename `name`.
+- Reuse `ResolveClient`, `RequireNames`, `CheckLimit`, `ConfirmAction`, `ReportAction`, JSON/table/pager helpers, and approved API methods. No shared helper, error-mapping, dependency, or transport changes.
+- Ship command docs, the JSON catalog, and changelog fragments in this module. Aggregate close-out docs, B-76, live integration, and `make check` remain separate gates.
 
 ## Dependency Graph
 
 ```text
-Task 1: metadata projection + command group
-  → Task 2: SecretFields schema + documentation catalog
-  → Task 3: secret list end to end
-  → Task 4: secret set end to end
-  → Task 5: secret delete end to end
-  → Task 6: changelog + final verification
+Task 1: projection + command group
+  → Task 2: VariableFields + documentation catalog
+  → Task 3: variable list and shared CLI harness
+  → Task 4: set input validation + POST success
+  → Task 5: POST 409 → one PUT fallback and path reports
+  → Task 6: variable get
+  → Task 7: confirmed variable delete
+  → Task 8: changelog + mutation evidence + final checks + human review
 ```
 
-The order is sequential because the command group, documentation, and test harness are shared. The separate `variables` module may proceed in parallel only after its own spec is approved and root/docs conflicts are coordinated.
+The order is sequential because root registration, `variable.go`, documentation, and the test harness are shared. Set precedes get/delete so the highest-risk input and fallback behavior is proven early.
 
 ## Task List
 
 ### Foundation and list
 
-- [x] Task 1: Add the metadata projection and secret command group.
-- [x] Task 2: Publish SecretFields and its documentation catalog.
-- [x] Task 3: Implement `secret list` end to end.
+- [ ] Task 1: Add the two-field projection, sanitized view, and command group without `VariableFields` or subcommands.
+- [ ] Task 2: Publish `VariableFields` and its documentation catalog before any list implementation.
+- [ ] Task 3: Implement `variable list`/`ls` end to end and establish the shared CLI harness.
 
-### Checkpoint: List contract
+### Checkpoint: Foundation and list
 
-- [x] Projection, catalog, list, sanitization, and list no-leak tests pass.
-- [x] Format, full unit tests, lint, and build pass before mutation commands begin.
+- [ ] Projection, catalog, list, sanitization, pagination, and structured-output tests pass.
+- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass before mutation commands.
 
-### Mutation commands and close
+### Set mutation
 
-- [x] Task 4: Implement `secret set` end to end.
-- [x] Task 5: Implement `secret delete` end to end.
-- [x] Task 6: Complete changelog fragments and final verification.
+- [ ] Task 4: Implement all set input sources and validation plus POST success and Created reports.
+- [ ] Task 5: Add POST 409 detection, one value-only PUT fallback, Updated reports, and fallback error tests.
+
+### Checkpoint: Set contract
+
+- [ ] Every input/empty/newline case and POST/PUT request sequence passes, including zero-request validation failures.
+- [ ] Format, full unit tests, lint, and build pass before get/delete.
+
+### Read and delete commands
+
+- [ ] Task 6: Implement `variable get` with raw-value default and structured output.
+- [ ] Task 7: Implement confirmed `variable delete` with zero requests on refusal.
+
+### Checkpoint: All commands
+
+- [ ] List/get/set/delete meet their command contracts and existing tests remain green.
+- [ ] Format, full unit tests, lint, and build pass before final close-out.
+
+### Module close
+
+- [ ] Task 8: Add both changelog fragments, run fallback/projection/confirmation mutation probes, restore them, run final checks, and obtain independent and human module review.
 
 ### Checkpoint: Module complete
 
-- [x] All spec success criteria and no-leak scenarios pass, including mutation probes.
-- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [x] Human reviews the module before the next dependent module is implemented (approved at final HEAD `2223c48`).
+- [ ] Every spec success criterion has command evidence and all mutations are restored green.
+- [ ] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
+- [ ] Human reviews the module before `phase-close` depends on it.
 
 Full acceptance criteria and verification commands are in `tasks/todo.md`.
 
 ## Parallelization Opportunities
 
-- No tasks within this module are safe to parallelize: they share the command group, docs, and test harness.
-- `variables` can be specified in parallel after this plan is approved, but implementation must coordinate `internal/cli/root.go`, `docs/commands.md`, and changelog fragments.
-- B-76 and live Forgejo integration are separate gates, not parallel work hidden inside this module.
+- No tasks within this module are safe to parallelize: they share root registration, `variable.go`, docs, and the CLI harness.
+- B-76 may be specified separately, but its shared-client implementation must not be hidden in this module or run against the same working tree.
+- `phase-close` starts only after variables human approval and the separate B-76 delta are complete.
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Input values or server-echoed values leak through output, errors, or `--debug` | High | Register input with `ReadSecret` before API calls; use one metadata-only projection; run success, error, list, JSON, template, and debug no-leak goldens plus a deliberate leak mutation. |
-| Omitted and explicitly empty `--body-file` are confused, causing an unexpected prompt or stdin read | Medium | Check `Flags().Changed("body-file")` and reject an explicitly empty value before `ReadSecret`; test zero requests on validation failures. |
-| Created/updated is misreported, especially when an API error accompanies a result | High | Use the API boolean only when err is nil; pin 201/204 action reports and mutate the branch during final verification. |
-| Delete sends a request without confirmation | High | Call `ConfirmAction` before `DeleteRepoSecret`; assert zero requests on decline and non-TTY refusal. |
-| JSON catalog or command docs drift and break the full suite | Medium | Land schema/catalog before list wiring, update command docs in each feature slice, and run catalog tests plus `make test` after every slice. |
-| New helpers violate duplicate, import, formatting, or sanitization rules | Medium | Reuse `cmdutil`/`internal/output`, run focused tests and lint after every slice, and do not copy command packages. |
-| Shared redirect work expands this module beyond its approved boundary | High | Leave transport code unchanged; track B-76 only in its separate delta spec. |
+| Empty input or trailing newlines are handled inconsistently across sources | High | Pin exact source-specific tests first, including explicit empty `--body`, rejected empty file/stdin/prompt, and zero requests. |
+| PUT runs for the wrong error or sends an accidental rename | High | Use `errors.As` plus `APIError.StatusCode == 409`, exact request-sequence/body tests, and a fallback mutation probe. |
+| Multiline values or terminal controls are corrupted | High | Use `output.Sanitize` rather than `OneLine` for projection values; test multiline structured output, malicious controls, and a projection mutation. |
+| Input helper work expands into shared code | Medium | Reuse checked body readers where they fit and keep variable-specific rules in `set.go`; stop for a delta if shared changes become necessary. |
+| Delete sends a request without confirmation | High | Call `ConfirmAction` before `DeleteRepoVariable`; test decline/non-TTY zero requests and mutate the confirmation branch. |
+| JSON catalog or docs drift | Medium | Land `VariableFields` and its catalog before list, update docs each slice, and run catalog guards plus full tests after every slice. |
+| B-76 or aggregate close-out expands this module | High | Leave transport and aggregate docs untouched; track them only in their separate approved gates. |
 
 ## Definition of Done
 
-A task is checked only when its acceptance criteria are met, new behavior tests failed before implementation and pass afterward, existing tests remain green, formatting and lint pass, and runtime behavior is exercised through the CLI harness. The module is complete only when all spec criteria, documentation, no-leak scenarios, mutation probes, final checks, and human review are complete. `make check` and live Forgejo integration are not claimed here.
+A task is checked only when its acceptance criteria are met, new behavior tests failed before implementation and pass afterward, existing tests remain green, formatting and lint pass, and runtime behavior is exercised through the CLI harness. The module is complete only when all spec criteria, documentation, mutation probes, final checks, and human review are complete. `make check` and live Forgejo integration are not claimed here.
 
 ## Open Questions
 
 None. Implementation starts only after the human approves this plan and `tasks/todo.md`.
-
-## Approved Delta: Short-value redaction
-
-Source spec: `spec/SPEC-secrets-short-values.md` (approved in `eab97f7`)
-Status: implemented — human module review complete
-
-The confirmed three-byte server-echo leak is closed by rejecting values shorter than four bytes in `secret set`, immediately after the existing single `ReadSecret` call and before repository resolution. Shared `internal/logging` and `internal/cli/cmdutil` code remains unchanged. This delta must finish before the original Task 6 final verification and module approval; it does not start `variables`, B-76, or `phase-close` work.
-
-### Delta task list
-
-- [x] Delta 1: Add short-value and byte-boundary tests first, then confirm the short-value cases fail on the current implementation.
-- [x] Delta 2: Add the four-byte minimum guard in `secret set` and update the parent spec, command docs, and both changelog fragments.
-- [x] Delta 3: Run the new guard mutation plus the original Task 6 mutation probes, restore every mutation, run all final checks, close the delta records, and obtain human module review.
-
-### Delta dependency and verification
-
-```text
-Delta 1: boundary tests (RED)
-  → Delta 2: minimal guard + contract documentation (GREEN)
-  → Delta 3: mutation restoration + final checks + human review
-  → original Task 6/module checkpoint
-```
-
-Delta 1 touches only `internal/cli/secret/set_test.go`. Delta 2 touches `internal/cli/secret/set.go`, `spec/SPEC-secrets.md`, `docs/commands.md`, `changelog/6e-secrets.added.md`, and `changelog/dev/6e-secrets.md`. Delta 3 touches only the delta/parent task records and the delta status line after evidence is complete.
-
-Required evidence includes one-, two-, and three-byte rejection through file/stdin/prompt with exact exit 10 message, zero requests, and no echo; four-byte and multibyte byte-length boundaries; all pre-existing secret tests; the new guard mutation; the original created/updated and deliberate projection-leak mutations; `scripts/changelog-assemble.sh --check`; focused tests; and `make fmt`, `make test`, `make lint`, `make race`, and `make build`. `make check` and live Forgejo integration remain deferred.
-
-### Delta open questions
-
-None. Delta implementation, technical verification, and human module review are complete; `variables` starts at its specification gate.
