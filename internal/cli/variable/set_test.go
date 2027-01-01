@@ -16,6 +16,8 @@ import (
 )
 
 const emptyVariableValueError = `error: variable value must not be empty; pass --body "" to explicitly set an empty value` + "\n"
+const variablePromptRefusedError = "error: cannot prompt for the variable value when not running interactively\n" +
+	"hint: pass the value with --body or --body-file, or pipe it to standard input\n"
 
 type fakePrompter struct {
 	input         string
@@ -36,6 +38,17 @@ func (p *fakePrompter) Password(message string) (string, error) {
 }
 
 func (p *fakePrompter) Select(string, []string) (int, error) { return 0, nil }
+
+func disableVariablePrompt(f *app.Factory) {
+	getenv := f.Getenv
+	f.Getenv = func(key string) string {
+		if key == "FJO_PROMPT_DISABLED" {
+			return "1"
+		}
+		return getenv(key)
+	}
+	f.IO.SetGetenv(f.Getenv)
+}
 
 func writeVariableValueFile(t *testing.T, content string) string {
 	t.Helper()
@@ -183,6 +196,53 @@ func TestVariableSetInput(t *testing.T) {
 		}
 		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", " \t")
 	})
+}
+
+func TestVariableSetPromptRefused(t *testing.T) {
+	tests := []struct {
+		name      string
+		configure func(*app.Factory)
+	}{
+		{name: "stdout piped", configure: func(f *app.Factory) { f.IO.SetTTY(true, false, false) }},
+		{name: "prompt disabled", configure: disableVariablePrompt},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+			p := &fakePrompter{input: "prompt-value"}
+			h.configure = func(f *app.Factory) {
+				f.Prompter = p
+				tc.configure(f)
+			}
+			r := h.run(true, "", "variable", "set", "TOKEN", "-R", "acme/site")
+			if r.code != fjoerr.ExitUsage || r.stdout != "" || r.stderr != variablePromptRefusedError {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q; want exact prompt refusal", r.code, r.stdout, r.stderr)
+			}
+			if len(h.reqs) != 0 {
+				t.Errorf("requests = %+v, want none", h.reqs)
+			}
+			if len(p.inputAsked) != 0 || len(p.passwordAsked) != 0 {
+				t.Errorf("prompted despite refusal: input = %q, password = %q", p.inputAsked, p.passwordAsked)
+			}
+		})
+	}
+}
+
+func TestVariableSetPromptDisabledDash(t *testing.T) {
+	h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+	p := &fakePrompter{input: "prompt-value"}
+	h.configure = func(f *app.Factory) {
+		f.Prompter = p
+		disableVariablePrompt(f)
+	}
+	r := h.run(true, "dash-value\n", "variable", "set", "TOKEN", "-R", "acme/site", "--body-file", "-")
+	if r.code != fjoerr.ExitOK || r.stdout != "" {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q", r.code, r.stdout, r.stderr)
+	}
+	assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "dash-value")
+	if len(p.inputAsked) != 0 || len(p.passwordAsked) != 0 {
+		t.Errorf("explicit stdin prompted: input = %q, password = %q", p.inputAsked, p.passwordAsked)
+	}
 }
 
 func TestVariableSetInputRejectsEmpty(t *testing.T) {

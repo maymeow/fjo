@@ -97,6 +97,10 @@ func readSetValue(ctx context.Context, f *app.Factory, cmd *cobra.Command, o set
 		}
 		return cleanVariableInput(raw)
 	default:
+		if !f.IO.CanPrompt() {
+			return "", fjoerr.Usage("cannot prompt for the variable value when not running interactively").
+				WithHint("pass the value with --body or --body-file, or pipe it to standard input")
+		}
 		raw, err := f.Prompter.Input("Paste your variable")
 		if err != nil {
 			return "", err

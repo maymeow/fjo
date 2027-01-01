@@ -460,9 +460,13 @@ JSON fields for repository Actions variables: `name`, `value`.
 empty. File, stdin, and visible-prompt input trims trailing CR/LF and rejects
 empty results with usage exit 10; an explicitly empty `--body-file ""` and
 using both source flags are also usage errors. Explicit `-` reads stdin even on
-a TTY. A successful POST reports `Created variable <name>` on a terminal. A
-concrete POST 409 response triggers exactly one PUT with the same `value`-only
-body and reports `Updated variable <name>` instead; other POST errors and every
+a TTY. If omitted input would require a prompt but prompting is disabled or
+standard output is redirected, `set` refuses before any request with usage exit
+10 and `cannot prompt for the variable value when not running interactively`;
+explicit `--body`, `--body-file`, and piped stdin still work. A successful POST
+reports `Created variable <name>` on a terminal. A concrete POST 409 response
+triggers exactly one PUT with the same `value`-only body and reports
+`Updated variable <name>` instead; other POST errors and every
 PUT error are returned without another request. Non-TTY success is silent.
 
 `delete` confirms the variable name and repository before sending one DELETE.

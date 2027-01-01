@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 8 technical verification complete; independent and human module review pending
+Status: approved — Required review fix ready for independent re-review; human module review pending
 
 ## Task 1: Projection and command group
 
@@ -202,6 +202,7 @@ Status: approved — Task 8 technical verification complete; independent and hum
 - [x] `scripts/changelog-assemble.sh --check` passes.
 - [x] The 409→422 status, `Data`→`Name` projection, and forced-confirmation mutations each failed for the expected reason; HEAD restoration and affected focused reruns passed with no production diff.
 - [x] POST/PUT 401 regression cases pass with exit 4 and exact request counts; approved API pagination tests and the CLI limit-stop test cover both pagination directions.
+- [x] Independent review's Required prompt finding was reproduced RED for mixed TTY and `FJO_PROMPT_DISABLED` (prompt plus POST), then fixed with a `CanPrompt` guard; exact refusal/zero requests and the explicit-dash control pass.
 - [x] After the last edit and restoration: `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass; built group help lists all four commands.
 - [x] The spec is marked `implemented` after behavior verification, every spec line is traced to evidence, and unrun checks are recorded.
 - [ ] Independent review completes with no unresolved Critical/Required findings.
@@ -212,12 +213,14 @@ Status: approved — Task 8 technical verification complete; independent and hum
 **Files likely touched:**
 - `changelog/6e-variables.added.md`
 - `changelog/dev/6e-variables.md`
+- `docs/commands.md`
+- `internal/cli/variable/set.go`
 - `internal/cli/variable/set_test.go`
 - `spec/SPEC-variables.md`
 - `tasks/plan.md`
 - `tasks/todo.md`
 
-**Estimated scope:** Medium — 6 files.
+**Estimated scope:** Medium — 8 files.
 
 ## Checkpoint: Module complete
 

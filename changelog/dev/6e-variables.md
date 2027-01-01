@@ -12,18 +12,21 @@ Added:
   writes a sanitized raw value plus one newline by default and one object for
   JSON. Every output form uses the same sanitized `NewView` projection.
 - Set implements exact `--body`, file/stdin/visible-prompt input, source
-  validation, trailing CR/LF rules, and safe explicit empty values. It calls
-  POST once and uses `errors.As` plus concrete `APIError.StatusCode == 409` to
-  permit one value-only PUT fallback, with path-appropriate Created/Updated
-  reports and no fallback for other errors. Delete validates the name, resolves
-  the repository, calls `cmdutil.ConfirmAction`, and reports success only after
-  one DELETE succeeds.
+  validation, trailing CR/LF rules, and safe explicit empty values. The omitted
+  TTY source honors `CanPrompt` and refuses disabled or unavailable prompting
+  before requests; explicit dash stdin remains available. It calls POST once
+  and uses `errors.As` plus concrete `APIError.StatusCode == 409` to permit one
+  value-only PUT fallback, with path-appropriate Created/Updated reports and no
+  fallback for other errors. Delete validates the name, resolves the repository,
+  calls `cmdutil.ConfirmAction`, and reports success only after one DELETE
+  succeeds.
 - A variable-local `addVariableJSONFlags` wrapper preserves the approved usage
   exit 10 for list/get flag parse failures despite Cobra construction order;
   shared error mapping and shared helpers are unchanged.
 - Tests cover escaped names, exact request methods/paths/queries/bodies,
   pagination and limits, every structured output form, empty and multiline
-  values, malicious terminal controls, all input sources, POST/PUT fallback
+  values, malicious terminal controls, all input sources, mixed-TTY and
+  prompt-disabled refusal with an explicit-dash control, POST/PUT fallback
   sequences, confirmation refusal, and API error classification.
 - `docs/commands.md` documents all four commands, input and confirmation
   contracts, error exits, and the `VariableFields` catalog.

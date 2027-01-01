@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — Task 8 technical verification complete; independent and human module review pending
+Status: approved — Required review fix ready for independent re-review; human module review pending
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -15,7 +15,7 @@ Deliver top-level `fjo variable list|get|set|delete` in small, test-first slices
 
 - Use `internal/output.Variable` with exactly `name` and `value`; map API `ActionVariable.Data` to `Value` and leave owner/repository IDs API-only. Register `VariableFields` and its documentation catalog before list wiring.
 - Use one CLI `NewView` for every output form: `cmdutil.OneLine` for names and `output.Sanitize` for values. Do not collapse multiline values in the projection; shared table/TSV cells retain their existing one-line rendering convention.
-- Implement the approved input contract locally: exact `--body`, file/stdin/visible-prompt sources, trailing CR/LF trimming only outside `--body`, and empty values only through explicit `--body ""`. Reuse checked shared body-reading helpers where they fit without adding `--editor` or changing shared code.
+- Implement the approved input contract locally: exact `--body`, file/stdin/visible-prompt sources, trailing CR/LF trimming only outside `--body`, and empty values only through explicit `--body ""`. The omitted TTY prompt honors `CanPrompt`; explicit body/file/stdin sources remain independent of prompting permission. Reuse checked shared body-reading helpers where they fit without adding `--editor` or changing shared code.
 - Detect POST HTTP 409 with `errors.As` to `*api.APIError` and `StatusCode == http.StatusConflict`, not conflict kind alone. Call PUT once with a `value`-only body and never send the optional rename `name`.
 - Reuse `ResolveClient`, `RequireNames`, `CheckLimit`, `ConfirmAction`, `ReportAction`, JSON/table/pager helpers, and approved API methods. No shared helper, error-mapping, dependency, or transport changes.
 - Wrap `output.AddJSONFlags` only inside the variable package so list/get flag parse failures retain the approved usage exit 10 despite Cobra construction order; shared error mapping remains unchanged.
