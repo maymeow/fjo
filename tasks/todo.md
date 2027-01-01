@@ -2,20 +2,20 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 1 in progress
+Status: approved — Task 1 complete, Task 2 in progress
 
 ## Task 1: Projection and command group
 
 **Description:** Establish the two-field output model, sanitized CLI view, and top-level command group without publishing `VariableFields` or implementing subcommands yet.
 
 **Acceptance criteria:**
-- [ ] `output.Variable` and `NewVariable` expose only `name` and `value`, map `ActionVariable.Data` to `Value`, and leave owner/repository IDs out of the projection.
-- [ ] CLI `NewView` applies `cmdutil.OneLine` to names and `output.Sanitize` to values without collapsing multiline values; `variable.NewCmd` is registered at the root.
-- [ ] No `VariableFields` variable, subcommand implementation, dependency, or shared-helper change is introduced in this slice.
+- [x] `output.Variable` and `NewVariable` expose only `name` and `value`, map `ActionVariable.Data` to `Value`, and leave owner/repository IDs out of the projection.
+- [x] CLI `NewView` applies `cmdutil.OneLine` to names and `output.Sanitize` to values without collapsing multiline values; `variable.NewCmd` is registered at the root.
+- [x] No `VariableFields` variable, subcommand implementation, dependency, or shared-helper change is introduced in this slice.
 
 **Verification:**
-- [ ] Write projection/root tests first and confirm RED with `go test ./internal/output ./internal/cli/variable -run 'Test(VariableProjection|RootIncludesVariable)'`.
-- [ ] After implementation, `go test ./internal/output ./internal/cli/variable`, `make fmt`, `make test`, `make lint`, and `make build` pass; built `variable --help` works.
+- [x] `go test ./internal/output ./internal/cli/variable -run 'Test(VariableProjection|RootIncludesVariable)'` failed before implementation with undefined `NewVariable` and no non-test files in the command package.
+- [x] After implementation, the focused tests, `go test ./internal/output ./internal/cli/variable`, `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass; built `variable --help` exits 0 and shows the group description.
 
 **Dependencies:** None.
 
