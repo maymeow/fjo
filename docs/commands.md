@@ -443,6 +443,7 @@ visible answers exit 12.
 | Command | Flags and behavior |
 |---|---|
 | `variable list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `variable set <name>` | `--body <value>` or `--body-file <path>` (`-` reads stdin); omitted reads non-TTY stdin or a visible TTY prompt; no JSON flags |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show `NAME`
 and `VALUE`; shared table/TSV cells collapse whitespace, while structured
@@ -450,6 +451,13 @@ output preserves line breaks subject to terminal sanitization. Empty lists
 print a diagnostic to stderr; JSON is `[]`.
 <!-- json-fields:VariableFields -->
 JSON fields for repository Actions variables: `name`, `value`.
+
+`set` preserves `--body` exactly and allows only an explicit `--body ""` to be
+empty. File, stdin, and visible-prompt input trims trailing CR/LF and rejects
+empty results with usage exit 10; an explicitly empty `--body-file ""` and
+using both source flags are also usage errors. Explicit `-` reads stdin even on
+a TTY. A successful POST reports `Created variable <name>` on a terminal;
+non-TTY success is silent.
 
 ## fjo ssh-key
 

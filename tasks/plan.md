@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — Task 3 complete, Task 4 in progress
+Status: approved — Task 4 complete, Task 5 in progress
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -50,7 +50,7 @@ The order is sequential because root registration, `variable.go`, documentation,
 
 ### Set mutation
 
-- [ ] Task 4: Implement all set input sources and validation plus POST success and Created reports.
+- [x] Task 4: Implement all set input sources and validation plus POST success and Created reports.
 - [ ] Task 5: Add POST 409 detection, one value-only PUT fallback, Updated reports, and fallback error tests.
 
 ### Checkpoint: Set contract

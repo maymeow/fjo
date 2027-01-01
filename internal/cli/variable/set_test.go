@@ -1,0 +1,273 @@
+package variable_test
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/maymeow/fjo/internal/app"
+	"github.com/maymeow/fjo/internal/fjoerr"
+	"github.com/maymeow/fjo/internal/prompt"
+)
+
+const emptyVariableValueError = `error: variable value must not be empty; pass --body "" to explicitly set an empty value` + "\n"
+
+type fakePrompter struct {
+	input         string
+	inputAsked    []string
+	passwordAsked []string
+}
+
+var _ prompt.Prompter = (*fakePrompter)(nil)
+
+func (p *fakePrompter) Input(message string) (string, error) {
+	p.inputAsked = append(p.inputAsked, message)
+	return p.input, nil
+}
+
+func (p *fakePrompter) Password(message string) (string, error) {
+	p.passwordAsked = append(p.passwordAsked, message)
+	return "unexpected-password", nil
+}
+
+func (p *fakePrompter) Select(string, []string) (int, error) { return 0, nil }
+
+func writeVariableValueFile(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "value.txt")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func assertVariableSetRequest(t *testing.T, h *harness, method, path, value string) {
+	t.Helper()
+	if len(h.reqs) != 1 {
+		t.Fatalf("requests = %d, want 1", len(h.reqs))
+	}
+	r := h.reqs[0]
+	wantBody := `{"value":` + strconv.Quote(value) + `}`
+	if r.method != method || r.path != path || r.query != "" || r.body != wantBody {
+		t.Errorf("request = %s %s?%s body %s, want %s %s with empty query and body %s", r.method, r.path, r.query, r.body, method, path, wantBody)
+	}
+}
+
+func TestVariableSetPost(t *testing.T) {
+	for _, status := range []int{http.StatusCreated, http.StatusNoContent} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) })
+			r := h.run(true, "", "variable", "set", "space slash/name", "-R", "acme/site", "--body", "abc")
+			if r.code != fjoerr.ExitOK || r.stdout != "" || !strings.Contains(r.stderr, "✓ Created variable space slash/name") {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q", r.code, r.stdout, r.stderr)
+			}
+			assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/space%20slash%2Fname", "abc")
+		})
+	}
+
+	t.Run("non-TTY silent", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "abc")
+		if r.code != fjoerr.ExitOK || r.stdout != "" || r.stderr != "" {
+			t.Errorf("exit = %d, stdout = %q, stderr = %q", r.code, r.stdout, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "abc")
+	})
+
+	t.Run("explicit empty body", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", "")
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "")
+	})
+
+	t.Run("body preserved exactly", func(t *testing.T) {
+		const value = "  first\n\n"
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", value)
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", value)
+	})
+
+	t.Run("debug metadata excludes value", func(t *testing.T) {
+		const value = "debug-variable-marker"
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body", value, "--debug")
+		if r.code != fjoerr.ExitOK || !strings.Contains(r.stderr, "http request") {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		if strings.Contains(r.stdout, value) || strings.Contains(r.stderr, value) {
+			t.Errorf("debug output contains value: stdout = %q, stderr = %q", r.stdout, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", value)
+	})
+}
+
+func TestVariableSetInput(t *testing.T) {
+	t.Run("file trims trailing newlines", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		path := writeVariableValueFile(t, "file-value\r\n")
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body-file", path)
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "file-value")
+	})
+
+	t.Run("explicit dash reads stdin", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "stdin-value\r\n", "variable", "set", "TOKEN", "-R", "acme/site", "--body-file", "-")
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "stdin-value")
+	})
+
+	t.Run("explicit dash reads stdin on TTY", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(true, "tty-stdin\n", "variable", "set", "TOKEN", "-R", "acme/site", "--body-file", "-")
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "tty-stdin")
+	})
+
+	t.Run("omitted flags read non-TTY stdin", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "omitted-value\n", "variable", "set", "TOKEN", "-R", "acme/site")
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "omitted-value")
+	})
+
+	t.Run("omitted flags use visible TTY prompt", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		p := &fakePrompter{input: "prompt-value\r\n"}
+		h.configure = func(f *app.Factory) { f.Prompter = p }
+		r := h.run(true, "", "variable", "set", "TOKEN", "-R", "acme/site")
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", "prompt-value")
+		if len(p.inputAsked) != 1 || p.inputAsked[0] != "Paste your variable" {
+			t.Errorf("input prompts = %q, want one visible prompt", p.inputAsked)
+		}
+		if len(p.passwordAsked) != 0 {
+			t.Errorf("password prompts = %q, want none", p.passwordAsked)
+		}
+	})
+
+	t.Run("other whitespace is preserved", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		path := writeVariableValueFile(t, " \t")
+		r := h.run(false, "", "variable", "set", "TOKEN", "-R", "acme/site", "--body-file", path)
+		if r.code != fjoerr.ExitOK {
+			t.Fatalf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		assertVariableSetRequest(t, h, http.MethodPost, variablesPath+"/TOKEN", " \t")
+	})
+}
+
+func TestVariableSetInputRejectsEmpty(t *testing.T) {
+	tests := []struct {
+		name string
+		mode string
+		raw  string
+		tty  bool
+	}{
+		{name: "empty file", mode: "file"},
+		{name: "newline file", mode: "file", raw: "\r\n"},
+		{name: "omitted stdin", mode: "omit"},
+		{name: "dash stdin", mode: "dash"},
+		{name: "dash stdin on TTY", mode: "dash", tty: true},
+		{name: "empty prompt", mode: "prompt", raw: "\r\n", tty: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+			args := []string{"variable", "set", "TOKEN", "-R", "acme/site"}
+			var stdin string
+			var p *fakePrompter
+			switch tc.mode {
+			case "file":
+				args = append(args, "--body-file", writeVariableValueFile(t, tc.raw))
+			case "dash":
+				args = append(args, "--body-file", "-")
+				stdin = tc.raw
+			case "omit":
+				stdin = tc.raw
+			case "prompt":
+				p = &fakePrompter{input: tc.raw}
+				h.configure = func(f *app.Factory) { f.Prompter = p }
+			}
+			r := h.run(tc.tty, stdin, args...)
+			if r.code != fjoerr.ExitUsage || r.stderr != emptyVariableValueError {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q; want exact empty-value error", r.code, r.stdout, r.stderr)
+			}
+			if len(h.reqs) != 0 {
+				t.Errorf("requests = %+v, want none", h.reqs)
+			}
+			if p != nil {
+				if len(p.inputAsked) != 1 || p.inputAsked[0] != "Paste your variable" {
+					t.Errorf("input prompts = %q, want one visible prompt", p.inputAsked)
+				}
+				if len(p.passwordAsked) != 0 {
+					t.Errorf("password prompts = %q, want none", p.passwordAsked)
+				}
+			}
+		})
+	}
+}
+
+func TestVariableSetInputValidation(t *testing.T) {
+	base := func(name string, extra ...string) []string {
+		return append([]string{"variable", "set", name, "-R", "acme/site"}, extra...)
+	}
+	missing := filepath.Join(t.TempDir(), "missing")
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "empty name", args: base("", "--body", "abc"), want: "variable name must not be empty"},
+		{name: "whitespace name", args: base(" \t", "--body", "abc"), want: "variable name must not be empty"},
+		{name: "missing name", args: []string{"variable", "set", "-R", "acme/site", "--body", "abc"}, want: "accepts 1 arg(s), received 0"},
+		{name: "extra name", args: []string{"variable", "set", "ONE", "TWO", "-R", "acme/site", "--body", "abc"}, want: "accepts 1 arg(s), received 2"},
+		{name: "source conflict", args: base("TOKEN", "--body", "abc", "--body-file", missing), want: "--body and --body-file cannot be used together"},
+		{name: "empty body file", args: base("TOKEN", "--body-file", ""), want: "--body-file cannot be empty"},
+		{name: "update flag", args: base("TOKEN", "--body", "abc", "--update"), want: "unknown flag: --update"},
+		{name: "json flag", args: base("TOKEN", "--body", "abc", "--json", "name"), want: "unknown flag: --json"},
+		{name: "editor flag", args: base("TOKEN", "--body", "abc", "--editor"), want: "unknown flag: --editor"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+			r := h.run(false, "", tc.args...)
+			if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, tc.want) {
+				t.Errorf("exit = %d, want usage and error containing %q; stdout = %q, stderr = %q", r.code, tc.want, r.stdout, r.stderr)
+			}
+			if len(h.reqs) != 0 {
+				t.Errorf("requests = %+v, want none", h.reqs)
+			}
+		})
+	}
+
+	t.Run("missing file", func(t *testing.T) {
+		h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+		r := h.run(false, "", base("TOKEN", "--body-file", missing)...)
+		if r.code != fjoerr.ExitError || !strings.Contains(r.stderr, "read body file") {
+			t.Errorf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		if len(h.reqs) != 0 {
+			t.Errorf("requests = %+v, want none", h.reqs)
+		}
+	})
+}

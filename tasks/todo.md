@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 3 complete, Task 4 in progress
+Status: approved — Task 4 complete, Task 5 in progress
 
 ## Task 1: Projection and command group
 
@@ -87,14 +87,14 @@ Status: approved — Task 3 complete, Task 4 in progress
 **Description:** Implement the complete variable-specific input contract and the initial CreateRepoVariable path. POST 409 fallback is deliberately left for Task 5 and is not final module behavior.
 
 **Acceptance criteria:**
-- [ ] `variable set <name>` implements `-R`, exact `--body`, `--body-file`/stdin, omitted non-TTY stdin, and visible TTY `Input("Paste your variable")`; source conflicts and invalid names fail before requests.
-- [ ] `--body` is preserved exactly and alone may be empty; file/stdin/prompt trim trailing CR/LF and reject empty results with the approved message; explicit empty `--body-file` and unknown flags fail with zero requests.
-- [ ] POST success sends one escaped-path, `value`-only request and reports `Created variable <name>` only on a TTY; non-TTY success is silent.
+- [x] `variable set <name>` implements `-R`, exact `--body`, `--body-file`/stdin, omitted non-TTY stdin, and visible TTY `Input("Paste your variable")`; source conflicts and invalid names fail before requests.
+- [x] `--body` is preserved exactly and alone may be empty; file/stdin/prompt trim trailing CR/LF and reject empty results with the approved message; explicit empty `--body-file` and unknown flags fail with zero requests.
+- [x] POST success sends one escaped-path, `value`-only request and reports `Created variable <name>` only on a TTY; non-TTY success is silent.
 
 **Verification:**
-- [ ] Write input/POST tests first and confirm behavioral RED with `go test ./internal/cli/variable -run 'TestVariableSet(Input|Post)'`.
-- [ ] After implementation, those tests and `go test ./internal/cli/variable ./internal/output` pass; do not add a test that requires the interim missing 409 fallback to remain forever.
-- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass before Task 5.
+- [x] `go test ./internal/cli/variable -run 'TestVariableSet(Input|Post)'` failed before implementation with the missing subcommand and zero requests.
+- [x] After implementation, those tests and `go test ./internal/cli/variable ./internal/output` pass; no interim 409 behavior was pinned.
+- [x] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before Task 5; built set help exposes only `--body`, `--body-file`, and `-R`.
 
 **Dependencies:** Task 3 (shared command group and CLI harness).
 
