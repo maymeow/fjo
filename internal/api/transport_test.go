@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/maymeow/fjo/internal/fjoerr"
 )
 
 const redirectBodyRefusalText = "refusing to resend a request body outside the instance scope"
@@ -50,6 +53,15 @@ func assertRedirectBodyRefused(t *testing.T, err error, originCalls int32, targe
 	t.Helper()
 	if err == nil || !strings.Contains(err.Error(), redirectBodyRefusalText) {
 		t.Errorf("error = %v, want text %q", err, redirectBodyRefusalText)
+	}
+	if !errors.Is(err, errRedirectBody) {
+		t.Errorf("error = %v, want errors.Is(errRedirectBody)", err)
+	}
+	if kind := fjoerr.KindOf(err); kind != fjoerr.KindGeneral {
+		t.Errorf("error kind = %s, want %s (error %v)", kind, fjoerr.KindGeneral, err)
+	}
+	if IsTransient(err) {
+		t.Errorf("error is transient, want permanent: %v", err)
 	}
 	if originCalls != 1 {
 		t.Errorf("origin calls = %d, want 1", originCalls)
@@ -140,5 +152,78 @@ func TestRedirectBodyReplayRefusedOutsideBasePath(t *testing.T) {
 				t.Errorf("origin body = %q, want marker %q", body, marker)
 			}
 		})
+	}
+}
+
+func TestRedirectBodyErrorClassification(t *testing.T) {
+	err := classifyTransport(errRedirectBody, "forge.example")
+	if !errors.Is(err, errRedirectBody) {
+		t.Errorf("error = %v, want errors.Is(errRedirectBody)", err)
+	}
+	if kind := fjoerr.KindOf(err); kind != fjoerr.KindGeneral {
+		t.Errorf("error kind = %s, want %s (error %v)", kind, fjoerr.KindGeneral, err)
+	}
+	if IsTransient(err) {
+		t.Errorf("error is transient, want permanent: %v", err)
+	}
+}
+
+func TestRedirectBodyPolicyErrorNotRetried(t *testing.T) {
+	const marker = "redirect-retry-marker"
+	target := &redirectTargetRecorder{}
+	targetServer := httptest.NewTLSServer(target.handler(t))
+	t.Cleanup(targetServer.Close)
+
+	var originCalls atomic.Int32
+	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/forgejo/api/v1/replay" {
+			t.Errorf("unexpected origin request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		originCalls.Add(1)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read origin body: %v", err)
+		}
+		if !strings.Contains(string(body), marker) {
+			t.Errorf("origin body = %q, want marker %q", body, marker)
+		}
+		http.Redirect(w, r, targetServer.URL+"/collect", http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(origin.Close)
+
+	c := newScopeRedirectClient(t, origin)
+	c.retries = 3
+	var logs strings.Builder
+	c.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin.URL+"/forgejo/api/v1/replay", strings.NewReader(marker))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := c.Do(req)
+	if resp != nil {
+		if closeErr := resp.Body.Close(); closeErr != nil {
+			t.Errorf("close response body: %v", closeErr)
+		}
+	}
+	if !errors.Is(err, errRedirectBody) {
+		t.Errorf("error = %v, want errors.Is(errRedirectBody)", err)
+	}
+	if kind := fjoerr.KindOf(err); kind != fjoerr.KindGeneral {
+		t.Errorf("error kind = %s, want %s (error %v)", kind, fjoerr.KindGeneral, err)
+	}
+	if IsTransient(err) {
+		t.Errorf("error is transient, want permanent: %v", err)
+	}
+	if calls := originCalls.Load(); calls != 1 {
+		t.Errorf("origin calls = %d, want exactly 1 with retries configured", calls)
+	}
+	if calls := target.calls.Load(); calls != 0 {
+		method, body, auth := target.record()
+		t.Errorf("target calls = %d, method = %s, body = %q, auth = %q; want zero", calls, method, body, auth)
+	}
+	if strings.Contains(logs.String(), marker) {
+		t.Errorf("debug log contains marker %q: %s", marker, logs.String())
 	}
 }

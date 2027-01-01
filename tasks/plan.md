@@ -1,7 +1,7 @@
 # Implementation Plan: B-76 Redirect Body Replay
 
 Source spec: `spec/SPEC-b76-redirect.md`
-Status: approved — Task 1 complete, Task 2 in progress
+Status: approved — Task 2 complete, Task 3 in progress
 Task list: `tasks/todo.md`
 
 The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.
@@ -37,12 +37,12 @@ The order is sequential because the policy, sentinel, classification, and real-c
 ### Refusal and classification
 
 - [x] Task 1: Add real-client 307/308 body-leak tests and the minimal scope-aware refusal policy.
-- [ ] Task 2: Classify the policy sentinel as general and prove replayable requests are not retried.
+- [x] Task 2: Classify the policy sentinel as general and prove replayable requests are not retried.
 
 ### Checkpoint: Refusal contract
 
-- [ ] Cross-origin and out-of-base-path targets receive no marker; errors are general and non-retryable.
-- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass.
+- [x] Cross-origin and out-of-base-path targets receive no marker; errors are general and non-retryable.
+- [x] `make fmt`, `make test`, `make lint`, and `make build` pass.
 
 ### Preservation and verification
 

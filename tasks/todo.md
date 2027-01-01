@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 1 complete, Task 2 in progress
+Status: approved — Task 2 complete, Task 3 in progress
 
 ## Task 1: Scope-aware body refusal
 
@@ -31,13 +31,13 @@ Status: approved — Task 1 complete, Task 2 in progress
 **Description:** Add classification and real-client retry tests for the new sentinel, then make the smallest `internal/api/errors.go` change needed to keep policy refusal general and permanent.
 
 **Acceptance criteria:**
-- [ ] `errors.Is` finds the sentinel through the client error chain; `fjoerr.KindOf` is general (exit 1), and `IsTransient` is false.
-- [ ] A replayable GET with a body and `MaxRetries > 0` calls the origin exactly once and never calls the redirect target after refusal.
-- [ ] Existing network, TLS, downgrade, and chain-limit classification remains unchanged.
+- [x] `errors.Is` finds the sentinel through the client error chain; `fjoerr.KindOf` is general (exit 1), and `IsTransient` is false.
+- [x] A replayable GET with a body and `MaxRetries > 0` calls the origin exactly once and never calls the redirect target after refusal.
+- [x] Existing network, TLS, downgrade, and chain-limit classification remains unchanged.
 
 **Verification:**
-- [ ] `go test ./internal/api -run 'TestRedirectBody(PolicyErrorNotRetried|ErrorClassification)'` fails after Task 1 before the classification fix and passes afterward.
-- [ ] `go test ./internal/api` passes.
+- [x] `go test ./internal/api -run 'TestRedirectBody(PolicyErrorNotRetried|ErrorClassification)'` failed after Task 1 with unavailable/transient errors and four origin calls; both tests pass after the classification fix, and the strengthened refusal tests also pass.
+- [x] `go test ./internal/api` passes.
 
 **Dependencies:** Task 1.
 
@@ -50,8 +50,8 @@ Status: approved — Task 1 complete, Task 2 in progress
 
 ## Checkpoint: Refusal contract
 
-- [ ] Cross-origin and out-of-base-path targets receive no marker; policy errors are general and non-retryable.
-- [ ] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before preservation work.
+- [x] Cross-origin and out-of-base-path targets receive no marker; policy errors are general and non-retryable.
+- [x] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before preservation work.
 
 ## Task 3: Redirect preservation matrix
 
