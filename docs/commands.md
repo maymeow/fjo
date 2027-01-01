@@ -436,7 +436,18 @@ and 409/422 exit 13.
 ## fjo variable
 
 Work with the Actions variables of a repository. The repository is selected with
-`-R/--repo [HOST/]OWNER/REPO`.
+`-R/--repo [HOST/]OWNER/REPO`. Listing and changing variables requires admin
+permission on the repository (exit 11 otherwise); a repository that is not
+visible answers exit 12.
+
+| Command | Flags and behavior |
+|---|---|
+| `variable list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+
+`list` supports `--json FIELDS`, `--jq` and `--template`. Tables show `NAME`
+and `VALUE`; shared table/TSV cells collapse whitespace, while structured
+output preserves line breaks subject to terminal sanitization. Empty lists
+print a diagnostic to stderr; JSON is `[]`.
 <!-- json-fields:VariableFields -->
 JSON fields for repository Actions variables: `name`, `value`.
 

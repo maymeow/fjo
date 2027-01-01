@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 2 complete, Task 3 in progress
+Status: approved — Task 3 complete, Task 4 in progress
 
 ## Task 1: Projection and command group
 
@@ -56,14 +56,14 @@ Status: approved — Task 2 complete, Task 3 in progress
 **Description:** Deliver repository-scoped listing with table/TSV, pager, limit, structured output, sanitization, empty state, and the shared harness used by later command tests.
 
 **Acceptance criteria:**
-- [ ] `variable list`/`ls` implements `-R`, default limit 30 and validation, `--no-pager`, NAME/VALUE output, automatic pagination, and `repository <full-name> has no variables` / JSON `[]` empty forms.
-- [ ] JSON, jq, template, and debug use the sanitized two-field projection; multiline structured values and malicious server controls follow the spec.
-- [ ] `docs/commands.md` documents list behavior and the exact JSON catalog.
+- [x] `variable list`/`ls` implements `-R`, default limit 30 and validation, `--no-pager`, NAME/VALUE output, automatic pagination, and `repository <full-name> has no variables` / JSON `[]` empty forms.
+- [x] JSON, jq, template, and debug use the sanitized two-field projection; multiline structured values and malicious server controls follow the spec.
+- [x] `docs/commands.md` documents list behavior and the exact JSON catalog.
 
 **Verification:**
-- [ ] Write list tests first and confirm behavioral RED with `go test ./internal/cli/variable -run 'TestVariableList'`.
-- [ ] After implementation, `go test ./internal/cli/variable ./internal/output` passes.
-- [ ] Checkpoint checks pass: `make fmt`, `make test`, `make lint`, and `make build`; built list help exposes only approved flags.
+- [x] `go test ./internal/cli/variable -run 'TestVariableList'` failed before implementation with the missing subcommand and zero requests.
+- [x] After implementation, `go test ./internal/cli/variable ./internal/output` passes, including exact multiline JSON/jq/template and shared table/TSV whitespace behavior.
+- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; built list help exposes only approved flags.
 
 **Dependencies:** Tasks 1–2.
 
@@ -78,9 +78,9 @@ Status: approved — Task 2 complete, Task 3 in progress
 
 ## Checkpoint: Foundation and list
 
-- [ ] Tasks 1–3 meet their acceptance criteria and the standing Definition of Done.
-- [ ] Projection, catalog, list, sanitization, pagination, and structured-output tests pass.
-- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass before mutation commands.
+- [x] Tasks 1–3 meet their acceptance criteria and the standing Definition of Done.
+- [x] Projection, catalog, list, sanitization, pagination, and structured-output tests pass.
+- [x] `make fmt`, `make test`, `make lint`, and `make build` pass before mutation commands.
 
 ## Task 4: Set input and POST success
 

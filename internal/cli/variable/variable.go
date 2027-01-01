@@ -29,5 +29,6 @@ func NewCmd(f *app.Factory) *cobra.Command {
 The repository is taken from -R/--repo or the current directory. Listing and
 changing variables requires admin permission on the repository.`,
 	}
+	cmd.AddCommand(newListCmd(f))
 	return cmd
 }
