@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: approved — Task 1 complete, Task 2 in progress
+Status: approved — Task 2 complete, Task 3 in progress
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -38,13 +38,14 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Extend the same integration file with real variable create/list/get/update/delete coverage and the live POST 409 to one PUT fallback.
 
 **Acceptance criteria:**
-- [ ] On both Forgejo versions, variable set/create, list, get, update, and delete work through the real CLI.
-- [ ] Structured output maps server `data` to public `value`; get returns the updated value after the POST 409 fallback and list contains one logical variable.
-- [ ] Invalid-name behavior is exit 1 with server text; missing get/delete exits 12; non-TTY delete without `--yes` exits 10 and changes nothing.
+- [x] On both Forgejo versions, variable set/create, list, get, update, and delete work through the real CLI.
+- [x] Structured output maps server `data` to public `value`; get returns the updated value after the live POST 409 fallback and list contains one logical variable.
+- [x] Invalid-name behavior is exit 1 with server text; missing get/delete exits 12; non-TTY delete without `--yes` exits 10 and changes nothing.
 
 **Verification:**
-- [ ] Run `make test-integration` and record the actual result for both versions, including the new test name.
-- [ ] Run `go test ./internal/cli/variable` for regression evidence.
+- [x] First live run passed on both versions: `GOFLAGS='-run=^TestVariablesAgainstForgejo$ -json' make test-integration` reported `TestVariablesAgainstForgejo` pass on 15.0.11 (0.57s) and 17.0.1 (1.12s). The jq filter emitted only test metadata and excluded raw output.
+- [x] `gofmt` completed; compile-only `go test -tags=integration ./test/integration -run '^TestVariablesAgainstForgejo$' -count=1 -v` skipped as expected without live env; `go test ./internal/cli/variable` passed.
+- [x] `go vet -tags=integration ./test/integration` and `./bin/golangci-lint-fjo run --build-tags integration ./test/integration` passed (0 issues). `git diff --check` passed and no `fjo-forgejo` containers remained.
 
 **Dependencies:** Task 1.
 

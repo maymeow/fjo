@@ -139,3 +139,88 @@ func TestSecretsAgainstForgejo(t *testing.T) {
 	assertSecretCount(t, c, ctx, me.Login, repo, 0)
 	run(fjoerr.ExitNotFound, "delete missing secret", "secret", "delete", name, "-R", full, "--yes")
 }
+
+func assertVariableValue(t *testing.T, c *api.Client, ctx context.Context, owner, repo, name, want string) {
+	t.Helper()
+	variable, err := c.GetRepoVariable(ctx, owner, repo, name)
+	if err != nil {
+		t.Fatalf("get variable %s as admin: %v", name, err)
+	}
+	if variable.Data != want {
+		t.Errorf("admin variable %s: value mismatch", name)
+	}
+}
+
+func assertVariableMissing(t *testing.T, c *api.Client, ctx context.Context, owner, repo, name string) {
+	t.Helper()
+	_, err := c.GetRepoVariable(ctx, owner, repo, name)
+	var apiErr *api.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound {
+		t.Errorf("admin variable %s: want HTTP 404", name)
+	}
+}
+
+func TestVariablesAgainstForgejo(t *testing.T) {
+	inst := configured(t)
+	ctx := t.Context()
+	c, err := api.New(api.Options{BaseURL: apiURL(inst.url), Token: inst.token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, err := c.CurrentUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := fmt.Sprint(time.Now().UnixNano() % 1e10)
+	repo := "fjo-variables-" + suffix
+	full := newActionsUserRepo(t, c, me.Login, repo, true)
+	r, env := envRunner(t, inst)
+	const name = "MY_VAR"
+	first := "variable-one-" + suffix
+	second := "variable-two-" + suffix
+	run := func(want fjoerr.ExitCode, stage string, args ...string) result {
+		return runActionsCLI(t, r, env, "", nil, want, stage, args...)
+	}
+
+	res := run(fjoerr.ExitError, "invalid variable name", "variable", "set", "bad-name", "-R", full, "--body", first)
+	if !strings.Contains(strings.ToLower(res.stderr), "name") {
+		t.Error("invalid variable name: stderr lacks the server name error")
+	}
+	assertVariableMissing(t, c, ctx, me.Login, repo, "bad-name")
+
+	run(fjoerr.ExitOK, "create variable", "variable", "set", name, "-R", full, "--body", first)
+	assertVariableValue(t, c, ctx, me.Login, repo, name, first)
+	res = run(fjoerr.ExitOK, "list variables", "variable", "list", "-R", full, "--json", "name,value")
+	var listed []struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	}
+	decodeActionsJSON(t, "list variables", res.stdout, &listed)
+	if len(listed) != 1 || listed[0].Name != name || listed[0].Value != first {
+		t.Errorf("list variables: got %d entries with incorrect name/value mapping", len(listed))
+	}
+	res = run(fjoerr.ExitOK, "get variable", "variable", "get", name, "-R", full)
+	if res.stdout != first+"\n" {
+		t.Error("get variable: raw value mismatch after create")
+	}
+
+	run(fjoerr.ExitOK, "update variable", "variable", "set", name, "-R", full, "--body", second)
+	assertVariableValue(t, c, ctx, me.Login, repo, name, second)
+	res = run(fjoerr.ExitOK, "get updated variable", "variable", "get", name, "-R", full)
+	if res.stdout != second+"\n" {
+		t.Error("get variable: raw value mismatch after update")
+	}
+	res = run(fjoerr.ExitOK, "list updated variable", "variable", "list", "-R", full, "--json", "name,value")
+	decodeActionsJSON(t, "list updated variable", res.stdout, &listed)
+	if len(listed) != 1 || listed[0].Name != name || listed[0].Value != second {
+		t.Errorf("list updated variable: got %d entries with incorrect name/value mapping", len(listed))
+	}
+
+	run(fjoerr.ExitNotFound, "get missing variable", "variable", "get", "MISSING", "-R", full)
+	run(fjoerr.ExitUsage, "delete variable without confirmation", "variable", "delete", name, "-R", full)
+	assertVariableValue(t, c, ctx, me.Login, repo, name, second)
+	run(fjoerr.ExitOK, "delete variable", "variable", "delete", name, "-R", full, "--yes")
+	assertVariableMissing(t, c, ctx, me.Login, repo, name)
+	run(fjoerr.ExitNotFound, "delete missing variable", "variable", "delete", name, "-R", full, "--yes")
+}
