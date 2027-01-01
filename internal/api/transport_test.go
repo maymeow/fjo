@@ -98,6 +98,9 @@ func assertRedirectBodyRefused(t *testing.T, err error, originCalls int32, targe
 	if err == nil || !strings.Contains(err.Error(), redirectBodyRefusalText) {
 		t.Errorf("error = %v, want text %q", err, redirectBodyRefusalText)
 	}
+	if err != nil && strings.Contains(err.Error(), marker) {
+		t.Errorf("error contains marker %q: %v", marker, err)
+	}
 	if !errors.Is(err, errRedirectBody) {
 		t.Errorf("error = %v, want errors.Is(errRedirectBody)", err)
 	}
