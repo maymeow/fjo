@@ -3,7 +3,7 @@
 Source spec: `spec/SPEC-phase-close.md` (approved by the human in conversation)
 Authoritative task: `docs/PHASE6-TASKS.md` section `6e — Secrets, variables, closing`
 Task list: `tasks/todo.md`
-Status: approved — Task 5 complete, Task 6 in progress
+Status: approved — Task 6 complete, Task 7 in progress
 Branch: `agent/6e-secrets-variables`
 PR: https://github.com/maymeow/fjo/pull/74
 
@@ -45,7 +45,7 @@ The slices are sequential because they share one integration file, one Docker ha
 - [x] Task 3: Add public 403 and hidden-org 404 permission acceptance tests.
 - [x] Task 4: Finish command, compatibility, README, and INSTALL status decisions.
 - [x] Task 5: Run preliminary complete `make check` and `make test-integration`.
-- [ ] Task 6: Record evidence in PHASE6, the development changelog, and task files.
+- [x] Task 6: Record evidence in PHASE6, the development changelog, and task files.
 - [ ] Task 7: Rerun final checks, commit and push, and update PR #74.
 
 ### Checkpoint: Live acceptance

@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: approved — Task 5 complete, Task 6 in progress
+Status: approved — Task 6 complete, Task 7 in progress
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -131,13 +131,13 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Record only the evidence established by Tasks 1–5 and leave human-only or unmet items explicitly open.
 
 **Acceptance criteria:**
-- [ ] `docs/PHASE6.txt` ticks implemented 6e items and only those acceptance criteria with evidence. B-71, tag/release, and every unmet criterion remain unchecked with a reason.
-- [ ] `changelog/dev/6e-phase-close.md` uses the actual write date and records implemented close-out work and exact verification evidence without claiming B-71, release, or unrun checks.
-- [ ] `tasks/plan.md` and `tasks/todo.md` contain the same evidence and explicitly preserve the completed B-76 history in Git.
+- [x] `docs/PHASE6.txt` ticks implemented 6e items and only those acceptance criteria with evidence. B-71, tag/release, and every unmet criterion remain unchecked with a reason.
+- [x] `changelog/dev/6e-phase-close.md` uses the actual write date `2027-01-01` from `2027-01-01T10:20:54.787Z` and records implemented close-out work and exact verification evidence without claiming B-71, release, or unrun checks.
+- [x] `tasks/plan.md` and `tasks/todo.md` contain the same evidence and explicitly preserve the completed B-76 history in Git through `38be55e`.
 
 **Verification:**
-- [ ] `scripts/changelog-assemble.sh --check` and `git diff --check` pass.
-- [ ] Manual checkbox audit confirms no unsupported box was ticked.
+- [x] `scripts/changelog-assemble.sh --check` and `git diff --check` pass.
+- [x] Manual checkbox audit found only the three intended open boxes: B-71 at line 205, the v0.4.0 tag at line 209, and the post-merge release criterion at line 227. Each names the separate human release PR as its reason.
 
 **Dependencies:** Task 5.
 
