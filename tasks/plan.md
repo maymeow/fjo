@@ -3,7 +3,7 @@
 Source spec: `spec/SPEC-phase-close.md` (approved by the human in conversation)
 Authoritative task: `docs/PHASE6-TASKS.md` section `6e — Secrets, variables, closing`
 Task list: `tasks/todo.md`
-Status: approved — Task 2 complete, Task 3 in progress
+Status: approved — Task 3 complete, Task 4 in progress
 Branch: `agent/6e-secrets-variables`
 PR: https://github.com/maymeow/fjo/pull/74
 
@@ -42,7 +42,7 @@ The slices are sequential because they share one integration file, one Docker ha
 
 - [x] Task 1: Add real-Forgejo secret lifecycle and non-disclosure acceptance tests.
 - [x] Task 2: Add real-Forgejo variable lifecycle and update-fallback acceptance tests.
-- [ ] Task 3: Add public 403 and hidden-org 404 permission acceptance tests.
+- [x] Task 3: Add public 403 and hidden-org 404 permission acceptance tests.
 - [ ] Task 4: Finish command, compatibility, README, and INSTALL status decisions.
 - [ ] Task 5: Run preliminary complete `make check` and `make test-integration`.
 - [ ] Task 6: Record evidence in PHASE6, the development changelog, and task files.
@@ -50,7 +50,7 @@ The slices are sequential because they share one integration file, one Docker ha
 
 ### Checkpoint: Live acceptance
 
-- [ ] Tasks 1–3 pass on Forgejo 15.0.11 and 17.0.1, or every contradiction is preserved and presented for a human decision.
+- [x] Tasks 1–3 pass on Forgejo 15.0.11 and 17.0.1; no contradiction required a human decision.
 
 ### Checkpoint: Documentation
 

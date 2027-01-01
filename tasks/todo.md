@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-phase-close.md` (approved)
 Plan: `tasks/plan.md`
-Status: approved — Task 2 complete, Task 3 in progress
+Status: approved — Task 3 complete, Task 4 in progress
 PR: https://github.com/maymeow/fjo/pull/74
 
 ## Checkpoint: Specification and plan
@@ -59,13 +59,14 @@ PR: https://github.com/maymeow/fjo/pull/74
 **Description:** Add real public-repository and hidden-organization permission fixtures for both new command groups.
 
 **Acceptance criteria:**
-- [ ] A non-admin on a public repository receives exit 11 (403) for every applicable secret and variable list/read/write/delete operation.
-- [ ] An outsider receives exit 12 (404) for the same operations on a private repository inside a private organization.
-- [ ] Denied operations leave the seeded secret metadata and variable value unchanged, create no intruder values, and leak no secret marker.
+- [x] A non-admin on a public repository receives exit 11 (403) for every applicable secret and variable list/read/write/delete operation.
+- [x] An outsider receives exit 12 (404) for the same operations on a private repository inside a private organization.
+- [x] Denied operations leave the seeded secret metadata and variable value unchanged, create no intruder values, and leak no secret marker.
 
 **Verification:**
-- [ ] Run `make test-integration` and record the actual result for both versions, including the permission test name and admin-side state checks.
-- [ ] Confirm disposable repositories, organizations, accounts, and containers are cleaned up.
+- [x] First live run passed on both versions: `GOFLAGS='-run=^TestActionsVarsPermissionsAgainstForgejo$ -json' make test-integration` reported `TestActionsVarsPermissionsAgainstForgejo` pass on 15.0.11 (2.86s) and 17.0.1 (2.36s). Nine denied commands per target returned the expected exit and admin-side state checks passed.
+- [x] Compile-only `go test -tags=integration ./test/integration -run '^TestActionsVarsPermissionsAgainstForgejo$' -count=1 -v` skipped as expected without live env; `go test ./internal/api ./internal/cli/secret ./internal/cli/variable` passed.
+- [x] `gofmt`, `go vet -tags=integration ./test/integration`, and `./bin/golangci-lint-fjo run --build-tags integration ./test/integration` passed (0 issues). `git diff --check` passed and no `fjo-forgejo` containers remained; account/repository/org cleanup is registered in the test.
 
 **Dependencies:** Tasks 1–2.
 
@@ -76,7 +77,7 @@ PR: https://github.com/maymeow/fjo/pull/74
 
 ### Checkpoint: Live acceptance
 
-- [ ] Tasks 1–3 have actual passing evidence on Forgejo 15.0.11 and 17.0.1, or all contradictions are documented and presented for a human decision.
+- [x] Tasks 1–3 have actual passing evidence on Forgejo 15.0.11 and 17.0.1; no server/specification contradiction occurred.
 
 ## Task 4: Aggregate documentation
 

@@ -224,3 +224,99 @@ func TestVariablesAgainstForgejo(t *testing.T) {
 	assertVariableMissing(t, c, ctx, me.Login, repo, name)
 	run(fjoerr.ExitNotFound, "delete missing variable", "variable", "delete", name, "-R", full, "--yes")
 }
+
+func TestActionsVarsPermissionsAgainstForgejo(t *testing.T) {
+	inst := configured(t)
+	ctx := t.Context()
+	c, err := api.New(api.Options{BaseURL: apiURL(inst.url), Token: inst.token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, err := c.CurrentUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := fmt.Sprint(time.Now().UnixNano() % 1e10)
+	publicRepo := "fjo-actions-pub-" + suffix
+	publicFull := newActionsUserRepo(t, c, me.Login, publicRepo, false)
+	privateOrg := "fjo-actions-priv-" + suffix
+	if err := c.JSON(ctx, http.MethodPost, "orgs", map[string]any{"username": privateOrg, "visibility": "private"}, nil); err != nil {
+		t.Fatalf("create private org: %v", err)
+	}
+	t.Cleanup(func() {
+		bg := context.Background()
+		for _, path := range []string{"repos/" + privateOrg + "/site", "orgs/" + privateOrg} {
+			if err := c.JSON(bg, http.MethodDelete, path, nil, nil); err != nil {
+				t.Logf("cleanup %s: %v", path, err)
+			}
+		}
+	})
+	if err := c.JSON(ctx, http.MethodPost, "orgs/"+privateOrg+"/repos", map[string]any{"name": "site", "private": true, "auto_init": true}, nil); err != nil {
+		t.Fatalf("create private org repo: %v", err)
+	}
+	privateFull := privateOrg + "/site"
+
+	nonAdmin := "fjo-actions-nonadmin-" + suffix
+	outsider := "fjo-actions-outsider-" + suffix
+	nonAdminToken := createAccount(t, inst, c, nonAdmin, "Password-"+suffix)
+	outsiderToken := createAccount(t, inst, c, outsider, "Password-"+suffix)
+	nonAdminRunner, nonAdminEnv := envRunnerToken(t, inst, nonAdminToken)
+	outsiderRunner, outsiderEnv := envRunnerToken(t, inst, outsiderToken)
+	targets := []struct {
+		name  string
+		full  string
+		owner string
+		repo  string
+		want  fjoerr.ExitCode
+		r     *runner
+		env   map[string]string
+	}{
+		{name: "public non-admin", full: publicFull, owner: me.Login, repo: publicRepo, want: fjoerr.ExitForbidden, r: nonAdminRunner, env: nonAdminEnv},
+		{name: "private org outsider", full: privateFull, owner: privateOrg, repo: "site", want: fjoerr.ExitNotFound, r: outsiderRunner, env: outsiderEnv},
+	}
+
+	seedMarker := "s3cr3t-seeded-" + suffix
+	intruderMarker := "s3cr3t-intruder-" + suffix
+	seedValue := "variable-seeded-" + suffix
+	intruderValue := "variable-intruder-" + suffix
+	markers := []string{seedMarker, intruderMarker}
+	for _, tc := range targets {
+		created, err := c.SetRepoSecret(ctx, tc.owner, tc.repo, "SEEDED", seedMarker)
+		if err != nil {
+			t.Fatalf("seed secret on %s: %v", tc.full, err)
+		}
+		if !created {
+			t.Errorf("seed secret on %s: already existed", tc.full)
+		}
+		if err := c.CreateRepoVariable(ctx, tc.owner, tc.repo, "SEEDED_VAR", seedValue); err != nil {
+			t.Fatalf("seed variable on %s: %v", tc.full, err)
+		}
+
+		commands := []struct {
+			stage string
+			stdin string
+			args  []string
+		}{
+			{stage: "secret list", args: []string{"secret", "list", "-R", tc.full}},
+			{stage: "secret update", stdin: intruderMarker + "\n", args: []string{"secret", "set", "SEEDED", "-R", tc.full}},
+			{stage: "secret create", stdin: intruderMarker + "\n", args: []string{"secret", "set", "INTRUDER", "-R", tc.full}},
+			{stage: "secret delete", args: []string{"secret", "delete", "SEEDED", "-R", tc.full, "--yes"}},
+			{stage: "variable list", args: []string{"variable", "list", "-R", tc.full}},
+			{stage: "variable get", args: []string{"variable", "get", "SEEDED_VAR", "-R", tc.full}},
+			{stage: "variable update", args: []string{"variable", "set", "SEEDED_VAR", "-R", tc.full, "--body", intruderValue}},
+			{stage: "variable create", args: []string{"variable", "set", "INTRUDER_VAR", "-R", tc.full, "--body", intruderValue}},
+			{stage: "variable delete", args: []string{"variable", "delete", "SEEDED_VAR", "-R", tc.full, "--yes"}},
+		}
+		for _, command := range commands {
+			runActionsCLI(t, tc.r, tc.env, command.stdin, markers, tc.want, tc.name+" "+command.stage, command.args...)
+		}
+
+		secrets := assertSecretCount(t, c, ctx, tc.owner, tc.repo, 1)
+		if secrets[0].Name != "SEEDED" {
+			t.Errorf("%s: seeded secret metadata changed", tc.name)
+		}
+		assertVariableValue(t, c, ctx, tc.owner, tc.repo, "SEEDED_VAR", seedValue)
+		assertVariableMissing(t, c, ctx, tc.owner, tc.repo, "INTRUDER_VAR")
+	}
+}
