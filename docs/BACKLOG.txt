@@ -1581,7 +1581,7 @@ Decision:
 
 ### B-76 — Cross-origin redirects can resend request bodies
 Type:     question
-Status:   open
+Status:   accepted -> spec/SPEC-b76-redirect.md
 Added:    2026-12-31
 Phase:    Phase 6e / shared HTTP client
 
@@ -1604,3 +1604,7 @@ Decision:
 - 2026-12-31: handle in a separate delta spec with regression tests and
   security review before phase-close; shared redirect code remains unchanged
   in actions-api.
+- 2027-01-01: approve `spec/SPEC-b76-redirect.md`; protect bodies leaving the
+  existing instance scope (scheme, host, and base path), while preserving
+  body-less cross-origin downloads and body-dropping redirects. Implementation
+  remains gated by the delta plan and independent security review.
