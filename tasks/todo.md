@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Required review fix ready for independent re-review; human module review pending
+Status: approved — independent review complete; human module review pending
 
 ## Task 1: Projection and command group
 
@@ -205,7 +205,7 @@ Status: approved — Required review fix ready for independent re-review; human 
 - [x] Independent review's Required prompt finding was reproduced RED for mixed TTY and `FJO_PROMPT_DISABLED` (prompt plus POST), then fixed with a `CanPrompt` guard; exact refusal/zero requests and the explicit-dash control pass.
 - [x] After the last edit and restoration: `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass; built group help lists all four commands.
 - [x] The spec is marked `implemented` after behavior verification, every spec line is traced to evidence, and unrun checks are recorded.
-- [ ] Independent review completes with no unresolved Critical/Required findings.
+- [x] Independent re-review at `2d51242` completed: both read-only reviewers approved with no unresolved Critical/Required findings; non-blocking notes remain recorded for human follow-up.
 - [ ] Human module review completes before `phase-close` depends on it.
 
 **Dependencies:** Tasks 1–7.
