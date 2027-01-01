@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — independent review complete; human module review pending
+Status: complete — variables module approved; B-76 delta specification next
 
 ## Task 1: Projection and command group
 
@@ -206,7 +206,7 @@ Status: approved — independent review complete; human module review pending
 - [x] After the last edit and restoration: `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass; built group help lists all four commands.
 - [x] The spec is marked `implemented` after behavior verification, every spec line is traced to evidence, and unrun checks are recorded.
 - [x] Independent re-review at `2d51242` completed: both read-only reviewers approved with no unresolved Critical/Required findings; non-blocking notes remain recorded for human follow-up.
-- [ ] Human module review completes before `phase-close` depends on it.
+- [x] Human module review completed at technical ref `2d51242` before `phase-close` depends on it.
 
 **Dependencies:** Tasks 1–7.
 
@@ -225,8 +225,8 @@ Status: approved — independent review complete; human module review pending
 ## Checkpoint: Module complete
 
 - [x] Every spec success criterion is met with command evidence.
-- [ ] All eight tasks, including independent and human review, are complete.
+- [x] All eight tasks, including independent and human review, are complete.
 - [x] All mutation probes fail for the expected reason, are restored, and affected tests rerun green.
 - [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
 - [x] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
-- [ ] Human reviews the completed module before the next dependent module is implemented.
+- [x] Human reviews the completed module before the next dependent module is implemented (approved at technical ref `2d51242`).

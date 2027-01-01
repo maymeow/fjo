@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — independent review complete; human module review pending
+Status: complete — variables module approved; B-76 delta specification next
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -71,13 +71,13 @@ The order is sequential because root registration, `variable.go`, documentation,
 
 ### Module close
 
-- [ ] Task 8: Add both changelog fragments, run fallback/projection/confirmation mutation probes, restore them, run final checks, and obtain independent and human module review.
+- [x] Task 8: Add both changelog fragments, run fallback/projection/confirmation mutation probes, restore them, run final checks, and obtain independent and human module review.
 
 ### Checkpoint: Module complete
 
 - [x] Every spec success criterion has command evidence and all mutations are restored green.
 - [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [ ] Human reviews the module before `phase-close` depends on it.
+- [x] Human reviews the module before `phase-close` depends on it (approved at technical ref `2d51242`).
 
 Full acceptance criteria and verification commands are in `tasks/todo.md`.
 
