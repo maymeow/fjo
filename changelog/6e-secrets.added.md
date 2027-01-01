@@ -1,0 +1,4 @@
+- `fjo secret list|set|delete` manages the Actions secrets of a repository selected with `-R/--repo`.
+- `secret list` supports limits, pager control, and `--json`/`--jq`/`--template`; its only JSON fields are `createdAt` and `name`, and secret values are never displayed.
+- `secret set` creates or updates a secret from `--body-file`, standard input, or a hidden terminal prompt, and reports whether the server created or updated it. Values are capped at 64 KiB and must be at least 4 bytes after trailing-newline trimming; shorter values are rejected before any request. Accepted values are registered with the redactor and are never accepted through value-carrying flags or printed in output, errors, or `--debug` diagnostics.
+- `secret delete` asks for confirmation on a terminal and accepts `-y/--yes` to skip it; non-interactive deletion without `--yes` is refused before any request.

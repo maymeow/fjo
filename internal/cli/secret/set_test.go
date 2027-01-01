@@ -218,3 +218,82 @@ func TestSecretSetDebugDoesNotLeak(t *testing.T) {
 	assertSetRequest(t, h, secretsPath+"/TOKEN", setMarker)
 	assertSetNoLeak(t, r, setMarker)
 }
+
+func TestSecretSetShortValues(t *testing.T) {
+	values := []struct {
+		name  string
+		value string
+	}{
+		{name: "one byte", value: "~"},
+		{name: "two bytes", value: "é"},
+		{name: "three bytes", value: "Q7z"},
+	}
+	inputs := []struct {
+		name string
+		mode string
+		tty  bool
+	}{
+		{name: "file", mode: "file"},
+		{name: "stdin", mode: "stdin"},
+		{name: "hidden prompt", mode: "prompt", tty: true},
+	}
+	for _, input := range inputs {
+		for _, value := range values {
+			t.Run(input.name+"/"+value.name, func(t *testing.T) {
+				h := newHarness(t, func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(http.StatusBadRequest)
+					fmt.Fprintf(w, `{"message":%q}`, "server echo "+value.value)
+				})
+				args := []string{"secret", "set", "TOKEN", "-R", "acme/site"}
+				var stdin string
+				var p *fakePrompter
+				switch input.mode {
+				case "file":
+					args = append(args, "--body-file", writeSetFile(t, value.value))
+				case "stdin":
+					stdin = value.value
+				case "prompt":
+					p = &fakePrompter{password: value.value}
+					h.configure = func(f *app.Factory) { f.Prompter = p }
+				}
+				r := h.run(input.tty, stdin, args...)
+				if r.code != fjoerr.ExitUsage || r.stderr != "error: repository secret must be at least 4 bytes\n" {
+					t.Errorf("exit = %d, stdout = %q, stderr = %q; want usage exit and exact minimum-length error", r.code, r.stdout, r.stderr)
+				}
+				if len(h.reqs) != 0 {
+					t.Errorf("requests = %+v, want none", h.reqs)
+				}
+				if strings.Contains(r.stdout, value.value) || strings.Contains(r.stderr, value.value) {
+					t.Errorf("short value leaked: stdout = %q, stderr = %q", r.stdout, r.stderr)
+				}
+				if p != nil {
+					if len(p.passwordAsked) != 1 || p.passwordAsked[0] != "Enter the repository secret:" {
+						t.Errorf("password prompts = %q, want one hidden prompt", p.passwordAsked)
+					}
+					if len(p.inputAsked) != 0 {
+						t.Errorf("visible input prompts = %q, want none", p.inputAsked)
+					}
+				}
+			})
+		}
+	}
+
+	for _, tc := range []struct {
+		name  string
+		value string
+	}{
+		{name: "four bytes", value: "ABCD"},
+		{name: "two runes four bytes", value: "éé"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
+			path := writeSetFile(t, tc.value)
+			r := h.run(false, "", "secret", "set", "TOKEN", "-R", "acme/site", "--body-file", path)
+			if r.code != fjoerr.ExitOK {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q", r.code, r.stdout, r.stderr)
+			}
+			assertSetRequest(t, h, secretsPath+"/TOKEN", tc.value)
+			assertSetNoLeak(t, r, tc.value)
+		})
+	}
+}

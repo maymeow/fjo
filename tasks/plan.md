@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Module id: `secrets`
-Status: approved — short-value delta spec and plan approved; Delta 1 in progress
+Status: approved — short-value delta spec and plan approved; Delta 1–2 complete, Delta 3 in progress
 Task list: `tasks/todo.md`
 
 The completed `actions-api` plan remains in Git history; it has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -88,14 +88,14 @@ None. Implementation starts only after the human approves this plan and `tasks/t
 ## Approved Delta: Short-value redaction
 
 Source spec: `spec/SPEC-secrets-short-values.md` (approved in `eab97f7`)
-Status: spec and plan approved — Delta 1 in progress
+Status: spec and plan approved — Delta 1–2 complete, Delta 3 in progress
 
 The confirmed three-byte server-echo leak is closed by rejecting values shorter than four bytes in `secret set`, immediately after the existing single `ReadSecret` call and before repository resolution. Shared `internal/logging` and `internal/cli/cmdutil` code remains unchanged. This delta must finish before the original Task 6 final verification and module approval; it does not start `variables`, B-76, or `phase-close` work.
 
 ### Delta task list
 
-- [ ] Delta 1: Add short-value and byte-boundary tests first, then confirm the short-value cases fail on the current implementation.
-- [ ] Delta 2: Add the four-byte minimum guard in `secret set` and update the parent spec, command docs, and both changelog fragments.
+- [x] Delta 1: Add short-value and byte-boundary tests first, then confirm the short-value cases fail on the current implementation.
+- [x] Delta 2: Add the four-byte minimum guard in `secret set` and update the parent spec, command docs, and both changelog fragments.
 - [ ] Delta 3: Run the new guard mutation plus the original Task 6 mutation probes, restore every mutation, run all final checks, close the delta records, and obtain human module review.
 
 ### Delta dependency and verification

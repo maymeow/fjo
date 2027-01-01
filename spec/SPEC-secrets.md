@@ -3,6 +3,7 @@
 Module id: `secrets`
 Status: approved
 Parent map: `spec/capability-map.md`
+Approved delta: `spec/SPEC-secrets-short-values.md` (four-byte minimum)
 Dependencies: approved `actions-api` module and merged 6d `cmdutil.ReadSecret`
 
 ## Objective
@@ -76,7 +77,7 @@ The last `set` example uses a hidden prompt only on an interactive terminal. Non
 
 ### Input and mutation behavior
 
-- `set` calls `cmdutil.ReadSecret` exactly once with noun `repository secret`. Omitted `--body-file` reads non-TTY stdin or opens a hidden TTY prompt; `--body-file -` reads stdin and is refused on a TTY. The helper’s 64 KiB cap, trailing-newline handling, empty-value rejection, and no-TTY prompt refusal remain unchanged.
+- `set` calls `cmdutil.ReadSecret` exactly once with noun `repository secret`. Omitted `--body-file` reads non-TTY stdin or opens a hidden TTY prompt; `--body-file -` reads stdin and is refused on a TTY. The helper’s 64 KiB cap, trailing-newline handling, empty-value rejection, and no-TTY prompt refusal remain unchanged. Immediately afterward, `set` rejects values shorter than 4 bytes with usage exit 10 and `repository secret must be at least 4 bytes`, before repository resolution or any request; length is measured in bytes under the approved short-value delta.
 - The value is registered with `f.Redactor` before `SetRepoSecret` is called. The API is called once with the resolved owner, repository, name, and value; there is no retry or create/update fallback in the CLI.
 - HTTP 201 reports `Created secret <name>` and HTTP 204 reports `Updated secret <name>` through `cmdutil.ReportAction`. The boolean returned by the API is used only when its error is nil.
 - `delete` resolves the repository, confirms the name and repository through `ConfirmAction`, calls `DeleteRepoSecret` once, and reports `Deleted secret <name>` only after success. Declining or a non-TTY refusal sends no request.
@@ -142,7 +143,7 @@ Follow the existing `webhook` repository resolution and `sshkey` list/delete str
 Use `httptest` servers and the `cli.Run`/`iostreams.Test` harness pattern from `internal/cli/webhook`, with fake credentials only. Write behavior tests before each implementation slice.
 
 - **List:** table and empty state, limit and invalid limit, pager disabling, pagination through the approved API, JSON golden output, jq, template, missing timestamps, and control-character sanitization in every output form.
-- **Set:** file and stdin input, hidden-prompt delegation, 201 versus 204 action reports, exact escaped path and private `data` request body, one request only, explicit empty `--body-file`, empty name, empty/oversized value, and unknown `--body`/`--value` flags with zero requests.
+- **Set:** file and stdin input, hidden-prompt delegation, 201 versus 204 action reports, exact escaped path and private `data` request body, one request only, explicit empty `--body-file`, empty name, empty/oversized value, one-to-three-byte rejection and four-byte/UTF-8 boundaries, and unknown `--body`/`--value` flags with zero requests.
 - **Delete:** `--yes`, accepted and declined prompts, non-TTY refusal with zero requests, success report, escaped name, and missing-name errors.
 - **Errors:** table-driven 400/403/404 and 409/422 classification with server text and exit codes across the three commands; public-repository 403 and private-repository 404 fixtures are distinguished rather than normalized.
 - **No-leak goldens:** a fake server returns an unexpected `data`/`value` marker during list, and `set` uses a distinct marker in success and error scenarios, including echoing that marker in a fake server error message to prove redactor coverage. Assert that table, JSON, jq, template, action output, errors, and `--debug` never contain either marker. Request-body recordings are test evidence only and are not CLI output.
@@ -159,7 +160,7 @@ Use `httptest` servers and the `cli.Run`/`iostreams.Test` harness pattern from `
 
 - Top-level `fjo secret list|set|delete` is registered with the exact repository, argument, and flag contracts above.
 - `list` shows only sanitized `NAME`/`CREATED` metadata and supports limit, pager, JSON, jq, and template behavior with `createdAt`,`name` as the only fields.
-- `set` supports file/stdin/hidden-prompt input through `ReadSecret`, rejects value flags and explicit empty input flags before requests, calls the API once, and distinguishes created from updated.
+- `set` supports file/stdin/hidden-prompt input through `ReadSecret`, rejects value flags, explicit empty input flags, and values shorter than 4 bytes before requests, calls the API once for accepted values, and distinguishes created from updated.
 - `delete` requires confirmation or `--yes`, sends nothing on refusal, and reports success only after deletion.
 - Usage and API errors have the specified exit codes and preserve server text without terminal-control injection.
 - No-leak goldens prove that neither an input value nor an unexpected server-returned value appears in any output or `--debug` stream.
@@ -175,4 +176,4 @@ Use `httptest` servers and the `cli.Run`/`iostreams.Test` harness pattern from `
 
 ## Open Questions
 
-None. Empty-name behavior is resolved by `cmdutil.RequireNames`; server-side name errors remain HTTP 400 → exit 1. The documentation boundary was resolved by the approved map revision assigning module-local command docs, JSON catalogs, and changelog fragments to this module.
+None. Empty-name behavior is resolved by `cmdutil.RequireNames`; server-side name errors remain HTTP 400 → exit 1. The documentation boundary was resolved by the approved map revision assigning module-local command docs, JSON catalogs, and changelog fragments to this module. The short-value redaction gap is resolved by the approved four-byte minimum delta referenced above.

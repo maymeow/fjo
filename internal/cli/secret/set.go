@@ -49,6 +49,9 @@ func runSet(ctx context.Context, f *app.Factory, cmd *cobra.Command, o setOption
 	if err != nil {
 		return err
 	}
+	if len(value) < 4 {
+		return fjoerr.Usage("repository secret must be at least 4 bytes")
+	}
 	client, ref, err := cmdutil.ResolveClient(ctx, f, o.repo)
 	if err != nil {
 		return err

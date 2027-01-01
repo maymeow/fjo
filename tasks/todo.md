@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-secrets.md`
 Plan: `tasks/plan.md`
-Status: approved — Tasks 1–5 complete; Task 6 paused; short-value delta plan approved, Delta 1 in progress
+Status: approved — Tasks 1–5 complete; Task 6 paused; short-value Delta 1–2 complete, Delta 3 in progress
 
 ## Task 1: Metadata projection and command group
 
@@ -167,18 +167,18 @@ Status: approved — Tasks 1–5 complete; Task 6 paused; short-value delta plan
 ## Delta Task 1: Short-value boundary tests
 
 Source spec: `spec/SPEC-secrets-short-values.md` (approved in `eab97f7`)
-Status: approved — in progress
+Status: approved — complete
 
 **Description:** Add test-first coverage for the confirmed short-value leak and the exact byte boundary before changing `secret set`.
 
 **Acceptance criteria:**
-- [ ] One-, two-, and three-byte values are asserted to fail with exit 10, exactly `repository secret must be at least 4 bytes`, zero HTTP requests, and no value echo.
-- [ ] File, stdin, and hidden-prompt input paths are covered; the prompt path still calls `Password` exactly once and never calls the visible input prompt.
-- [ ] A four-byte value is accepted with one exact private-body request; multibyte cases prove that length is measured in bytes rather than runes.
+- [x] One-, two-, and three-byte values are asserted to fail with exit 10, exactly `repository secret must be at least 4 bytes`, zero HTTP requests, and no value echo.
+- [x] File, stdin, and hidden-prompt input paths are covered; the prompt path still calls `Password` exactly once and never calls the visible input prompt.
+- [x] A four-byte value is accepted with one exact private-body request; multibyte cases prove that length is measured in bytes rather than runes.
 
 **Verification:**
-- [ ] Run `go test ./internal/cli/secret -run 'TestSecretSetShortValues'` before implementation and record the expected short-value failures caused by the current missing guard.
-- [ ] After Delta 2, rerun the same focused test and `go test ./internal/cli/secret ./internal/output` green.
+- [x] `go test ./internal/cli/secret -run '^TestSecretSetShortValues$' -v` failed before implementation: all nine short-value cases sent a PUT and leaked the fake-server echo; both four-byte boundary cases passed.
+- [x] After Delta 2, the same focused test and `go test ./internal/cli/secret ./internal/output` pass green.
 
 **Dependencies:** Approved short-value delta spec; original Tasks 1–5 remain unchanged.
 
@@ -186,18 +186,18 @@ Status: approved — in progress
 
 ## Delta Task 2: Minimum guard and contract documentation
 
-Status: approved — pending Delta 1
+Status: approved — complete
 
 **Description:** Implement the approved module-local guard without changing shared helpers, and make every module-local contract document state the new minimum.
 
 **Acceptance criteria:**
-- [ ] Immediately after the existing single `ReadSecret` call and before `ResolveClient`, `runSet` rejects `len(value) < 4` using `fjoerr.Usage("repository secret must be at least 4 bytes")`.
-- [ ] Accepted values retain the existing redactor registration, one `SetRepoSecret` call, request body, action reports, and error mappings; no shared file changes are made.
-- [ ] `spec/SPEC-secrets.md`, `docs/commands.md`, `changelog/6e-secrets.added.md`, and `changelog/dev/6e-secrets.md` explicitly document the four-byte minimum and reference the approved delta where appropriate.
+- [x] Immediately after the existing single `ReadSecret` call and before `ResolveClient`, `runSet` rejects `len(value) < 4` using `fjoerr.Usage("repository secret must be at least 4 bytes")`.
+- [x] Accepted values retain the existing redactor registration, one `SetRepoSecret` call, request body, action reports, and error mappings; no shared file changes are made.
+- [x] `spec/SPEC-secrets.md`, `docs/commands.md`, `changelog/6e-secrets.added.md`, and `changelog/dev/6e-secrets.md` explicitly document the four-byte minimum and reference the approved delta where appropriate.
 
 **Verification:**
-- [ ] Delta 1 tests pass, followed by `go test ./internal/cli/secret ./internal/output` and `scripts/changelog-assemble.sh --check`.
-- [ ] Run `make fmt`, `make test`, `make lint`, and `make build` before final delta verification.
+- [x] Delta 1 tests pass, followed by `go test ./internal/cli/secret ./internal/output` and `scripts/changelog-assemble.sh --check`.
+- [x] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before final delta verification; the final date-only fragment edit was followed by fragment and focused-test revalidation.
 
 **Dependencies:** Delta Task 1.
 
@@ -205,7 +205,7 @@ Status: approved — pending Delta 1
 
 ## Delta Task 3: Mutation evidence and delta close
 
-Status: approved — pending Delta 2
+Status: approved — in progress
 
 **Description:** Prove the new guard and the original module’s critical branches are test-covered, restore all mutations, and complete the paused Task 6 verification without expanding scope.
 

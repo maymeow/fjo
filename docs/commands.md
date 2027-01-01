@@ -419,13 +419,15 @@ stderr; JSON is `[]`.
 <!-- json-fields:SecretFields -->
 JSON fields for repository Actions secrets: `createdAt`, `name`.
 
-`set` accepts at most 64 KiB, trims trailing CR/LF, and rejects empty values,
-an explicitly empty `--body-file ""`, and `--body-file -` on a terminal with
-usage exit 10. The value is sent only in the request body and is registered
-with the redactor before the request; it never appears in argv, the
-environment, URLs, action output, errors, or `--debug`. HTTP 201 reports
-`Created secret <name>` and HTTP 204 reports `Updated secret <name>` on a
-terminal. `delete` confirms the name and repository before sending one DELETE;
+`set` reads at most 64 KiB, trims trailing CR/LF, and rejects empty values and
+values shorter than 4 bytes after trimming, as well as an explicitly empty
+`--body-file ""` and `--body-file -` on a terminal, with usage exit 10. Short
+values fail before repository resolution or any request with
+`repository secret must be at least 4 bytes`. The value is sent only in the
+request body and is registered with the redactor before the request; it never
+appears in argv, the environment, URLs, action output, errors, or `--debug`.
+HTTP 201 reports `Created secret <name>` and HTTP 204 reports
+`Updated secret <name>` on a terminal. `delete` confirms the name and repository before sending one DELETE;
 declining or a non-TTY refusal sends no request, and `Deleted secret <name>` is
 reported only after success. For both mutation commands, server-side name
 errors preserve the server text: HTTP 400 exits 1, 403 exits 11, 404 exits 12,
