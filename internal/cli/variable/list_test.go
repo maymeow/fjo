@@ -153,6 +153,17 @@ func TestVariableListTableAndEmpty(t *testing.T) {
 			t.Errorf("requests = %+v, want none", h.reqs)
 		}
 	})
+
+	t.Run("unknown flag", func(t *testing.T) {
+		h := newHarness(t, normalListHandler)
+		r := h.run(false, "", "variable", "list", "-R", "acme/site", "--unknown")
+		if r.code != fjoerr.ExitUsage || !strings.Contains(r.stderr, "unknown flag: --unknown") {
+			t.Errorf("exit = %d, stderr = %q", r.code, r.stderr)
+		}
+		if len(h.reqs) != 0 {
+			t.Errorf("requests = %+v, want none", h.reqs)
+		}
+	})
 }
 
 func TestVariableListLimit(t *testing.T) {

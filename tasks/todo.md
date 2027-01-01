@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 5 complete, Task 6 in progress
+Status: approved — Task 6 complete, Task 7 in progress
 
 ## Task 1: Projection and command group
 
@@ -139,13 +139,14 @@ Status: approved — Task 5 complete, Task 6 in progress
 **Description:** Deliver single-variable reads with gh-style raw-value default output and the same sanitized two-field structured projection as list.
 
 **Acceptance criteria:**
-- [ ] `variable get <name>` implements `-R`, exact argument/name validation, escaped-path GET, and sanitized raw value plus one newline by default, including multiline values.
-- [ ] `--json` emits one object and jq/template use only `name`/`value` through `NewView`; no pager or unapproved fields are added.
-- [ ] Missing names, 400/403/404/409/422 errors, malicious server strings, and `docs/commands.md` behavior match the spec.
+- [x] `variable get <name>` implements `-R`, exact argument/name validation, escaped-path GET, and sanitized raw value plus one newline by default, including multiline values.
+- [x] `--json` emits one object and jq/template use only `name`/`value` through `NewView`; no pager or unapproved fields are added.
+- [x] Missing names, 400/403/404/409/422 errors, malicious server strings, and `docs/commands.md` behavior match the spec.
 
 **Verification:**
-- [ ] Write get tests first and confirm behavioral RED with `go test ./internal/cli/variable -run 'TestVariableGet'`.
-- [ ] After implementation, `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint`, and `make build` pass; built get help works.
+- [x] `go test ./internal/cli/variable -run 'TestVariableGet'` failed before implementation with the missing subcommand and zero requests.
+- [x] Unknown-flag tests for list and get also failed with exit 1 before the variable-local flag-handler wrapper; both now exit 10 with zero requests, and the missing `--json` fields diagnostic is preserved.
+- [x] After implementation, `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass; built get help exposes only the approved flags.
 
 **Dependencies:** Tasks 1–3 and the established shared view/harness; independent of set internals.
 
@@ -153,9 +154,11 @@ Status: approved — Task 5 complete, Task 6 in progress
 - `internal/cli/variable/variable.go`
 - `internal/cli/variable/get.go`
 - `internal/cli/variable/get_test.go`
+- `internal/cli/variable/list.go`
+- `internal/cli/variable/list_test.go`
 - `docs/commands.md`
 
-**Estimated scope:** Medium — 4 files.
+**Estimated scope:** Medium — 6 files.
 
 ## Task 7: Variable delete end to end
 

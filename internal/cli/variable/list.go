@@ -38,7 +38,7 @@ func newListCmd(f *app.Factory) *cobra.Command {
 	fl := cmd.Flags()
 	fl.IntVarP(&o.limit, "limit", "L", 30, "Maximum number of variables to list")
 	fl.BoolVar(&o.noPager, "no-pager", false, "Disable the pager")
-	o.json = output.AddJSONFlags(cmd, output.VariableFields)
+	o.json = addVariableJSONFlags(cmd)
 	return cmd
 }
 

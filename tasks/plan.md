@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-variables.md`
 Module id: `variables`
-Status: approved — Task 5 complete, Task 6 in progress
+Status: approved — Task 6 complete, Task 7 in progress
 Task list: `tasks/todo.md`
 
 The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
@@ -18,6 +18,7 @@ Deliver top-level `fjo variable list|get|set|delete` in small, test-first slices
 - Implement the approved input contract locally: exact `--body`, file/stdin/visible-prompt sources, trailing CR/LF trimming only outside `--body`, and empty values only through explicit `--body ""`. Reuse checked shared body-reading helpers where they fit without adding `--editor` or changing shared code.
 - Detect POST HTTP 409 with `errors.As` to `*api.APIError` and `StatusCode == http.StatusConflict`, not conflict kind alone. Call PUT once with a `value`-only body and never send the optional rename `name`.
 - Reuse `ResolveClient`, `RequireNames`, `CheckLimit`, `ConfirmAction`, `ReportAction`, JSON/table/pager helpers, and approved API methods. No shared helper, error-mapping, dependency, or transport changes.
+- Wrap `output.AddJSONFlags` only inside the variable package so list/get flag parse failures retain the approved usage exit 10 despite Cobra construction order; shared error mapping remains unchanged.
 - Ship command docs, the JSON catalog, and changelog fragments in this module. Aggregate close-out docs, B-76, live integration, and `make check` remain separate gates.
 
 ## Dependency Graph
@@ -60,7 +61,7 @@ The order is sequential because root registration, `variable.go`, documentation,
 
 ### Read and delete commands
 
-- [ ] Task 6: Implement `variable get` with raw-value default and structured output.
+- [x] Task 6: Implement `variable get` with raw-value default and structured output.
 - [ ] Task 7: Implement confirmed `variable delete` with zero requests on refusal.
 
 ### Checkpoint: All commands

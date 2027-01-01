@@ -443,12 +443,15 @@ visible answers exit 12.
 | Command | Flags and behavior |
 |---|---|
 | `variable list` (`ls`) | `-L/--limit` (default 30), `--no-pager` |
+| `variable get <name>` | `--json`, `--jq`, `--template`; no pager flag |
 | `variable set <name>` | `--body <value>` or `--body-file <path>` (`-` reads stdin); omitted reads non-TTY stdin or a visible TTY prompt; no JSON flags |
 
 `list` supports `--json FIELDS`, `--jq` and `--template`. Tables show `NAME`
 and `VALUE`; shared table/TSV cells collapse whitespace, while structured
 output preserves line breaks subject to terminal sanitization. Empty lists
-print a diagnostic to stderr; JSON is `[]`.
+print a diagnostic to stderr; JSON is `[]`. `get` prints the sanitized raw value
+plus one newline by default, preserving line breaks. Its JSON output is one
+object, not an array, and jq/template use the same two-field projection.
 <!-- json-fields:VariableFields -->
 JSON fields for repository Actions variables: `name`, `value`.
 
