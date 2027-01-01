@@ -1,7 +1,7 @@
 # Implementation Plan: B-76 Redirect Body Replay
 
 Source spec: `spec/SPEC-b76-redirect.md`
-Status: approved — Task 2 complete, Task 3 in progress
+Status: approved — Task 3 complete, Task 4 in progress
 Task list: `tasks/todo.md`
 
 The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.
@@ -46,7 +46,7 @@ The order is sequential because the policy, sentinel, classification, and real-c
 
 ### Preservation and verification
 
-- [ ] Task 3: Pin same-scope, multi-hop, body-dropping, body-less download, and no-`GetBody` behavior.
+- [x] Task 3: Pin same-scope, multi-hop, body-dropping, body-less download, and no-`GetBody` behavior.
 - [ ] Task 4: Run guard/`NoBody`/classification mutations, restore them, and run all required checks.
 
 ### Checkpoint: Preservation contract

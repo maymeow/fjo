@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 2 complete, Task 3 in progress
+Status: approved — Task 3 complete, Task 4 in progress
 
 ## Task 1: Scope-aware body refusal
 
@@ -58,13 +58,13 @@ Status: approved — Task 2 complete, Task 3 in progress
 **Description:** Add the required characterization and preservation controls around the new guard, making only minimal corrections if a control exposes an overbroad implementation.
 
 **Acceptance criteria:**
-- [ ] Same-scope 307/308 preserves exact method/body/token handling; a multi-hop case allows an in-scope first hop and refuses the later out-of-scope hop before its target.
-- [ ] Cross-scope 301/302/303 delivers Go's expected GET/HEAD with no body or Authorization; nil and `http.NoBody` cross-scope 307/308 downloads succeed without body/token, including `Download` and `ArtifactZip`.
-- [ ] A custom body without `GetBody` retains Go's original-response/no-follow behavior and sends nothing to the target.
+- [x] Same-scope 307/308 preserves exact method/body/token handling; a multi-hop case allows an in-scope first hop and refuses the later out-of-scope hop before its target.
+- [x] Cross-scope 301/302/303 delivers Go's expected GET/HEAD with no body or Authorization; nil, `http.NoBody`, and empty-reader cross-scope 307/308 requests succeed without body/token, including real `Download` and `ArtifactZip` controls.
+- [x] A custom body without `GetBody` retains Go's original-response/no-follow behavior and sends nothing to the target.
 
 **Verification:**
-- [ ] Write the controls before any Task 3 production refinement and run `go test ./internal/api -run 'TestRedirect|TestDownloadRedirect|TestArtifactRedirect'`; all pass, with any failure driving a minimal spec-required correction.
-- [ ] `go test ./internal/api` passes. Task 4's overbroad-guard mutation must make these controls fail, proving they are not vacuous.
+- [x] `go test ./internal/api -run 'TestRedirect|TestDownloadRedirect|TestArtifactRedirect' -v` passes all refusal, same-scope, multi-hop, body-dropping, body-less, download, artifact, and no-`GetBody` controls. The first run exposed a test mux path mismatch (404 before redirect); correcting only the registrations made the controls pass without production changes.
+- [x] `go test ./internal/api`, `make fmt`, `make lint` (0 issues), and `git diff --check` pass. Task 4's overbroad-guard mutation must still make these controls fail, proving they are not vacuous.
 
 **Dependencies:** Tasks 1–2.
 
