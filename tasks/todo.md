@@ -1,232 +1,177 @@
-# Task List: Variables CLI
+# Task List: B-76 Redirect Body Replay
 
-Source spec: `spec/SPEC-variables.md`
+Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: complete — variables module approved; B-76 delta specification next
+Status: approved — Task 1 in progress
 
-## Task 1: Projection and command group
+## Task 1: Scope-aware body refusal
 
-**Description:** Establish the two-field output model, sanitized CLI view, and top-level command group without publishing `VariableFields` or implementing subcommands yet.
+**Description:** Prove the current 307/308 body leak with real-client tests, then bind redirect policy to the existing instance scope and add the minimal structural body guard and static sentinel.
 
 **Acceptance criteria:**
-- [x] `output.Variable` and `NewVariable` expose only `name` and `value`, map `ActionVariable.Data` to `Value`, and leave owner/repository IDs out of the projection.
-- [x] CLI `NewView` applies `cmdutil.OneLine` to names and `output.Sanitize` to values without collapsing multiline values; `variable.NewCmd` is registered at the root.
-- [x] No `VariableFields` variable, subcommand implementation, dependency, or shared-helper change is introduced in this slice.
+- [ ] Cross-origin and same-origin/out-of-base-path 307/308 tests fail before the fix because the target receives a marker; after the fix the origin is called once, the target zero times, and the exact static refusal is returned without the marker in errors/debug output.
+- [ ] The policy uses the upcoming 307/308 request, non-nil/non-`http.NoBody` body, and existing `inScope` target check; it does not read bodies, change exported contracts, or alter `authTransport`.
+- [ ] Same-scope requests and existing downgrade/chain-limit behavior remain green.
 
 **Verification:**
-- [x] `go test ./internal/output ./internal/cli/variable -run 'Test(VariableProjection|RootIncludesVariable)'` failed before implementation with undefined `NewVariable` and no non-test files in the command package.
-- [x] After implementation, the focused tests, `go test ./internal/output ./internal/cli/variable`, `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass; built `variable --help` exits 0 and shows the group description.
+- [ ] `go test ./internal/api -run 'TestRedirectBodyReplayRefused'` confirms behavioral RED before implementation and passes afterward.
+- [ ] `go test ./internal/api`, `make fmt`, and `make lint` pass after the slice.
 
-**Dependencies:** None.
+**Dependencies:** None; approved spec `cc86b4f` and plan approval are required before starting.
 
 **Files likely touched:**
-- `internal/output/variable.go`
-- `internal/output/variable_test.go`
-- `internal/cli/variable/variable.go`
-- `internal/cli/variable/variable_test.go`
-- `internal/cli/root.go`
+- `internal/api/client.go`
+- `internal/api/transport.go`
+- `internal/api/transport_test.go` (new)
 
-**Estimated scope:** Medium — 5 files.
+**Estimated scope:** Medium — 3 files.
 
-## Task 2: VariableFields schema and documentation catalog
+## Task 2: Permanent classification and no retry
 
-**Description:** Publish the exact two-field JSON contract and catalog before list wiring so every intermediate state passes the catalog guards.
+**Description:** Add classification and real-client retry tests for the new sentinel, then make the smallest `internal/api/errors.go` change needed to keep policy refusal general and permanent.
 
 **Acceptance criteria:**
-- [x] `VariableFields` contains exactly `name` and `value`, with tests rejecting `data`, owner/repository IDs, and other unapproved fields.
-- [x] The catalog is registered in `documentedJSONFieldCatalogs()` and `docs/commands.md` contains the matching `<!-- json-fields:VariableFields -->` entry.
-- [x] `TestJSONFieldsDocumented` and `TestJSONFieldsCatalogTableComplete` pass without implementing list yet.
+- [ ] `errors.Is` finds the sentinel through the client error chain; `fjoerr.KindOf` is general (exit 1), and `IsTransient` is false.
+- [ ] A replayable GET with a body and `MaxRetries > 0` calls the origin exactly once and never calls the redirect target after refusal.
+- [ ] Existing network, TLS, downgrade, and chain-limit classification remains unchanged.
 
 **Verification:**
-- [x] `go test ./internal/output -run 'Test(VariableFields|JSONFields)'` confirmed three RED gates: undefined `VariableFields`, missing catalog registration, then missing `<!-- json-fields:VariableFields -->` documentation.
-- [x] After implementation and documentation, the focused tests, `go test ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass.
+- [ ] `go test ./internal/api -run 'TestRedirectBody(PolicyErrorNotRetried|ErrorClassification)'` fails after Task 1 before the classification fix and passes afterward.
+- [ ] `go test ./internal/api` passes.
 
 **Dependencies:** Task 1.
 
 **Files likely touched:**
-- `internal/output/variable.go`
-- `internal/output/variable_test.go`
-- `internal/output/fields_docs_test.go`
-- `docs/commands.md`
+- `internal/api/errors.go`
+- `internal/api/transient_test.go`
+- `internal/api/transport_test.go`
 
-**Estimated scope:** Medium — 4 files.
+**Estimated scope:** Medium — 3 files.
 
-## Task 3: Variable list end to end
+## Checkpoint: Refusal contract
 
-**Description:** Deliver repository-scoped listing with table/TSV, pager, limit, structured output, sanitization, empty state, and the shared harness used by later command tests.
+- [ ] Cross-origin and out-of-base-path targets receive no marker; policy errors are general and non-retryable.
+- [ ] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before preservation work.
+
+## Task 3: Redirect preservation matrix
+
+**Description:** Add the required characterization and preservation controls around the new guard, making only minimal corrections if a control exposes an overbroad implementation.
 
 **Acceptance criteria:**
-- [x] `variable list`/`ls` implements `-R`, default limit 30 and validation, `--no-pager`, NAME/VALUE output, automatic pagination, and `repository <full-name> has no variables` / JSON `[]` empty forms.
-- [x] JSON, jq, template, and debug use the sanitized two-field projection; multiline structured values and malicious server controls follow the spec.
-- [x] `docs/commands.md` documents list behavior and the exact JSON catalog.
+- [ ] Same-scope 307/308 preserves exact method/body/token handling; a multi-hop case allows an in-scope first hop and refuses the later out-of-scope hop before its target.
+- [ ] Cross-scope 301/302/303 delivers Go's expected GET/HEAD with no body or Authorization; nil and `http.NoBody` cross-scope 307/308 downloads succeed without body/token, including `Download` and `ArtifactZip`.
+- [ ] A custom body without `GetBody` retains Go's original-response/no-follow behavior and sends nothing to the target.
 
 **Verification:**
-- [x] `go test ./internal/cli/variable -run 'TestVariableList'` failed before implementation with the missing subcommand and zero requests.
-- [x] After implementation, `go test ./internal/cli/variable ./internal/output` passes, including exact multiline JSON/jq/template and shared table/TSV whitespace behavior.
-- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; built list help exposes only approved flags.
+- [ ] Write the controls before any Task 3 production refinement and run `go test ./internal/api -run 'TestRedirect|TestDownloadRedirect|TestArtifactRedirect'`; all pass, with any failure driving a minimal spec-required correction.
+- [ ] `go test ./internal/api` passes. Task 4's overbroad-guard mutation must make these controls fail, proving they are not vacuous.
 
 **Dependencies:** Tasks 1–2.
 
 **Files likely touched:**
-- `internal/cli/variable/variable.go`
-- `internal/cli/variable/list.go`
-- `internal/cli/variable/list_test.go`
-- `internal/cli/variable/testdata/list.json.golden`
-- `docs/commands.md`
+- `internal/api/transport_test.go`
+- `internal/api/release_assets_test.go` (new if needed)
+- `internal/api/actions_artifacts_test.go` (new if needed)
 
-**Estimated scope:** Medium — 5 files.
+**Estimated scope:** Medium — 3 files.
 
-## Checkpoint: Foundation and list
+## Task 4: Mutation and full verification
 
-- [x] Tasks 1–3 meet their acceptance criteria and the standing Definition of Done.
-- [x] Projection, catalog, list, sanitization, pagination, and structured-output tests pass.
-- [x] `make fmt`, `make test`, `make lint`, and `make build` pass before mutation commands.
-
-## Task 4: Set input and POST success
-
-**Description:** Implement the complete variable-specific input contract and the initial CreateRepoVariable path. POST 409 fallback is deliberately left for Task 5 and is not final module behavior.
+**Description:** Prove the new guard and controls catch regressions, restore every mutation, and run the complete required local verification before documentation close.
 
 **Acceptance criteria:**
-- [x] `variable set <name>` implements `-R`, exact `--body`, `--body-file`/stdin, omitted non-TTY stdin, and visible TTY `Input("Paste your variable")`; source conflicts and invalid names fail before requests.
-- [x] `--body` is preserved exactly and alone may be empty; file/stdin/prompt trim trailing CR/LF and reject empty results with the approved message; explicit empty `--body-file` and unknown flags fail with zero requests.
-- [x] POST success sends one escaped-path, `value`-only request and reports `Created variable <name>` only on a TTY; non-TTY success is silent.
+- [ ] Removing the out-of-scope body guard fails the leak tests; treating `http.NoBody` as protected fails download controls; removing permanent classification fails the replayable-GET retry test. An overbroad all-out-of-scope guard also fails preservation controls.
+- [ ] Every mutation is restored and affected tests rerun green with no production diff.
+- [ ] After the last restoration, `go test ./internal/api`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass; `make check` and live integration remain unclaimed.
 
 **Verification:**
-- [x] `go test ./internal/cli/variable -run 'TestVariableSet(Input|Post)'` failed before implementation with the missing subcommand and zero requests.
-- [x] After implementation, those tests and `go test ./internal/cli/variable ./internal/output` pass; no interim 409 behavior was pinned.
-- [x] `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass before Task 5; built set help exposes only `--body`, `--body-file`, and `-R`.
+- [ ] Record each mutation command, expected failure, restoration command, and green rerun in the task evidence.
+- [ ] `git diff --check` and tracked/cached diff inspections confirm no mutation remains.
 
-**Dependencies:** Task 3 (shared command group and CLI harness).
+**Dependencies:** Tasks 1–3.
 
-**Files likely touched:**
-- `internal/cli/variable/variable.go`
-- `internal/cli/variable/set.go`
-- `internal/cli/variable/set_test.go`
-- `docs/commands.md`
-
-**Estimated scope:** Medium — 4 files.
-
-## Task 5: POST 409 fallback and set errors
-
-**Description:** Complete set with the approved single PUT fallback, path-based Updated reports, and full mutation error behavior.
-
-**Acceptance criteria:**
-- [x] Only a concrete APIError with StatusCode 409 after POST triggers exactly one UpdateRepoVariable call; 400/403/404/422/network/other errors never fall back.
-- [x] POST and PUT bodies contain only `value`, never rename `name` or owner/repository IDs; PUT failure returns its sanitized error with no further request.
-- [x] Successful fallback reports `Updated variable <name>` only on a TTY; initial POST success keeps Created reports, and set API errors preserve approved exit codes/server text.
-
-**Verification:**
-- [x] `go test ./internal/cli/variable -run 'TestVariableSet(Fallback|Errors)'` failed before implementation: fallback cases stopped after POST and every PUT scenario was missing.
-- [x] After implementation, all `TestVariableSet` tests and `go test ./internal/cli/variable ./internal/output` pass.
-- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; built set help exposes only the approved flags.
-
-**Dependencies:** Task 4.
-
-**Files likely touched:**
-- `internal/cli/variable/set.go`
-- `internal/cli/variable/set_test.go`
-- `docs/commands.md`
-
-**Estimated scope:** Small — 3 files.
-
-## Checkpoint: Set contract
-
-- [x] Every input/empty/newline case and POST/PUT request sequence passes, including zero-request validation failures.
-- [x] Format, full unit tests, lint, and build pass before get/delete.
-
-## Task 6: Variable get end to end
-
-**Description:** Deliver single-variable reads with gh-style raw-value default output and the same sanitized two-field structured projection as list.
-
-**Acceptance criteria:**
-- [x] `variable get <name>` implements `-R`, exact argument/name validation, escaped-path GET, and sanitized raw value plus one newline by default, including multiline values.
-- [x] `--json` emits one object and jq/template use only `name`/`value` through `NewView`; no pager or unapproved fields are added.
-- [x] Missing names, 400/403/404/409/422 errors, malicious server strings, and `docs/commands.md` behavior match the spec.
-
-**Verification:**
-- [x] `go test ./internal/cli/variable -run 'TestVariableGet'` failed before implementation with the missing subcommand and zero requests.
-- [x] Unknown-flag tests for list and get also failed with exit 1 before the variable-local flag-handler wrapper; both now exit 10 with zero requests, and the missing `--json` fields diagnostic is preserved.
-- [x] After implementation, `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), and `make build` pass; built get help exposes only the approved flags.
-
-**Dependencies:** Tasks 1–3 and the established shared view/harness; independent of set internals.
-
-**Files likely touched:**
-- `internal/cli/variable/variable.go`
-- `internal/cli/variable/get.go`
-- `internal/cli/variable/get_test.go`
-- `internal/cli/variable/list.go`
-- `internal/cli/variable/list_test.go`
-- `docs/commands.md`
-
-**Estimated scope:** Medium — 6 files.
-
-## Task 7: Variable delete end to end
-
-**Description:** Deliver confirmed deletion with no request on refusal and no success report before the server succeeds.
-
-**Acceptance criteria:**
-- [x] `variable delete <name>` implements `-R` and `-y/--yes`, validates the name, and calls `ConfirmAction` before `DeleteRepoVariable`.
-- [x] Declining and non-TTY refusal send zero requests; success uses the escaped path and reports `Deleted variable <name>` only after success, with non-TTY silence.
-- [x] API errors preserve sanitized text/exit codes, output remains sanitized, and `docs/commands.md` documents confirmation.
-
-**Verification:**
-- [x] `go test ./internal/cli/variable -run 'TestVariableDelete'` failed before implementation with the missing subcommand, no prompts, and zero requests.
-- [x] After implementation, `go test ./internal/cli/variable ./internal/output` passes, including accepted/declined prompts, --yes prompt skipping, and zero-request refusals.
-- [x] Checkpoint checks pass: `make fmt`, `make test`, `make lint` (0 issues), and `make build`; built delete help exposes `-R` and `-y/--yes` only, and group help lists all four commands.
-
-**Dependencies:** Task 3 shared harness and Task 5 mutation error scenarios.
-
-**Files likely touched:**
-- `internal/cli/variable/variable.go`
-- `internal/cli/variable/delete.go`
-- `internal/cli/variable/delete_test.go`
-- `docs/commands.md`
-
-**Estimated scope:** Medium — 4 files.
-
-## Checkpoint: All commands
-
-- [x] List/get/set/delete meet their command contracts and existing tests remain green.
-- [x] Format, full unit tests, lint, and build pass before final close-out.
-
-## Task 8: Changelog and final verification
-
-**Description:** Complete module-local user/developer changelog, review the full diff against the spec, and run final mutation and project checks before human review.
-
-**Acceptance criteria:**
-- [x] `changelog/6e-variables.added.md` and `changelog/dev/6e-variables.md` follow `changelog/README.md`; command docs and the VariableFields catalog are accurate and complete.
-- [x] Every spec success criterion has evidence, including mutation probes for the 409 fallback condition, `data`→`value` projection, and delete confirmation; all mutations are restored and affected tests rerun green.
-- [x] Final format, unit, lint, race, and build checks pass; `make check` and live integration remain explicitly deferred to `phase-close` and B-76 remains separate.
-
-**Verification:**
-- [x] `scripts/changelog-assemble.sh --check` passes.
-- [x] The 409→422 status, `Data`→`Name` projection, and forced-confirmation mutations each failed for the expected reason; HEAD restoration and affected focused reruns passed with no production diff.
-- [x] POST/PUT 401 regression cases pass with exit 4 and exact request counts; approved API pagination tests and the CLI limit-stop test cover both pagination directions.
-- [x] Independent review's Required prompt finding was reproduced RED for mixed TTY and `FJO_PROMPT_DISABLED` (prompt plus POST), then fixed with a `CanPrompt` guard; exact refusal/zero requests and the explicit-dash control pass.
-- [x] After the last edit and restoration: `go test ./internal/cli/variable ./internal/output`, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass; built group help lists all four commands.
-- [x] The spec is marked `implemented` after behavior verification, every spec line is traced to evidence, and unrun checks are recorded.
-- [x] Independent re-review at `2d51242` completed: both read-only reviewers approved with no unresolved Critical/Required findings; non-blocking notes remain recorded for human follow-up.
-- [x] Human module review completed at technical ref `2d51242` before `phase-close` depends on it.
-
-**Dependencies:** Tasks 1–7.
-
-**Files likely touched:**
-- `changelog/6e-variables.added.md`
-- `changelog/dev/6e-variables.md`
-- `docs/commands.md`
-- `internal/cli/variable/set.go`
-- `internal/cli/variable/set_test.go`
-- `spec/SPEC-variables.md`
+**Files likely touched temporarily:**
+- `internal/api/transport.go`
+- `internal/api/errors.go`
+- `internal/api/transport_test.go`
 - `tasks/plan.md`
 - `tasks/todo.md`
 
-**Estimated scope:** Medium — 8 files.
+**Estimated scope:** Medium — 5 files; all production mutations restored.
+
+## Checkpoint: Preservation contract
+
+- [ ] Every preservation control passes and all mutations are restored green with no diff.
+- [ ] Focused API tests, `make fmt`, `make test`, `make lint` (0 issues), `make race`, and `make build` pass.
+
+## Task 5: Changelog fragments
+
+**Description:** Record the user-visible security fix and the actual implementation/verification evidence without expanding into aggregate phase-close documentation.
+
+**Acceptance criteria:**
+- [ ] `changelog/6e-b76-redirect.fixed.md` explains refused out-of-scope body replay and preserved body-less downloads from the user's point of view.
+- [ ] `changelog/dev/6e-b76-redirect.md` follows `changelog/README.md`, uses the actual write date, and records only implemented behavior and evidence from Tasks 1–4.
+- [ ] No aggregate compatibility/README/INSTALL/PHASE6 edit or unrun live-integration claim is introduced.
+
+**Verification:**
+- [ ] `scripts/changelog-assemble.sh --check` passes.
+- [ ] `make test` passes with fragment validation included.
+
+**Dependencies:** Tasks 1–4.
+
+**Files likely touched:**
+- `changelog/6e-b76-redirect.fixed.md`
+- `changelog/dev/6e-b76-redirect.md`
+
+**Estimated scope:** Small — 2 files.
+
+## Task 6: Independent security review and parent records
+
+**Description:** Review the complete code/test/changelog diff independently, resolve any Critical/Required findings, then mark the delta implemented and fold the outcome into parent records.
+
+**Acceptance criteria:**
+- [ ] Independent security review at an identified clean technical ref completes with no unresolved Critical/Required findings; any PR is marked `needs human review: security`.
+- [ ] `spec/SPEC-b76-redirect.md` becomes `Status: implemented`; `spec/SPEC-actions-api.md` references the implemented delta; `spec/capability-map.md` records B-76 complete.
+- [ ] `docs/BACKLOG.txt` marks B-76 done and appends the actual decision/evidence without rewriting earlier entries; post-fold focused API tests, changelog validation, and all required project checks pass.
+
+**Verification:**
+- [ ] Record reviewer, ref, verdict, findings/resolution, and the fact that reviewers could or could not execute tests.
+- [ ] After the last record edit, run `go test ./internal/api`, `scripts/changelog-assemble.sh --check`, `make fmt`, `make test`, `make lint`, `make race`, `make build`, and `git diff --check`.
+
+**Dependencies:** Tasks 1–5.
+
+**Files likely touched:**
+- `spec/SPEC-b76-redirect.md`
+- `spec/SPEC-actions-api.md`
+- `spec/capability-map.md`
+- `docs/BACKLOG.txt`
+
+**Estimated scope:** Medium — 4 files.
+
+## Task 7: Human close
+
+**Description:** Record the complete task evidence and obtain separate human approval of the identified technical ref before any phase-close work.
+
+**Acceptance criteria:**
+- [ ] `tasks/plan.md` and `tasks/todo.md` reflect Tasks 1–6 evidence, independent review, deferred checks, and every completed checkpoint.
+- [ ] The human approves the B-76 delta at an identified technical ref; approval is recorded without claiming `make check` or live integration.
+- [ ] `phase-close` has not started and remains separately gated.
+
+**Verification:**
+- [ ] After the final task-record edit and before the approval commit, rerun `go test ./internal/api`, `scripts/changelog-assemble.sh --check`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` on the identified clean ref.
+- [ ] `git diff --check` passes and status contains only the preserved unrelated untracked `PLAN.md` before the approval commit.
+- [ ] Human approval and its technical ref are recorded in the final task records and commit.
+
+**Dependencies:** Tasks 1–6.
+
+**Files likely touched:**
+- `tasks/plan.md`
+- `tasks/todo.md`
+
+**Estimated scope:** Small — 2 files.
 
 ## Checkpoint: Module complete
 
-- [x] Every spec success criterion is met with command evidence.
-- [x] All eight tasks, including independent and human review, are complete.
-- [x] All mutation probes fail for the expected reason, are restored, and affected tests rerun green.
-- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [x] `make check` and live Forgejo 15/17 integration remain assigned to `phase-close`, not claimed here.
-- [x] Human reviews the completed module before the next dependent module is implemented (approved at technical ref `2d51242`).
+- [ ] Every spec success criterion has command evidence; changelog validation and the full required check suite pass after the final record edit.
+- [ ] Independent security review has no unresolved Critical/Required findings and human approval is recorded.
+- [ ] `make check`, live Forgejo integration, aggregate phase-close docs, B-71, and release work remain unclaimed and separately gated.

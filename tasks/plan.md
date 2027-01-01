@@ -1,108 +1,93 @@
-# Implementation Plan: Variables CLI
+# Implementation Plan: B-76 Redirect Body Replay
 
-Source spec: `spec/SPEC-variables.md`
-Module id: `variables`
-Status: complete — variables module approved; B-76 delta specification next
+Source spec: `spec/SPEC-b76-redirect.md`
+Status: approved — Task 1 in progress
 Task list: `tasks/todo.md`
 
-The completed secrets plan and its human approval remain in Git history through `0c820f4`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work.
+The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.
 
 ## Overview
 
-Deliver top-level `fjo variable list|get|set|delete` in small, test-first slices. Establish the two-field projection and catalog first, then list, the high-risk set input and POST/409-PUT behavior, get, delete, and finally module-local changelog, mutation evidence, full checks, and human review. Every slice keeps the branch buildable and tested; incomplete behavior is not merged.
+Prevent shared-client redirect hops from resending request bodies outside the existing instance scope. Prove the leak with real-client tests first, add the smallest scope-aware 307/308 guard and permanent error classification, then prove every required preservation case, mutation, changelog, and independent security review before human close. No transport code changes before this plan is approved.
 
 ## Architecture Decisions
 
-- Use `internal/output.Variable` with exactly `name` and `value`; map API `ActionVariable.Data` to `Value` and leave owner/repository IDs API-only. Register `VariableFields` and its documentation catalog before list wiring.
-- Use one CLI `NewView` for every output form: `cmdutil.OneLine` for names and `output.Sanitize` for values. Do not collapse multiline values in the projection; shared table/TSV cells retain their existing one-line rendering convention.
-- Implement the approved input contract locally: exact `--body`, file/stdin/visible-prompt sources, trailing CR/LF trimming only outside `--body`, and empty values only through explicit `--body ""`. The omitted TTY prompt honors `CanPrompt`; explicit body/file/stdin sources remain independent of prompting permission. Reuse checked shared body-reading helpers where they fit without adding `--editor` or changing shared code.
-- Detect POST HTTP 409 with `errors.As` to `*api.APIError` and `StatusCode == http.StatusConflict`, not conflict kind alone. Call PUT once with a `value`-only body and never send the optional rename `name`.
-- Reuse `ResolveClient`, `RequireNames`, `CheckLimit`, `ConfirmAction`, `ReportAction`, JSON/table/pager helpers, and approved API methods. No shared helper, error-mapping, dependency, or transport changes.
-- Wrap `output.AddJSONFlags` only inside the variable package so list/get flag parse failures retain the approved usage exit 10 despite Cobra construction order; shared error mapping remains unchanged.
-- Ship command docs, the JSON catalog, and changelog fragments in this module. Aggregate close-out docs, B-76, live integration, and `make check` remain separate gates.
+- Bind `checkRedirect` to the existing `scope` computed in `New`; use the upcoming request's status and structural body (`Body != nil && Body != http.NoBody`) with `inScope`. Do not read or buffer bodies and do not change exported contracts.
+- Refuse only 307/308 hops that would send a body outside scheme/host/base path. Return the static sentinel `refusing to resend a request body outside the instance scope` and classify it as general, non-transient, and non-retryable in `internal/api/errors.go`.
+- Preserve same-scope method/body/token behavior, body-dropping 301/302/303 hops, nil/`http.NoBody` cross-scope downloads, custom no-`GetBody` no-follow behavior, and existing TLS/proxy/chain/token rules.
+- Use real `http.Client`/`httptest` abuse and preservation tests, not only direct helper calls. Keep `authTransport` unchanged as defense in depth and add no dependency.
+- Land both changelog fragments and fold the implemented outcome into the delta spec, parent API spec, capability map, and backlog only after verification and independent security review. Aggregate phase-close docs and live integration remain separate.
 
 ## Dependency Graph
 
 ```text
-Task 1: projection + command group
-  → Task 2: VariableFields + documentation catalog
-  → Task 3: variable list and shared CLI harness
-  → Task 4: set input validation + POST success
-  → Task 5: POST 409 → one PUT fallback and path reports
-  → Task 6: variable get
-  → Task 7: confirmed variable delete
-  → Task 8: changelog + mutation evidence + final checks + human review
+Task 1: scope-aware body refusal
+  → Task 2: permanent classification/no retry
+  → Task 3: preservation matrix
+  → Task 4: mutations + full verification
+  → Task 5: changelog fragments
+  → Task 6: independent security review + parent record folding
+  → Task 7: human close
 ```
 
-The order is sequential because root registration, `variable.go`, documentation, and the test harness are shared. Set precedes get/delete so the highest-risk input and fallback behavior is proven early.
+The order is sequential because the policy, sentinel, classification, and real-client test harness share the same files. High-risk refusal and retry behavior come before documentation and close-out.
 
 ## Task List
 
-### Foundation and list
+### Refusal and classification
 
-- [x] Task 1: Add the two-field projection, sanitized view, and command group without `VariableFields` or subcommands.
-- [x] Task 2: Publish `VariableFields` and its documentation catalog before any list implementation.
-- [x] Task 3: Implement `variable list`/`ls` end to end and establish the shared CLI harness.
+- [ ] Task 1: Add real-client 307/308 body-leak tests and the minimal scope-aware refusal policy.
+- [ ] Task 2: Classify the policy sentinel as general and prove replayable requests are not retried.
 
-### Checkpoint: Foundation and list
+### Checkpoint: Refusal contract
 
-- [x] Projection, catalog, list, sanitization, pagination, and structured-output tests pass.
-- [x] `make fmt`, `make test`, `make lint`, and `make build` pass before mutation commands.
+- [ ] Cross-origin and out-of-base-path targets receive no marker; errors are general and non-retryable.
+- [ ] `make fmt`, `make test`, `make lint`, and `make build` pass.
 
-### Set mutation
+### Preservation and verification
 
-- [x] Task 4: Implement all set input sources and validation plus POST success and Created reports.
-- [x] Task 5: Add POST 409 detection, one value-only PUT fallback, Updated reports, and fallback error tests.
+- [ ] Task 3: Pin same-scope, multi-hop, body-dropping, body-less download, and no-`GetBody` behavior.
+- [ ] Task 4: Run guard/`NoBody`/classification mutations, restore them, and run all required checks.
 
-### Checkpoint: Set contract
+### Checkpoint: Preservation contract
 
-- [x] Every input/empty/newline case and POST/PUT request sequence passes, including zero-request validation failures.
-- [x] Format, full unit tests, lint, and build pass before get/delete.
+- [ ] Every preservation control passes and all mutations are restored green with no diff.
+- [ ] Focused API tests, `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass.
 
-### Read and delete commands
+### Documentation and review
 
-- [x] Task 6: Implement `variable get` with raw-value default and structured output.
-- [x] Task 7: Implement confirmed `variable delete` with zero requests on refusal.
-
-### Checkpoint: All commands
-
-- [x] List/get/set/delete meet their command contracts and existing tests remain green.
-- [x] Format, full unit tests, lint, and build pass before final close-out.
-
-### Module close
-
-- [x] Task 8: Add both changelog fragments, run fallback/projection/confirmation mutation probes, restore them, run final checks, and obtain independent and human module review.
+- [ ] Task 5: Add the user-facing fixed fragment and internal development log.
+- [ ] Task 6: Obtain independent security review, then mark the delta implemented and fold parent records.
+- [ ] Task 7: Record task evidence and obtain separate human approval before phase-close.
 
 ### Checkpoint: Module complete
 
-- [x] Every spec success criterion has command evidence and all mutations are restored green.
-- [x] `make fmt`, `make test`, `make lint`, `make race`, and `make build` pass after the last edit.
-- [x] Human reviews the module before `phase-close` depends on it (approved at technical ref `2d51242`).
+- [ ] Changelog validation and the full required check suite pass after the final record edit; independent review has no unresolved Critical/Required findings.
+- [ ] Human approves the identified technical ref; `make check`, live integration, and phase-close remain unclaimed.
 
 Full acceptance criteria and verification commands are in `tasks/todo.md`.
 
 ## Parallelization Opportunities
 
-- No tasks within this module are safe to parallelize: they share root registration, `variable.go`, docs, and the CLI harness.
-- B-76 may be specified separately, but its shared-client implementation must not be hidden in this module or run against the same working tree.
-- `phase-close` starts only after variables human approval and the separate B-76 delta are complete.
+- No implementation slices are safe to parallelize: they share `client.go`, `transport.go`, `errors.go`, and the redirect test harness.
+- Changelog writing follows the verified behavior so it contains evidence rather than predictions. Independent review follows the complete code/test/changelog diff.
+- `phase-close` must not start in parallel; it depends on this delta's human approval.
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Empty input or trailing newlines are handled inconsistently across sources | High | Pin exact source-specific tests first, including explicit empty `--body`, rejected empty file/stdin/prompt, and zero requests. |
-| PUT runs for the wrong error or sends an accidental rename | High | Use `errors.As` plus `APIError.StatusCode == 409`, exact request-sequence/body tests, and a fallback mutation probe. |
-| Multiline values or terminal controls are corrupted | High | Use `output.Sanitize` rather than `OneLine` for projection values; test multiline structured output, malicious controls, and a projection mutation. |
-| Input helper work expands into shared code | Medium | Reuse checked body readers where they fit and keep variable-specific rules in `set.go`; stop for a delta if shared changes become necessary. |
-| Delete sends a request without confirmation | High | Call `ConfirmAction` before `DeleteRepoVariable`; test decline/non-TTY zero requests and mutate the confirmation branch. |
-| JSON catalog or docs drift | Medium | Land `VariableFields` and its catalog before list, update docs each slice, and run catalog guards plus full tests after every slice. |
-| B-76 or aggregate close-out expands this module | High | Leave transport and aggregate docs untouched; track them only in their separate approved gates. |
+| Policy blocks only literal origin and misses same-origin/out-of-base-path leaks | High | Bind the existing `inScope` boundary and pin that exact case with a real-client test. |
+| Guard breaks artifact/release downloads or body-dropping redirects | High | Add nil/`NoBody`, 301/302/303, `Download`, and `ArtifactZip` controls; mutate an overbroad guard to prove they catch it. |
+| Policy error becomes unavailable and retries a replayable GET | High | Add the sentinel to permanent classification and count origin calls with `MaxRetries > 0`. |
+| Policy reads or logs sensitive bodies | High | Use structural body presence and a static sentinel; assert markers are absent from errors/debug output. |
+| Tests exercise only the helper and miss Go's actual redirect behavior | High | Require real `http.Client`/`httptest` leak and preservation tests, including multi-hop and no-`GetBody` cases. |
+| Scope expands into aggregate docs or live verification | Medium | Stop at delta records/changelog; leave `make check`, live integration, and phase-close explicitly unclaimed. |
 
 ## Definition of Done
 
-A task is checked only when its acceptance criteria are met, new behavior tests failed before implementation and pass afterward, existing tests remain green, formatting and lint pass, and runtime behavior is exercised through the CLI harness. The module is complete only when all spec criteria, documentation, mutation probes, final checks, and human review are complete. `make check` and live Forgejo integration are not claimed here.
+A task is checked only when its acceptance criteria are met, new abuse tests failed before the fix and pass afterward, preservation controls remain green, formatting/lint pass, and real-client behavior is exercised. The delta is complete only when all spec criteria, changelog, mutation evidence, required checks, independent security review, parent record folding, and human approval are complete. `make check` and live Forgejo integration are not claimed here.
 
 ## Open Questions
 
-None. Implementation starts only after the human approves this plan and `tasks/todo.md`.
+None. The spec and instance-scope choice are approved. Implementation starts only after the human approves this plan and `tasks/todo.md`.
