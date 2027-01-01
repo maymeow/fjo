@@ -1,7 +1,7 @@
 # Implementation Plan: B-76 Redirect Body Replay
 
 Source spec: `spec/SPEC-b76-redirect.md`
-Status: approved — Task 6 complete, Task 7 in progress
+Status: approved — Tasks 1–6 complete; Task 7 awaiting human approval
 Task list: `tasks/todo.md`
 
 The completed variables plan and its human approval remain in Git history through `8115dbf`. It has no unchecked items, so replacing the default task files does not overwrite incomplete work. The B-76 spec and instance-scope decision are approved in `cc86b4f`.

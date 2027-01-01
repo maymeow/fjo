@@ -2,7 +2,7 @@
 
 Source spec: `spec/SPEC-b76-redirect.md`
 Plan: `tasks/plan.md`
-Status: approved — Task 6 complete, Task 7 in progress
+Status: approved — Tasks 1–6 complete; Task 7 awaiting human approval
 
 ## Task 1: Scope-aware body refusal
 
@@ -162,9 +162,9 @@ Status: approved — Task 6 complete, Task 7 in progress
 **Description:** Record the complete task evidence and obtain separate human approval of the identified technical ref before any phase-close work.
 
 **Acceptance criteria:**
-- [ ] `tasks/plan.md` and `tasks/todo.md` reflect Tasks 1–6 evidence, independent review, deferred checks, and every completed checkpoint.
+- [x] `tasks/plan.md` and `tasks/todo.md` reflect Tasks 1–6 evidence, independent review, deferred checks, and every completed checkpoint.
 - [ ] The human approves the B-76 delta at an identified technical ref; approval is recorded without claiming `make check` or live integration.
-- [ ] `phase-close` has not started and remains separately gated.
+- [x] `phase-close` has not started and remains separately gated.
 
 **Verification:**
 - [ ] After the final task-record edit and before the approval commit, rerun `go test ./internal/api`, `scripts/changelog-assemble.sh --check`, `make fmt`, `make test`, `make lint`, `make race`, and `make build` on the identified clean ref.
@@ -183,4 +183,4 @@ Status: approved — Task 6 complete, Task 7 in progress
 
 - [ ] Every spec success criterion has command evidence; changelog validation and the full required check suite pass after the final record edit.
 - [ ] Independent security review has no unresolved Critical/Required findings and human approval is recorded.
-- [ ] `make check`, live Forgejo integration, aggregate phase-close docs, B-71, and release work remain unclaimed and separately gated.
+- [x] `make check`, live Forgejo integration, aggregate phase-close docs, B-71, and release work remain unclaimed and separately gated.
